@@ -94,7 +94,7 @@ final class ShareLinks {
         String token = TOKENS.get(n.getUuid());
         if (token == null || !uid.equals(loadedFor)) return;
         try {
-            if (n.isDeleted() || !shareable(n)) stop(uid, n.getUuid());
+            if (n.isDeleted() || n.getTrashed() > 0 || !shareable(n)) stop(uid, n.getUuid());
             else Firebase.patch("links/" + token, new JSONObject().put("note", noteValue(n)).put("at", Firebase.now()));
         } catch (Exception e) {
             LOG.log(System.Logger.Level.WARNING, "The link catches up on the next sync", e);

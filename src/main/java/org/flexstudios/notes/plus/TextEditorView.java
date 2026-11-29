@@ -367,7 +367,7 @@ final class TextEditorView {
 
     private void openNote(String uuid) {
         NoteStore.load(s -> s.byUuid(uuid), n -> {
-            if (n == null || n.isDeleted()) {
+            if (n == null || n.isDeleted() || n.getTrashed() > 0) {
                 Ui.toast("That note is gone; the file stays as it is");
                 FileLinks.unlink(uuid);
                 showFile();

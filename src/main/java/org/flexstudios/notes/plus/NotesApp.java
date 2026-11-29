@@ -28,6 +28,10 @@ import java.util.List;
  * {@link NoteStore}, so every window sees every write the moment it lands: ten windows on the
  * grid all move a note that was just edited, synced or recoloured.
  *
+ * A window may hold several such stacks: its tabs, in a bar along its bottom edge that shows only while
+ * there are two or more ({@link TabBar}). A tab with a hidden space in it can't be switched away from
+ * (the bar goes while one is open), and no tab ever names one.
+ *
  * More windows come from "New window" (Ctrl+Shift+N), an editor's pop-out button, and a file
  * opened from Explorer while a note is open. The hidden spaces open in the window whose notes
  * were swiped.
@@ -45,14 +49,20 @@ public class NotesApp extends Application {
         final int id = nextWinId++;
         final Stage stage;
         private final StackPane screens = new StackPane();
-        private final Deque<Screen> stack = new ArrayDeque<>();
+        /** Each tab's screens; {@link #stack} is the one showing. */
+        private final List<Deque<Screen>> tabs = new ArrayList<>(List.of(new ArrayDeque<>()));
+        private Deque<Screen> stack = tabs.get(0);
+        private final TabBar bar = new TabBar(this);
         private final StackPane layer = new StackPane();
         private final Pane underlines = new Pane();
 
         Win(Stage stage) {
             this.stage = stage;
             layer.setPickOnBounds(false);
-            StackPane root = new StackPane(screens, underlines, layer);
+            javafx.scene.layout.VBox body = new javafx.scene.layout.VBox(screens, bar);
+            javafx.scene.layout.VBox.setVgrow(screens, javafx.scene.layout.Priority.ALWAYS);
+            screens.setMinHeight(0);
+            StackPane root = new StackPane(body, underlines, layer);
             Scene scene = new Scene(root, 1120, 780);
             scene.getStylesheets().add(NotesApp.class.getResource("styles.css").toExternalForm());
             Theme.attach(scene);
@@ -92,6 +102,99 @@ public class NotesApp extends Application {
             return stack.peek();
         }
 
+        /** Every screen of every tab. */
+        private List<Screen> all() {
+            List<Screen> out = new ArrayList<>();
+            for (Deque<Screen> t : tabs) out.addAll(t);
+            return out;
+        }
+
+        int tabCount() {
+            return tabs.size();
+        }
+
+        int tab() {
+            return tabs.indexOf(stack);
+        }
+
+        Screen topOf(int tab) {
+            return tabs.get(tab).peek();
+        }
+
+        /** Whether the tabs may show and be switched: more than one, and no hidden space open. */
+        boolean tabbed() {
+            return tabs.size() > 1 && !holdsHiddenSpace();
+        }
+
+        /** Shows tab {@code i}, leaving the one showing as another window taking the focus would. */
+        void select(int i) {
+            if (i < 0 || i >= tabs.size() || tabs.get(i) == stack || holdsHiddenSpace()) return;
+            if (top() != null) top().onPause();
+            MainView left = home();
+            if (left != null) left.leaveHidden(); // Hidden notes don't wait in a tab.
+            show(tabs.get(i));
+        }
+
+        private void show(Deque<Screen> tab) {
+            use(this);
+            Ui.closeSnack(false);
+            stack = tab;
+            screens.getChildren().setAll(top().view());
+            top().onResume();
+            bar.refresh();
+        }
+
+        /** A tab of its own for {@code first}, shown. */
+        void addTab(Screen first) {
+            if (holdsHiddenSpace()) return;
+            if (top() != null) top().onPause();
+            MainView left = home();
+            if (left != null) left.leaveHidden();
+            Deque<Screen> tab = new ArrayDeque<>();
+            tab.push(first);
+            tabs.add(tabs.indexOf(stack) + 1, tab);
+            show(tab);
+        }
+
+        /** Closes tab {@code i}: its screens are left, as closing a window leaves them. The last tab closes the window. */
+        void closeTab(int i) {
+            if (i < 0 || i >= tabs.size()) return;
+            if (tabs.size() == 1) {
+                stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+                return;
+            }
+            Deque<Screen> tab = tabs.get(i);
+            // Unsaved text in its Editor: ask first.
+            if (tab.peekLast() instanceof MainView m && !m.mayClose(() -> closeTab(tabs.indexOf(tab)))) return;
+            Deque<Screen> next = tab == stack ? tabs.get(i == 0 ? 1 : i - 1) : stack;
+            tabs.remove(i);
+            if (tab == stack) Ui.closeSnack(false);
+            for (Screen s : tab) {
+                s.onPause();
+                s.onDestroy();
+            }
+            if (tab == stack) show(next);
+            else bar.refresh();
+        }
+
+        void moveTab(int from, int to) {
+            if (from == to || from < 0 || to < 0 || from >= tabs.size() || to >= tabs.size()) return;
+            tabs.add(to, tabs.remove(from));
+            bar.refresh();
+        }
+
+        /** Takes tab {@code i} out, as it is, for another window. Null when it's the only one. */
+        private Deque<Screen> takeTab(int i) {
+            if (tabs.size() < 2 || holdsHiddenSpace()) return null;
+            Deque<Screen> tab = tabs.get(i);
+            if (tab.peek() != null) tab.peek().onPause();
+            if (tab.peekLast() instanceof MainView m) m.leaveHidden();
+            tabs.remove(i);
+            if (tab == stack) show(tabs.get(Math.max(0, i - 1)));
+            else bar.refresh();
+            return tab;
+        }
+
         /** The notes grid at the bottom of this window, if it has one. */
         MainView home() {
             return stack.peekLast() instanceof MainView m ? m : null;
@@ -103,18 +206,22 @@ public class NotesApp extends Application {
          */
         private void closing(WindowEvent e) {
             // Unsaved text in the Editor: ask first; closing again after the answer.
-            MainView home = home();
-            if (home != null && !home.mayClose(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)))) {
-                e.consume();
-                return;
+            for (Deque<Screen> t : tabs) {
+                if (t.peekLast() instanceof MainView m
+                        && !m.mayClose(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)))) {
+                    e.consume();
+                    if (t != stack) select(tabs.indexOf(t)); // The one that asked.
+                    return;
+                }
             }
             Ui.closeSnack(false);
             boolean hidden = holdsHiddenSpace();
-            for (Screen s : stack) {
+            for (Screen s : all()) {
                 s.onPause();
                 s.onDestroy();
             }
-            stack.clear();
+            tabs.clear();
+            stack = new ArrayDeque<>();
             WINDOWS.remove(this);
             AppLog.windowClosed(id, WINDOWS.size());
             if (active == this) active = WINDOWS.isEmpty() ? null : WINDOWS.get(WINDOWS.size() - 1);
@@ -131,7 +238,7 @@ public class NotesApp extends Application {
 
         /** A vault or chat screen is in this window (they sit over the notes, never under an editor). */
         private boolean holdsHiddenSpace() {
-            for (Screen s : stack) if (!(s instanceof MainView) && !(s instanceof NoteEditor)) return true;
+            for (Screen s : all()) if (!(s instanceof MainView) && !(s instanceof NoteEditor)) return true;
             return false;
         }
 
@@ -150,6 +257,24 @@ public class NotesApp extends Application {
                 newWindow();
                 return;
             }
+            // Tabs: Ctrl+T another, Ctrl+Tab the next, Ctrl+Shift+Tab the one before.
+            if (e.isShortcutDown() && e.getCode() == KeyCode.T && !e.isShiftDown() && !holdsHiddenSpace()) {
+                e.consume();
+                addTab(new MainView());
+                return;
+            }
+            if (e.isControlDown() && e.getCode() == KeyCode.TAB && tabbed()) {
+                e.consume();
+                select(Math.floorMod(tab() + (e.isShiftDown() ? -1 : 1), tabs.size()));
+                return;
+            }
+            // A mind map with the keyboard: Ctrl+K connects the selected idea, Esc lets go of a selected group; in an
+            // Ultimate note undo and zoom are the map's too.
+            if (stage.getScene().getFocusOwner() instanceof MindMapCanvas m && !m.locked) {
+                if (e.isShortcutDown() && e.getCode() == KeyCode.K && m.selected() != null) return;
+                if (e.getCode() == KeyCode.ESCAPE && !m.group().isEmpty()) return;
+                if (m.embedded && e.isShortcutDown() && MAP_KEYS.contains(e.getCode())) return;
+            }
             // Ctrl+K: notes and commands, on the notes and in a note; never over the hidden spaces.
             if (e.isShortcutDown() && e.getCode() == KeyCode.K && !holdsHiddenSpace()
                     && (top instanceof MainView || top instanceof NoteEditor)) {
@@ -164,6 +289,11 @@ public class NotesApp extends Application {
                     back(this);
                     return;
                 }
+                if (tabbed()) { // Its notes grid: the tab goes.
+                    e.consume();
+                    closeTab(tab());
+                    return;
+                }
             }
             // A note in a window of its own closes the window when it is left.
             if (Ui.isBack(e) && (stack.size() > 1 || home() == null)) {
@@ -175,6 +305,8 @@ public class NotesApp extends Application {
         }
     }
 
+    private static final java.util.Set<KeyCode> MAP_KEYS = java.util.EnumSet.of(KeyCode.Z, KeyCode.Y,
+            KeyCode.EQUALS, KeyCode.PLUS, KeyCode.ADD, KeyCode.MINUS, KeyCode.SUBTRACT, KeyCode.DIGIT0);
     private static final List<Win> WINDOWS = new ArrayList<>();
     /** The window last focused: where screens open, and where dialogs and toasts show. */
     private static Win active;
@@ -208,6 +340,49 @@ public class NotesApp extends Application {
         window(new MainView());
     }
 
+    /** Another tab in the current window. */
+    static void newTab(Screen first) {
+        active.addTab(first);
+    }
+
+    /**
+     * A tab dragged out of its window and let go at a point on the screen: into the window there, or a
+     * new one there.
+     */
+    static void dropTab(Win from, int tab, double screenX, double screenY) {
+        Win onto = null;
+        for (Win w : WINDOWS) {
+            if (w != from && !w.holdsHiddenSpace() && new javafx.geometry.Rectangle2D(w.stage.getX(), w.stage.getY(),
+                    w.stage.getWidth(), w.stage.getHeight()).contains(screenX, screenY)) onto = w;
+        }
+        Deque<Screen> screens = from.takeTab(tab);
+        if (screens == null) return;
+        if (onto == null) {
+            Win w = new Win(new Stage());
+            w.stage.setWidth(from.stage.getWidth());
+            w.stage.setHeight(from.stage.getHeight());
+            w.stage.setX(screenX - 120);
+            w.stage.setY(screenY - 40);
+            w.tabs.set(0, screens);
+            WINDOWS.add(w);
+            w.show(screens);
+            w.stage.show();
+            onto = w;
+        } else {
+            if (onto.top() != null) onto.top().onPause();
+            onto.tabs.add(screens);
+            onto.show(screens);
+        }
+        onto.stage.toFront();
+        onto.stage.requestFocus();
+        for (Win w : WINDOWS) w.bar.refresh();
+    }
+
+    /** Every window's tabs, named anew (a note got a title). */
+    static void refreshTabs() {
+        for (Win w : WINDOWS) w.bar.refresh();
+    }
+
     /** {@code editor} in a window of its own. */
     static void popOut(Screen editor) {
         Win w = window(editor);
@@ -232,8 +407,10 @@ public class NotesApp extends Application {
         Win main = new Win(stage);
         WINDOWS.add(main);
         use(main);
+        NoteStore.get().observe(NotesApp::refreshTabs);
 
         NoteStore.write(NoteStore::sweepTombstones);
+        NoteStore.write(Bin::sweepAtStart);
         VaultStore.IO.execute(VaultVideo::sweep); // A crash may have left a playback copy.
         if (Account.uid() != null) NoteSync.startLive();
         NoteSync.startPeriodic();
@@ -350,6 +527,7 @@ public class NotesApp extends Application {
         w.screens.getChildren().setAll(view);
         if (below != null && animate) enter(view);
         screen.onResume();
+        w.bar.refresh();
     }
 
     /**
@@ -388,6 +566,19 @@ public class NotesApp extends Application {
                 back(w);
                 return;
             }
+            // On top of a tab that isn't showing: it goes without the window moving.
+            for (Deque<Screen> t : w.tabs) {
+                if (t == w.stack || t.peek() != screen) continue;
+                if (t.size() == 1) {
+                    w.closeTab(w.tabs.indexOf(t));
+                } else {
+                    t.pop();
+                    screen.onPause();
+                    screen.onDestroy();
+                    w.bar.refresh();
+                }
+                return;
+            }
         }
     }
 
@@ -395,10 +586,10 @@ public class NotesApp extends Application {
     static void forceCloseNote(int noteId, String reason) {
         javafx.application.Platform.runLater(() -> {
             for (Win w : new java.util.ArrayList<>(WINDOWS)) {
-                for (Screen s : new java.util.ArrayList<>(w.stack)) {
+                for (Screen s : w.all()) {
                     if (s instanceof NoteEditor ed && ed.note != null && ed.note.getId() == noteId) {
                         ed.forceClose();
-                        if (w.stack.size() <= 1 && w.home() == null) {
+                        if (w.tabs.size() == 1 && w.stack.size() <= 1 && w.home() == null) {
                             w.stage.close();
                         } else {
                             leave(ed);
@@ -413,7 +604,7 @@ public class NotesApp extends Application {
     /** Returns the open editor for this note id if any, else null. */
     static NoteEditor findOpenEditor(int noteId) {
         for (Win w : WINDOWS) {
-            for (Screen s : w.stack) {
+            for (Screen s : w.all()) {
                 if (s instanceof NoteEditor ed && ed.note != null && ed.note.getId() == noteId) {
                     return ed;
                 }
@@ -425,8 +616,10 @@ public class NotesApp extends Application {
     private static void back(Win w) {
         if (w == null || w.top() == null) return;
         if (w.stack.size() <= 1) {
-            // A note in a window of its own: leaving it closes the window.
-            if (w.home() == null && !w.top().onBack()) w.stage.fireEvent(new WindowEvent(w.stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+            // A note in a window (or a tab) of its own: leaving it closes that.
+            if (w.home() != null || w.top().onBack()) return;
+            if (w.tabs.size() > 1) w.closeTab(w.tab());
+            else w.stage.fireEvent(new WindowEvent(w.stage, WindowEvent.WINDOW_CLOSE_REQUEST));
             return;
         }
         Screen top = w.stack.peek();
@@ -440,9 +633,14 @@ public class NotesApp extends Application {
         w.screens.getChildren().setAll(belowView, topView);
         exit(topView, () -> {
             top.onDestroy();
-            w.screens.getChildren().setAll(belowView);
-            below.onResume();
+            // Another tab may have been chosen meanwhile.
+            if (w.top() == below) {
+                w.screens.getChildren().setAll(belowView);
+                below.onResume();
+            }
+            w.bar.refresh();
         });
+        w.bar.refresh();
     }
 
     /** Exit transition: a smooth fade and slide down. */
@@ -466,6 +664,9 @@ public class NotesApp extends Application {
         if (holder == null) holder = active;
         if (holder == null || holder.top() == null) return;
         use(holder);
+        for (Deque<Screen> t : holder.tabs) {
+            if (t != holder.stack && t.stream().anyMatch(s -> !(s instanceof MainView) && !(s instanceof NoteEditor))) holder.stack = t;
+        }
         while (holder.stack.size() > 1) {
             Screen top = holder.stack.pop();
             top.onPause();
@@ -476,6 +677,7 @@ public class NotesApp extends Application {
         Screen notes = holder.stack.peek();
         holder.screens.getChildren().setAll(notes.view());
         notes.onResume();
+        holder.bar.refresh();
     }
 
     /** Replaces the top screen of the current window (the lock screen by the vault it opened). */
@@ -489,6 +691,7 @@ public class NotesApp extends Application {
         w.screens.getChildren().setAll(view);
         enter(view);
         screen.onResume();
+        w.bar.refresh();
     }
 
     /** The phone's activity transition: a short fade and rise. */

@@ -49,6 +49,8 @@ public class NoteEntity {
     private boolean template;
     /** Kept off the grid, search and everything else until the notes are pulled down and held. */
     private boolean hidden;
+    /** In the bin since then (ms); 0: not in it ({@link Bin}). */
+    private long trashed;
     private String folder;
 
     public NoteEntity(String title, String content, long timestamp) {
@@ -104,6 +106,8 @@ public class NoteEntity {
     public void setTemplate(boolean template) { this.template = template; }
     public boolean isHidden() { return hidden; }
     public void setHidden(boolean hidden) { this.hidden = hidden; }
+    public long getTrashed() { return trashed; }
+    public void setTrashed(long trashed) { this.trashed = trashed; }
 
     /** Someone else's note, sent to me. */
     boolean isReceived() { return sharedFrom != null; }
@@ -114,7 +118,7 @@ public class NoteEntity {
                 && Objects.equals(data, o.data) && timestamp == o.timestamp
                 && color == o.color && pinned == o.pinned && getType().equals(o.getType())
                 && Objects.equals(groupMembers, o.groupMembers) && archived == o.archived && Objects.equals(folder, o.folder)
-                && template == o.template && hidden == o.hidden;
+                && template == o.template && hidden == o.hidden && trashed == o.trashed;
     }
 
     /** A detached copy, for handing to the writer thread. */
@@ -140,6 +144,7 @@ public class NoteEntity {
         c.folder = folder;
         c.template = template;
         c.hidden = hidden;
+        c.trashed = trashed;
         return c;
     }
 }

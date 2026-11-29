@@ -66,6 +66,7 @@ final class NoteEditorView extends NoteEditor {
     private final List<NoteData.TodoItem> items = new ArrayList<>();
     private final VBox itemRows = new VBox();
     private final Label listProgress = Ui.label("", 13, "secondary");
+    private final Button listRenew = new Button("Renew list");
     private final Region progressFill = new Region();
     private double progress;
 
@@ -303,7 +304,14 @@ final class NoteEditorView extends NoteEditor {
         StackPane.setAlignment(progressFill, Pos.CENTER_LEFT);
         track.widthProperty().addListener((o, a, b) -> progressFill.setMaxWidth(b.doubleValue() * progress));
         VBox.setMargin(track, new Insets(0, 20, 0, 20));
-        VBox.setMargin(listProgress, new Insets(6, 0, 0, 20));
+        listRenew.setGraphic(Ui.icon(Icons.RENEW, 16, "tile_green"));
+        listRenew.getStyleClass().add("list-renew");
+        Ui.tooltip(listRenew, "Untick every item, to use the list again (Ctrl+Z brings the ticks back)");
+        listRenew.setOnAction(e -> renewList());
+        HBox progressRow = new HBox(listProgress, Ui.spacer(), listRenew);
+        progressRow.setAlignment(Pos.CENTER_LEFT);
+        progressRow.setMinHeight(36);
+        VBox.setMargin(progressRow, new Insets(2, 20, 0, 20));
         VBox.setMargin(itemRows, new Insets(8, 0, 0, 0));
 
         itemRows.getChildren().clear();
@@ -329,7 +337,7 @@ final class NoteEditorView extends NoteEditor {
         });
 
         updateProgress();
-        return new VBox(track, listProgress, itemRows, add);
+        return new VBox(track, progressRow, itemRows, add);
     }
 
     private final java.util.ArrayDeque<String> listUndo = new java.util.ArrayDeque<>();
@@ -429,6 +437,17 @@ final class NoteEditorView extends NoteEditor {
         });
     }
 
+    /** Every item unticked, for the next time round. */
+    private void renewList() {
+        pushListUndo();
+        if (!Due.untickAll(items, Due.today())) return;
+        itemRows.getChildren().clear();
+        for (NoteData.TodoItem item : items) itemRows.getChildren().add(new ItemRow(item));
+        updateProgress();
+        markDirty();
+        Ui.snackbar("List renewed", Ui.LONG, "Undo", this::undo, null);
+    }
+
     private void updateProgress() {
         int done = 0, total = 0;
         for (NoteData.TodoItem item : items) {
@@ -440,6 +459,7 @@ final class NoteEditorView extends NoteEditor {
         int overdue = Due.overdue(items, Due.today());
         listProgress.setText((total == 0 ? "Nothing yet" : all ? "All done" : done + " of " + total + " done")
                 + (overdue > 0 ? "  ·  " + overdue + " overdue" : ""));
+        listRenew.setVisible(done > 0 && !readOnly);
         listProgress.setGraphic(all ? Emoji.view("🎉", 15) : null);
         listProgress.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
         double from = progress, to = total == 0 ? 0 : (double) done / total;

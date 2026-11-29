@@ -65,6 +65,7 @@ abstract class NoteEditor extends Screen {
         savedState = state(note);
         javafx.application.Platform.runLater(() -> {
             onNoteLoaded(note);
+            NotesApp.refreshTabs(); // Its tab takes its name.
             syncStatus.set("Synced");
         });
     }
@@ -152,10 +153,11 @@ abstract class NoteEditor extends Screen {
             showPin();
             showLock();
             onNoteLoaded(note);
+            NotesApp.refreshTabs(); // Its tab takes its name.
             return;
         }
         NoteStore.load(s -> s.byId(noteId), loaded -> {
-            if (loaded == null || loaded.isDeleted()) {
+            if (loaded == null || loaded.isDeleted() || loaded.getTrashed() > 0) {
                 NotesApp.leave(this);
                 return;
             }
@@ -179,6 +181,7 @@ abstract class NoteEditor extends Screen {
         showPin();
         showLock();
         onNoteLoaded(note);
+        NotesApp.refreshTabs(); // Its tab takes its name.
         loadLinks();
         if (!readOnly) markBaseline();
         showing(true);
@@ -519,6 +522,11 @@ abstract class NoteEditor extends Screen {
         NoteStore.write(s -> {
             if (live.getId() <= 0) return;
             NoteSync.OPEN.remove(live.getId());
+            // Deleted by hand goes to the bin; an abandoned new note just goes.
+            if (thenFinish && Bin.on() && Bin.takes(live)) {
+                Bin.put(s, live.getId());
+                return;
+            }
             s.setDeleted(live.getId(), true);
             s.forget(live.getId());
         });
@@ -622,7 +630,8 @@ abstract class NoteEditor extends Screen {
             labels.add("Export…");
             actions.add(() -> afterSave(NoteExport::export));
             labels.add("Delete");
-            actions.add(() -> Ui.confirm("Delete this note?", "Delete", () -> delete(true)));
+            boolean toBin = Bin.on() && Bin.takes(note);
+            actions.add(() -> Ui.confirm(toBin ? "Move this note to the bin?" : "Delete this note?", toBin ? "Move to bin" : "Delete", () -> delete(true)));
         }
         Ui.menu(more, labels, actions);
     }
@@ -896,6 +905,7 @@ abstract class NoteEditor extends Screen {
         savedState = state(note);
         quietUntil = System.currentTimeMillis() + 600;
         onNoteLoaded(note);
+        NotesApp.refreshTabs(); // Its tab takes its name.
         applyColor();
         showPin();
         markBaseline();

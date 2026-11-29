@@ -48,6 +48,9 @@ final class MainView extends Screen {
     /** Hidden notes: shown only after the grid is pulled down (scrolled up at the top) and held. */
     private List<NoteEntity> hiddenNotes = new ArrayList<>();
     private boolean showingHidden;
+    /** The bin (inside the hidden view: the hidden notes' own), until Back. */
+    private boolean showingBin;
+    private List<NoteEntity> binNotes = new ArrayList<>();
     private long pullStart, pullLast;
     private final Map<Integer, NoteCard> cards = new HashMap<>();
     private String filterType;
@@ -170,7 +173,7 @@ final class MainView extends Screen {
     @Override
     void onResume() {
         Platform.runLater(grid::requestFocus);
-        NoteStore.load(NoteStore::all, notes -> {
+        NoteStore.load(this::read, notes -> {
             setNotes(notes);
             cards.clear();
             applyFilter();
@@ -192,6 +195,9 @@ final class MainView extends Screen {
         } else if (e.getCode() == KeyCode.ESCAPE && searching) {
             e.consume();
             stopSearch();
+        } else if (e.getCode() == KeyCode.ESCAPE && showingBin) {
+            e.consume();
+            leaveBin();
         } else if (e.getCode() == KeyCode.ESCAPE && showingHidden) {
             e.consume();
             leaveHidden();
@@ -317,9 +323,18 @@ final class MainView extends Screen {
     // ================================================================ toolbar
 
     private void showToolbar() {
+        if (showingBin && !searching) {
+            Label kept = Ui.label(Bin.on() ? "Deleted forever after " + Bin.describe(Bin.days()) : "The bin is off", 13, "secondary");
+            toolbar.getChildren().setAll(Ui.iconButton(Icons.ARROW_BACK, "text_primary", "Back (Esc)", this::leaveBin),
+                    title, gap(12), kept, Ui.spacer(),
+                    Ui.iconButton(Icons.TIMER, "text_primary", "Keep deleted notes for…", this::chooseBinDays),
+                    Ui.iconButton(Icons.DELETE, "destructive", "Empty the bin", this::emptyBin));
+            return;
+        }
         if (showingHidden && !searching) {
             toolbar.getChildren().setAll(Ui.iconButton(Icons.ARROW_BACK, "text_primary", "Back to your notes (Esc)", this::leaveHidden),
                     title, Ui.spacer(), Ui.iconButton(Icons.SEARCH, "text_primary", "Search (Ctrl+F)", this::startSearch),
+                    Ui.iconButton(Icons.DELETE, "text_primary", "Bin", this::showBin),
                     Ui.iconButton(Icons.LOCK, "text_primary", "Change lock", () -> HiddenLock.choose("Change lock", null, null)));
             return;
         }
@@ -334,10 +349,21 @@ final class MainView extends Screen {
             toolbar.getChildren().setAll(title, Ui.spacer(),
                     Ui.iconButton(Icons.SEARCH, "text_primary", "Search (Ctrl+F)", this::startSearch),
                     gap(4),
-                    Ui.iconButton(Icons.WINDOWS, "text_primary", "New window (Ctrl+Shift+N)", NotesApp::newWindow),
+                    Ui.iconButton(Icons.DELETE, "text_primary", "Bin", this::showBin),
+                    gap(4),
+                    windowButton(),
                     gap(8),
                     accountButton());
         }
+    }
+
+    /** Another tab or another window. */
+    private static Button windowButton() {
+        Button[] b = new Button[1];
+        b[0] = Ui.iconButton(Icons.WINDOWS, "text_primary", "New tab or window", () -> Ui.menu(b[0],
+                List.of("New tab  (Ctrl+T)", "New window  (Ctrl+Shift+N)"),
+                List.of(() -> NotesApp.newTab(new MainView()), NotesApp::newWindow)));
+        return b[0];
     }
 
     /** The account button: signed in, its photo (custom, else Google's); otherwise the person icon. */
@@ -571,29 +597,38 @@ final class MainView extends Screen {
     // ================================================================ content
 
     private void reload() {
-        NoteStore.load(NoteStore::all, notes -> {
+        NoteStore.load(this::read, notes -> {
             setNotes(notes);
             buildChips();
             applyFilter();
         });
     }
 
-    /** The notes, with the hidden ones kept apart. */
+    /** The notes and what's in the bin. */
+    private List<NoteEntity> read(NoteStore s) {
+        List<NoteEntity> out = new ArrayList<>(s.all());
+        out.addAll(s.binned());
+        return out;
+    }
+
+    /** The notes, with the hidden ones and the bin's kept apart. */
     private void setNotes(List<NoteEntity> notes) {
+        binNotes = notes.stream().filter(n -> n.getTrashed() > 0).toList();
+        notes = notes.stream().filter(n -> n.getTrashed() == 0).toList();
         List<NoteEntity> shown = new ArrayList<>(), hidden = new ArrayList<>();
         for (NoteEntity n : notes) (n.isHidden() ? hidden : shown).add(n);
         allNotes = shown;
         hiddenNotes = hidden;
     }
 
-    /** Scrolling up at the very top, kept up for a moment, shows the hidden notes. */
+    /** Scrolling up at the very top, kept up for a moment (a wheel's pauses allowed), shows the hidden notes. */
     private void pulled(javafx.scene.input.ScrollEvent e) {
         long now = System.currentTimeMillis();
-        if (showingHidden || e.getDeltaY() <= 0 || scroll.getVvalue() > 0.0001) {
+        if (showingHidden || showingBin || e.getDeltaY() <= 0 || !atTop()) {
             pullStart = 0;
             return;
         }
-        if (pullStart == 0 || now - pullLast > 350) pullStart = now;
+        if (pullStart == 0 || now - pullLast > 700) pullStart = now;
         pullLast = now;
         if (now - pullStart >= 1200) {
             pullStart = 0;
@@ -644,8 +679,74 @@ final class MainView extends Screen {
         applyFilter();
     }
 
-    private void leaveHidden() {
+    /** The bin, or from the hidden notes, theirs. */
+    private void showBin() {
+        if (searching) stopSearch();
+        showingBin = true;
+        title.setText("Bin");
+        fab.setVisible(false);
+        notesTop.getChildren().get(1).setVisible(false);
+        notesTop.getChildren().get(1).setManaged(false);
+        showToolbar();
+        if (modes != null) modes.bar().setVisible(false);
+        applyFilter();
+    }
+
+    private void leaveBin() {
+        if (!showingBin) return;
+        showingBin = false;
+        title.setText(showingHidden ? "Hidden notes" : "Notes");
+        fab.setVisible(true);
+        notesTop.getChildren().get(1).setVisible(!showingHidden);
+        notesTop.getChildren().get(1).setManaged(!showingHidden);
+        if (modes != null) modes.bar().setVisible(true);
+        showToolbar();
+        applyFilter();
+    }
+
+    private List<NoteEntity> inBin() {
+        return binNotes.stream().filter(n -> n.isHidden() == showingHidden).toList();
+    }
+
+    private void emptyBin() {
+        List<NoteEntity> gone = inBin();
+        if (gone.isEmpty()) {
+            Ui.toast("The bin is empty");
+            return;
+        }
+        Ui.confirm(gone.size() == 1 ? "Delete 1 note forever?" : "Delete " + gone.size() + " notes forever?", "Delete forever",
+                () -> NoteStore.write(s -> gone.forEach(n -> Bin.remove(s, n.getId()))));
+    }
+
+    /** How long deleted notes are kept, on every device of the account; off deletes what's in the bin. */
+    private void chooseBinDays() {
+        int at = -1;
+        for (int i = 0; i < Bin.DAYS.length; i++) if (Bin.DAYS[i] == Bin.days()) at = i;
+        Ui.dialog().title("Keep deleted notes for").singleChoice(Bin.LABELS, at, which -> {
+            int days = Bin.DAYS[which];
+            if (days == Bin.days()) return;
+            long now = System.currentTimeMillis();
+            long going = binNotes.stream().filter(n -> Bin.expired(n.getTrashed(), days, now)).count();
+            Runnable set = () -> NoteStore.load(s -> {
+                Bin.setDays(s, days);
+                return true;
+            }, ok -> {
+                showToolbar();
+                applyFilter();
+            });
+            if (going == 0) {
+                set.run();
+                return;
+            }
+            Ui.dialog().title(days == 0 ? "Turn the bin off?" : "Keep them for " + Bin.describe(days) + "?")
+                    .message((going == 1 ? "1 note" : going + " notes") + " in the bin will be deleted forever, on all your devices.")
+                    .positive("Delete forever", set).negative("Cancel", null).show();
+        }).show();
+    }
+
+    void leaveHidden() {
         if (!showingHidden) return;
+        leaveBin(); // The hidden notes' bin goes with them.
         showingHidden = false;
         title.setText("Notes");
         if (root.getScene() != null && root.getScene().getWindow() != null) root.getScene().getWindow().focusedProperty().removeListener(leaveOnBlur);
@@ -659,13 +760,13 @@ final class MainView extends Screen {
         List<NoteEntity> shown = new ArrayList<>();
         List<String> terms = Search.terms(query);
         // Searching: every note (archived and templates too), best first, the words marked on the cards.
-        boolean found = searching && !showingHidden && (!terms.isEmpty() || searchFilters.any());
+        boolean found = searching && !showingHidden && !showingBin && (!terms.isEmpty() || searchFilters.any());
         if (found) shown = Search.run(allNotes, query, searchFilters);
         String q = query.toLowerCase(Locale.getDefault());
         String folder = filterType != null && filterType.startsWith(FOLDER) ? filterType.substring(FOLDER.length()) : null;
-        for (NoteEntity n : found ? List.<NoteEntity>of() : showingHidden ? hiddenNotes : allNotes) {
-            if (showingHidden) {
-                // Every hidden note, whatever the filter.
+        for (NoteEntity n : found ? List.<NoteEntity>of() : showingBin ? inBin() : showingHidden ? hiddenNotes : allNotes) {
+            if (showingHidden || showingBin) {
+                // Every one of them, whatever the filter.
             } else if (TEMPLATES.equals(filterType) || n.isTemplate()) {
                 if (!TEMPLATES.equals(filterType) || !n.isTemplate()) continue; // Templates: only there.
             } else if (ARCHIVED.equals(filterType)) {
@@ -687,7 +788,7 @@ final class MainView extends Screen {
 
         // All, not searching: a folder's notes are one tile (opening the folder), before the rest.
         List<Node> nodes = new ArrayList<>();
-        if (filterType == null && q.isEmpty() && !showingHidden && !found) {
+        if (filterType == null && q.isEmpty() && !showingHidden && !showingBin && !found) {
             Map<String, List<NoteEntity>> byFolder = new java.util.LinkedHashMap<>();
             for (String f : NoteFolders.all(allNotes)) byFolder.put(f, new ArrayList<>());
             List<NoteEntity> loose = new ArrayList<>();
@@ -717,7 +818,14 @@ final class MainView extends Screen {
         NoteCard.Listener listener = new NoteCard.Listener() {
             @Override
             public void onOpen(NoteEntity note) {
-                NotesApp.open(NoteData.editor(note.getType(), note.getId()));
+                if (showingBin) showNoteOptions(note);
+                else NotesApp.open(NoteData.editor(note.getType(), note.getId()));
+            }
+
+            @Override
+            public void onOpenTab(NoteEntity note) {
+                if (showingBin) showNoteOptions(note);
+                else NotesApp.newTab(NoteData.editor(note.getType(), note.getId()));
             }
 
             @Override
@@ -738,6 +846,8 @@ final class MainView extends Screen {
 
         emptyState.setVisible(nodes.isEmpty());
         emptyText.setText(!q.isEmpty() ? "Nothing matches “" + query + "”"
+                : showingBin ? (Bin.on() ? "The bin is empty. Deleted notes stay here for " + Bin.describe(Bin.days()) + "."
+                        : "The bin is off. The clock above turns it on.")
                 : showingHidden ? "No hidden notes. Hide a note from its options (right-click) to keep it here."
                 : SHARED.equals(filterType) ? "Nothing shared with you yet. When someone shares or sends you a note, it shows up here."
                 : ARCHIVED.equals(filterType) ? "Nothing archived. Archive a note from its options (right-click) to put it away here."
@@ -752,6 +862,8 @@ final class MainView extends Screen {
     private final javafx.animation.PauseTransition secretTimer = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2));
     private double touchX, touchY;
     private boolean secretTriggering, secretToChat;
+    private final javafx.animation.PauseTransition pullTimer = new javafx.animation.PauseTransition(javafx.util.Duration.millis(1200));
+    private boolean mayPull, pulledDown;
 
     /**
      * The ways into the hidden spaces, as on the phone: press on the notes, swipe right to left
@@ -764,14 +876,30 @@ final class MainView extends Screen {
             if (secretToChat) openChat();
             else openVault();
         });
+        pullTimer.setOnFinished(e -> {
+            pulledDown = true;
+            askForHidden();
+        });
         scroll.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> {
             touchX = e.getSceneX();
             touchY = e.getSceneY();
             secretTriggering = false;
             secretTimer.stop();
+            pullTimer.stop();
+            pulledDown = false;
+            // Not on the scroll bar, whose dragging is its own.
+            mayPull = e.getButton() == javafx.scene.input.MouseButton.PRIMARY && atTop()
+                    && !(e.getTarget() instanceof Node n && inScrollBar(n));
         });
         scroll.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, e -> {
             double dx = touchX - e.getSceneX(), dy = Math.abs(touchY - e.getSceneY());
+            // Pulled down from the top and held there: the hidden notes, as on the phone.
+            double down = e.getSceneY() - touchY;
+            if (mayPull && !showingHidden && !showingBin && !pulledDown && down > 110 && Math.abs(dx) < down / 2) {
+                if (pullTimer.getStatus() != javafx.animation.Animation.Status.RUNNING) pullTimer.playFromStart();
+            } else {
+                pullTimer.stop();
+            }
             if (!secretTriggering && Math.abs(dx) > 50 && Math.abs(dx) > dy * 2) {
                 secretTriggering = true;
                 secretToChat = dx < 0;
@@ -781,7 +909,23 @@ final class MainView extends Screen {
         scroll.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, e -> {
             secretTimer.stop();
             secretTriggering = false;
+            pullTimer.stop();
         });
+        // Letting go after the pull isn't a click on a card.
+        scroll.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, e -> {
+            if (pulledDown) e.consume();
+            pulledDown = false;
+        });
+    }
+
+    /** The notes scrolled to their top, or all of them in view. */
+    private boolean atTop() {
+        return scroll.getVvalue() <= 0.0001 || grid.getHeight() <= scroll.getViewportBounds().getHeight();
+    }
+
+    private static boolean inScrollBar(Node n) {
+        for (Node p = n; p != null; p = p.getParent()) if (p instanceof javafx.scene.control.ScrollBar) return true;
+        return false;
     }
 
     private void openVault() {
@@ -887,11 +1031,21 @@ final class MainView extends Screen {
     private void showNoteOptions(NoteEntity note) {
         String name = note.getTitle() == null || note.getTitle().isEmpty()
                 ? NoteData.kind(note.getType()).label() : note.getTitle();
+        if (note.getTrashed() > 0) {
+            int left = Bin.left(note.getTrashed(), Bin.days(), System.currentTimeMillis());
+            Ui.dialog().title(name).message(left == 1 ? "1 day left in the bin." : left + " days left in the bin.")
+                    .items(List.of("Restore", "Delete forever"), List.of(() -> {
+                        NoteStore.write(s -> Bin.restore(s, note.getId()));
+                        Ui.toast(note.isHidden() ? "Back with your hidden notes" : "Back with your notes");
+                    }, () -> Ui.confirm("Delete this note forever?", "Delete forever",
+                            () -> NoteStore.write(s -> Bin.remove(s, note.getId()))))).show();
+            return;
+        }
         if (showingHidden || note.isHidden()) {
             // A hidden note: bring it back, or delete it. Nothing else, so nothing about it shows elsewhere.
             Ui.dialog().title(note.getTitle() == null || note.getTitle().isEmpty() ? NoteData.kind(note.getType()).label() : note.getTitle())
                     .items(List.of("Unhide", "Delete"), List.of(() -> NoteStore.load(s -> {
-                        s.setHidden(note.getId(), false);
+                        HiddenNotes.set(s, note, false);
                         return true;
                     }, ok -> {
                         Ui.toast("Back with your notes");
@@ -913,6 +1067,8 @@ final class MainView extends Screen {
         java.util.List<String> labels = new java.util.ArrayList<>(List.of(note.isPinned() ? "Unpin" : "Pin to top", "Colour"));
         java.util.List<Runnable> actions = new java.util.ArrayList<>(List.of(
                 () -> NoteStore.write(s -> s.setPinned(note.getId(), !note.isPinned())), () -> pickColor(note)));
+        labels.add("Open in a new tab");
+        actions.add(() -> NotesApp.newTab(NoteData.editor(note.getType(), note.getId())));
         labels.add("Open in a new window");
         actions.add(() -> NotesApp.popOut(NoteData.editor(note.getType(), note.getId())));
         labels.add("Move to folder…");
@@ -921,10 +1077,10 @@ final class MainView extends Screen {
         actions.add(() -> NoteFolders.setArchived(note, !note.isArchived()));
         labels.add("Hide");
         actions.add(() -> NoteStore.load(s -> {
-            s.setHidden(note.getId(), true);
+            HiddenNotes.set(s, note, true);
             return true;
         }, ok -> {
-            Ui.toast("Hidden. At the top of your notes, keep scrolling up for a moment to see hidden notes.");
+            Ui.toast("Hidden. At the top of your notes, drag down and hold (or keep scrolling up) to see hidden notes.");
             reload();
         }));
         labels.add("Duplicate");
@@ -1007,6 +1163,11 @@ final class MainView extends Screen {
 
     /** Hidden now; its files go only once Undo has expired. */
     private void deleteWithUndo(NoteEntity note) {
+        if (Bin.on() && Bin.takes(note)) {
+            NoteStore.write(s -> Bin.put(s, note.getId()));
+            Ui.snackbar("Moved to the bin", Ui.LONG, "Undo", () -> NoteStore.write(s -> Bin.restore(s, note.getId())), byAction -> {});
+            return;
+        }
         // Held back from sync while Undo is on screen, so a quick sync can't make it final.
         NoteSync.OPEN.add(note.getId());
         NoteStore.write(s -> s.setDeleted(note.getId(), true));

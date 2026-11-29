@@ -1,8 +1,16 @@
-## Notes+ for Windows and Linux 21.0
+## Notes+ for Windows and Linux 22.0
 
-Pairs with Notes+ 21.0 for Android and Notes+ on the web (notes.talken.in/app).
+Pairs with Notes+ 22.0 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 21.0: Ultimate notes
+### New in 22.0
+- **Tabs:** Ctrl+T, or Ctrl+click or middle-click a note. They sit along the very bottom, only while two or more are open. Drag one out for a window of its own, or onto another Notes+ window.
+- **The bin:** deleted notes wait 30 days (or 2 weeks, 90 days, 6 months, or no bin) before they go for good.
+- **Renew list** unticks everything on a list, with Undo.
+- **Mind maps in Ultimate notes** take every key and option a mind map note has.
+- **Hidden notes** stay hidden on every device, shared ones too.
+- **Update Notes+ on every device**: older versions still show a note that's in the bin.
+
+### From 21.0: Ultimate notes
 - **A new kind of note** (New → Ultimate): words, checklists, mind maps, voice notes, days and pictures on one page, with no boxes around them.
 - **Type `/`** on an empty line to put one in right there; the bar at the bottom does the same.
 - **Anything inside anything:** the + beside a checklist item puts a mind map, checklist, voice note or picture under it; "Put inside this idea…" in a mind map gives an idea a page of its own (its badge opens it).
@@ -24,5 +32,5 @@ Pairs with Notes+ 21.0 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-21.0.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_21.0_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.0.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.0_amd64.deb`, or make the AppImage executable and run it.

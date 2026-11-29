@@ -126,7 +126,7 @@ final class SentNotes {
 
     /** After my edit of a sent note synced: the people I sent it to get this version. Blocking. */
     static void publish(String uid, NoteEntity note, Drive drive) throws IOException {
-        if (note.isDeleted()) {
+        if (note.isDeleted() || note.getTrashed() > 0) {
             takeDown(uid, note);
             return;
         }
@@ -235,6 +235,7 @@ final class SentNotes {
                     remote.copyInto(n);
                     n.setPinned(false);
                     n.setSharedFrom(from == null ? "someone" : from);
+                    n.setHidden(HiddenNotes.online(sid));
                     n.setId(store.insert(n));
                     NoteSync.writeSketch(n.getId(), remote.sketch);
                 } else if (remote.rev > local.getRev() || !Objects.equals(from, local.getSharedFrom())) {

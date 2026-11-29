@@ -37,6 +37,11 @@ final class NoteCard extends VBox {
     interface Listener {
         void onOpen(NoteEntity note);
 
+        /** In a tab of its own (a middle click, Ctrl+click). */
+        default void onOpenTab(NoteEntity note) {
+            onOpen(note);
+        }
+
         void onOptions(NoteEntity note);
     }
 
@@ -84,7 +89,12 @@ final class NoteCard extends VBox {
         footer();
 
         setOnMouseClicked(e -> {
-            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 1 && e.isStillSincePress()) {
+            if (!e.isStillSincePress()) return;
+            // A middle click, or with Ctrl: in a tab of its own.
+            if (e.getButton() == javafx.scene.input.MouseButton.MIDDLE
+                    || (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.isShortcutDown() && e.getClickCount() == 1)) {
+                listener.onOpenTab(note);
+            } else if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 1) {
                 listener.onOpen(note);
             }
         });

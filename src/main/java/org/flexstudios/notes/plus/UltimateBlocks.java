@@ -351,6 +351,10 @@ final class UltimateBlocks extends VBox {
             labels.add("Move down");
             actions.add(() -> move(b, 1));
         }
+        if (b instanceof ListBlock list && list.items.stream().anyMatch(x -> x.done)) {
+            labels.add("Renew list");
+            actions.add(list::renew);
+        }
         labels.add("Remove");
         actions.add(() -> remove(b));
         Ui.menuAt(sceneX, sceneY, null, labels, actions);
@@ -661,6 +665,15 @@ final class UltimateBlocks extends VBox {
             });
         }
 
+        /** Every item unticked, for the next time round. */
+        void renew() {
+            for (NoteData.TodoItem item : items) item.done = false;
+            rows.getChildren().clear();
+            for (NoteData.TodoItem item : items) rows.getChildren().add(row(item));
+            showProgress();
+            host.changed();
+        }
+
         private void showProgress() {
             long all = items.stream().filter(x -> !x.text.trim().isEmpty()).count();
             long done = items.stream().filter(x -> x.done && !x.text.trim().isEmpty()).count();
@@ -685,6 +698,46 @@ final class UltimateBlocks extends VBox {
 
     private final class MapBlock extends Block {
         private final MindMapCanvas map = new MindMapCanvas(true);
+        /** The same keys, options and undo as a mind map note. */
+        private final MindMapTools tools = new MindMapTools(map, new MindMapTools.Host() {
+            @Override
+            public boolean readOnly() {
+                return host.readOnly();
+            }
+
+            @Override
+            public int noteId() {
+                return host.noteId();
+            }
+
+            @Override
+            public void withFolder(Consumer<Path> then) {
+                host.withFolder(then);
+            }
+
+            @Override
+            public void changed() {
+                host.changed();
+            }
+
+            @Override
+            public void moreOptions(NoteData.MindNode node, List<String> labels, List<Runnable> actions) {
+                if (node.blocks != null) {
+                    labels.add("Open what's inside");
+                    actions.add(() -> openInside(node));
+                }
+                labels.add("Put inside this idea…");
+                actions.add(() -> {
+                    javafx.geometry.Point2D c = map.localToScene(map.getWidth() / 2, map.getHeight() / 3);
+                    kindMenu(c.getX(), c.getY(), false, kind -> UltimateBlocks.this.openInside(MapBlock.this, node, kind));
+                });
+            }
+
+            @Override
+            public void openInside(NoteData.MindNode node) {
+                UltimateBlocks.this.openInside(MapBlock.this, node, null);
+            }
+        });
         private final StackPane stage;
         private double height;
 
@@ -698,38 +751,7 @@ final class UltimateBlocks extends VBox {
             map.embedded = true;
             map.insideLabel = n -> Ultimate.insideSummary(Ultimate.inside(n));
             if (host.folder() != null) map.setFolder(host.folder());
-            map.listener = new MindMapCanvas.Listener() {
-                @Override
-                public void onRename(NoteData.MindNode node) {
-                    name(node, false);
-                }
-
-                @Override
-                public void onOptions(NoteData.MindNode node) {
-                    options(node);
-                }
-
-                @Override
-                public void onOpenLink(NoteData.MindNode node) {}
-
-                @Override
-                public void onConnected() {
-                    host.changed();
-                }
-
-                @Override
-                public void onStateChanging() {
-                    host.changed();
-                }
-
-                @Override
-                public void onOpenInside(NoteData.MindNode node) {
-                    openInside(MapBlock.this, node, null);
-                }
-            };
-            map.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
-
-            HBox tools = new HBox(8,
+            HBox buttons = new HBox(8,
                     Ui.miniFab(Icons.CENTER, "Show everything", () -> map.fit(true)),
                     Ui.miniFab(Icons.NOTE_MINDMAP, "Tidy up the layout", () -> {
                         if (!host.readOnly()) {
@@ -739,15 +761,15 @@ final class UltimateBlocks extends VBox {
                     }));
             Button addIdea = Ui.extendedFab("Add idea", Icons.ADD, () -> {
                 NoteData.MindNode parent = map.selected();
-                addChild(parent != null ? parent : map.root());
+                tools.addChild(parent != null ? parent : map.root());
             });
             Ui.tooltip(addIdea, "Add idea (Tab)");
-            HBox fabs = new HBox(10, tools, addIdea);
+            HBox fabs = new HBox(10, buttons, addIdea);
             fabs.setAlignment(Pos.CENTER_RIGHT);
             fabs.visibleProperty().bind(hoverProperty().or(map.focusedProperty()));
             fabs.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
             fabs.setPickOnBounds(false);
-            if (host.readOnly()) fabs.getChildren().setAll(tools.getChildren().get(0));
+            if (host.readOnly()) fabs.getChildren().setAll(buttons.getChildren().get(0));
             StackPane.setAlignment(fabs, Pos.BOTTOM_RIGHT);
             StackPane.setMargin(fabs, new Insets(12));
             stage = new StackPane(map, fabs);
@@ -793,101 +815,6 @@ final class UltimateBlocks extends VBox {
             stage.setMaxHeight(height);
         }
 
-        private void keys(KeyEvent e) {
-            if (host.readOnly()) return;
-            NoteData.MindNode s = map.selected();
-            if (e.getCode() == KeyCode.TAB) {
-                e.consume();
-                addChild(s != null ? s : map.root());
-            } else if (e.getCode() == KeyCode.ENTER && s != null) {
-                e.consume();
-                NoteData.MindNode p = map.find(s.parent);
-                if (p != null) addChild(p);
-                else name(s, false);
-            } else if (e.getCode() == KeyCode.F2 && s != null) {
-                e.consume();
-                name(s, false);
-            } else if ((e.getCode() == KeyCode.DELETE || e.getCode() == KeyCode.BACK_SPACE) && s != null && map.canRemove(s)) {
-                e.consume();
-                map.removeBranch(s);
-                host.changed();
-            }
-        }
-
-        private void addChild(NoteData.MindNode parent) {
-            if (host.readOnly()) return;
-            if (parent.collapsed) map.toggleCollapsed(parent);
-            name(map.addChild(parent), true);
-            host.changed();
-        }
-
-        private void name(NoteData.MindNode node, boolean isNew) {
-            boolean root = node.parent < 0;
-            Runnable discard = () -> {
-                if (isNew && !root && node.text.isEmpty()) map.removeBranch(node);
-                map.requestFocus();
-            };
-            Consumer<String> apply = text -> {
-                node.text = text;
-                map.select(node);
-                map.refresh();
-                map.requestFocus();
-                host.changed();
-            };
-            Ui.prompt(root ? "Central idea" : isNew ? "New idea" : "Rename", null,
-                    root ? "What is this map about?" : "An idea", node.text, "Done", apply, discard,
-                    isNew && !root ? "Next idea" : null, text -> {
-                        apply.accept(text);
-                        NoteData.MindNode parent = map.find(node.parent);
-                        if (parent != null) name(map.addChild(parent), true);
-                    });
-        }
-
-        private void options(NoteData.MindNode node) {
-            List<String> labels = new ArrayList<>();
-            List<Runnable> actions = new ArrayList<>();
-            labels.add("Rename");
-            actions.add(() -> name(node, false));
-            labels.add("Add idea");
-            actions.add(() -> addChild(node));
-            labels.add(node.sub.isEmpty() ? "Add sub-text" : "Edit sub-text");
-            actions.add(() -> Ui.prompt("Sub-text", null, "More about this idea", node.sub, "Done", text -> {
-                node.sub = text.trim();
-                map.refresh();
-                host.changed();
-            }, null, null, null));
-            if (map.hasChildren(node)) {
-                labels.add(node.collapsed ? "Unfold branch" : "Fold branch");
-                actions.add(() -> {
-                    map.toggleCollapsed(node);
-                    host.changed();
-                });
-            }
-            if (node.blocks != null) {
-                labels.add("Open what's inside");
-                actions.add(() -> openInside(this, node, null));
-            }
-            labels.add("Put inside this idea…");
-            actions.add(() -> {
-                javafx.geometry.Point2D c = map.localToScene(map.getWidth() / 2, map.getHeight() / 3);
-                kindMenu(c.getX(), c.getY(), false, kind -> openInside(this, node, kind));
-            });
-            labels.add("Add another central idea");
-            actions.add(() -> {
-                NoteData.MindNode r = map.addRoot();
-                if (r != null) name(r, true);
-                host.changed();
-            });
-            if (map.canRemove(node)) {
-                labels.add(node.parent < 0 ? "Delete this central idea and its ideas" : "Delete branch");
-                actions.add(() -> {
-                    map.removeBranch(node);
-                    host.changed();
-                });
-            }
-            Ui.dialog().title(node.text.isEmpty() ? "Idea" : node.text).items(labels, actions).show();
-        }
-
         @Override
         JSONObject value() {
             return Ultimate.block(id, Ultimate.MINDMAP, NoteData.mindMapJson(map.model)).put("h", (int) height);
@@ -896,7 +823,7 @@ final class UltimateBlocks extends VBox {
         @Override
         void focusIn(boolean isNew) {
             map.requestFocus();
-            if (isNew && !host.readOnly()) name(map.root(), true);
+            if (isNew && !host.readOnly()) tools.name(map.root(), true);
         }
     }
 

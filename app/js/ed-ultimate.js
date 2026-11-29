@@ -28,7 +28,13 @@ const summaryOf = list => insideSummary(parseBlocks(JSON.stringify({ blocks: lis
 export function ultimateEditor(ctx) {
   const n = ctx.note;
   // Shared by the page and every panel opened from it.
-  const shared = { activeText: null, onCaret: () => {}, maps: new Set(), panels: [] };
+  // `map`: the mind map last clicked, which has the keyboard until something else is (its naming dialogs don't take it away).
+  const shared = { activeText: null, onCaret: () => {}, maps: new Set(), map: null, panels: [] };
+  const toMap = e => {
+    if (!e.target.closest('.ult-page, .ult-sheet')) return; // A dialog or a menu over it.
+    shared.map = [...shared.maps].find(m => m.el.contains(e.target)) || null;
+  };
+  document.addEventListener('pointerdown', toMap, true);
   const toolbar = formatBar(ctx, {
     editor: () => (shared.activeText || page.firstText()).body.editor(),
     onCaret: f => { shared.onCaret = f; },
@@ -50,10 +56,12 @@ export function ultimateEditor(ctx) {
     },
     focus(isNew) { if (isNew) title.focus(); },
     onKey(e) {
-      for (const m of shared.maps) if (m.el.contains(document.activeElement)) return m.impl.onKey(e);
-      return false;
+      const on = document.activeElement, m = shared.map;
+      if (!m || !m.el.isConnected || (on && on !== document.body && !m.el.contains(on))) return false;
+      return m.impl.onKey(e);
     },
     destroy() {
+      document.removeEventListener('pointerdown', toMap, true);
       while (shared.panels.length) shared.panels[shared.panels.length - 1].close();
       page.destroy();
     },
@@ -170,7 +178,7 @@ function column(ctx, stored, shared, opts = {}) {
     });
     v.node = h('div.ub-mapwrap', frame, grip);
     v.value = () => collected(v.impl, b, { h: height });
-    v.focus = isNew => v.impl.focus(isNew);
+    v.focus = isNew => { shared.map = v.mapRef; if (document.activeElement) document.activeElement.blur(); v.impl.focus(isNew); };
     v.mapRef = { el: frame, impl: v.impl };
     shared.maps.add(v.mapRef);
     return v;
@@ -405,6 +413,7 @@ function column(ctx, stored, shared, opts = {}) {
       { text: '←  Bring out', disabled: v.indent <= 0, onClick: () => setIndent(v, v.indent - 1) },
       { text: 'Move up', disabled: i <= 0, onClick: () => moveTo(v, i - 1) },
       { text: 'Move down', disabled: i >= views.length - 1, onClick: () => moveTo(v, i + 2) },
+      v.b.kind === 'list' && v.impl.items().some(x => x.done) ? { text: 'Renew list', onClick: () => v.impl.renew() } : null,
       { text: 'Remove', danger: true, onClick: () => remove(v) },
     ]);
   }

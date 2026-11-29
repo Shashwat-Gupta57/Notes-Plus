@@ -18,6 +18,8 @@ import * as account from './account.js';
 import * as drive from './drive.js';
 import { toast } from './ui.js';
 import { SKETCH } from './model.js';
+import { resolveHidden } from './hidden-rules.js';
+import * as bin from './bin.js';
 
 export const OPEN = new Set();
 const NEWER = new Map();
@@ -33,6 +35,63 @@ export const onStatus = f => { statusListeners.add(f); return () => statusListen
 const status = on => statusListeners.forEach(f => f(on));
 export const lastSync = () => Number(localStorage.getItem('np_last_sync_' + account.uid()) || 0);
 export const error = () => lastError;
+
+// Hiding a note on every device: my own notes carry it themselves; group notes and notes sent to me
+// are other people's too, so theirs is at users/{uid}/hiddenShared/{uuid} = true, which only I can
+// read. What was chosen here and hasn't reached the account yet is remembered (pending): only that
+// changes the account's answer, so an edit elsewhere never brings a hidden note back. The apps' HiddenNotes.
+const PENDING = 'np_hidden_pending';
+let hiddenOnline = new Set(); // As last read: a shared note arriving new starts hidden.
+const readPending = () => { try { return JSON.parse(localStorage.getItem(PENDING)) || {}; } catch { return {}; } };
+const writePending = p => { try { localStorage.setItem(PENDING, JSON.stringify(p)); } catch { /* Private window. */ } };
+const pendingHidden = uuid => { const v = readPending()[uuid]; return typeof v === 'boolean' ? v : null; };
+const chooseHidden = (uuid, hidden) => writePending({ ...readPending(), [uuid]: hidden });
+function sentHidden(uuid, hidden) {
+  const p = readPending();
+  if (p[uuid] !== !!hidden) return; // Changed again meanwhile.
+  delete p[uuid];
+  writePending(p);
+}
+
+/** Hides or unhides a note, here at once and elsewhere with the sync it queues. */
+export async function setHidden(uuid, hidden) {
+  const n = await db.getNote(uuid);
+  if (!n) return;
+  chooseHidden(uuid, hidden);
+  n.hidden = hidden;
+  if (!n.groupId && !n.sharedFrom) n.dirty = true;
+  await db.putNote(n);
+  schedule();
+}
+
+/** Group and received notes: what was chosen here goes up, the rest comes down. */
+async function syncHidden(uid) {
+  const { db: fdb, D } = account.firebase();
+  const all = await db.allNotes();
+  const shared = all.filter(n => n.account === uid && (n.groupId || n.sharedFrom));
+  if (localStorage.getItem('np_hidden_seeded_' + uid) !== '1') {
+    // Hidden here before this synced: that goes up, rather than being undone.
+    for (const n of shared) if (n.hidden && pendingHidden(n.uuid) === null) chooseHidden(n.uuid, true);
+    localStorage.setItem('np_hidden_seeded_' + uid, '1');
+  }
+  const here = new Set(all.map(n => n.uuid));
+  for (const [uuid, v] of Object.entries(readPending())) if (!here.has(uuid)) sentHidden(uuid, v); // The note is gone.
+  for (const n of shared) {
+    const mine = pendingHidden(n.uuid);
+    if (mine === null) continue;
+    await D.set(D.ref(fdb, `users/${uid}/hiddenShared/${n.uuid}`), mine ? true : null);
+    sentHidden(n.uuid, mine);
+  }
+  hiddenOnline = new Set(Object.keys((await D.get(D.ref(fdb, `users/${uid}/hiddenShared`))).val() || {}));
+  for (const { uuid } of shared) {
+    const n = await db.getNote(uuid);
+    if (!n) continue;
+    const hidden = resolveHidden(!!n.hidden, hiddenOnline.has(uuid), pendingHidden(uuid), false);
+    if (hidden === !!n.hidden) continue;
+    n.hidden = hidden;
+    await db.putNote(n, true);
+  }
+}
 
 const SKIP = 0, WAIT = 1, INSERT = 2, OVERWRITE = 3, REMOVE = 4;
 
@@ -65,6 +124,7 @@ function remoteOf(uuid, v, mine = true) {
     edited: Number(v.edited) || Number(v.updatedAt) || Date.now(), media: Object.keys(media).length ? media : null,
     mine, archived: v.archived === true, folder: typeof v.folder === 'string' && v.folder ? v.folder : null,
     template: v.template === true, hidden: v.hidden === true,
+    trashed: Number(v.trashed) || 0,
   };
 }
 
@@ -73,7 +133,7 @@ function copyInto(r, note) {
     type: r.type, title: r.title, content: r.content, data: r.data, color: r.color, pinned: r.pinned,
     timestamp: r.edited, rev: r.rev, media: r.media, sketch: r.sketch, dirty: false, deleted: false,
   });
-  if (r.mine) Object.assign(note, { archived: r.archived, folder: r.folder, template: r.template, hidden: r.hidden });
+  if (r.mine) Object.assign(note, { archived: r.archived, folder: r.folder, template: r.template, hidden: r.hidden, trashed: r.trashed });
   return note;
 }
 
@@ -95,6 +155,7 @@ function toRemote(note) {
   if (note.folder) m.folder = String(note.folder).slice(0, 100);
   if (note.template) m.template = true;
   if (note.hidden) m.hidden = true;
+  if (note.trashed) m.trashed = note.trashed;
   if (note.data !== null && note.data !== undefined) m.data = note.data;
   if (note.type === SKETCH && note.sketch) m.sketch = note.sketch;
   const media = {};
@@ -113,7 +174,7 @@ function toRemote(note) {
 
 const sameContent = (n, r) => n.type === r.type && (n.title || '') === r.title && (n.content || '') === r.content
   && (n.data || null) === r.data && (n.color || 0) === r.color && !!n.pinned === r.pinned
-  && (!r.mine || (!!n.archived === r.archived && (n.folder || null) === r.folder && !!n.template === r.template && !!n.hidden === r.hidden));
+  && (!r.mine || (!!n.archived === r.archived && (n.folder || null) === r.folder && !!n.template === r.template && !!n.hidden === r.hidden && (n.trashed || 0) === r.trashed));
 
 // ------------------------------------------------------------------ the pass
 
@@ -143,6 +204,9 @@ export async function run() {
         if (n.deleted && !OPEN.has(n.uuid) && (n.rev === 0 || n.account !== uid) && !n.sharedFrom) await db.purgeNote(n.uuid, true);
       }
       await pull(uid);
+      // Before the notes themselves: a new one arrives hidden.
+      try { await syncHidden(uid); } catch (e) { console.warn('Hidden shared notes not checked', e); }
+      try { await bin.sync(uid); } catch (e) { console.warn('The bin waits for the next sync', e); }
       try { await pullReceived(uid); } catch (e) { console.warn('Shared notes not fetched', e); }
       try { await pullGroups(uid); } catch (e) { console.warn('Group notes not fetched', e); }
       if (drive.hasToken()) {
@@ -195,7 +259,9 @@ async function pull(uid) {
   // Before 16.5, folders and archive synced only where a setting was on: once, every note is read
   // again so the filing other devices sent lands here, and this browser's goes up.
   const catchUp = localStorage.getItem('np_filing_synced_' + uid) !== '1';
-  const since = catchUp ? 0 : Number(localStorage.getItem('np_last_pull_' + uid) || 0);
+  // A version from before hidden notes stored them as plain ones, in step: once, read again too.
+  const catchUpHidden = localStorage.getItem('np_hidden_synced_' + uid) !== '1';
+  const since = catchUp || catchUpHidden ? 0 : Number(localStorage.getItem('np_last_pull_' + uid) || 0);
   const q = D.query(D.ref(fdb, `users/${uid}/notes`), D.orderByChild('updatedAt'), D.startAt(Math.max(0, since - 60000)));
   const snap = await D.get(q);
   let newest = since, waiting = Infinity;
@@ -207,9 +273,25 @@ async function pull(uid) {
     newest = Math.max(newest, r.updatedAt);
     if (!(await apply(uid, r))) waiting = Math.min(waiting, r.updatedAt);
     else if (catchUp) await mergeFiling(uid, r);
+    if (catchUpHidden) await mergeHidden(uid, r);
   }
   localStorage.setItem('np_last_pull_' + uid, String(waiting < Infinity ? Math.min(waiting, newest) : newest));
   if (catchUp) localStorage.setItem('np_filing_synced_' + uid, '1');
+  if (catchUpHidden) localStorage.setItem('np_hidden_synced_' + uid, '1');
+}
+
+/** The hidden catch-up for one note: hidden on either side is hidden on both (and in the bin online is in the bin). */
+async function mergeHidden(uid, r) {
+  if (r.deleted) return;
+  const n = await db.getNote(r.uuid);
+  if (!n || n.groupId || n.sharedFrom || (n.account && n.account !== uid)) return;
+  const hidden = resolveHidden(!!n.hidden, r.hidden, pendingHidden(n.uuid), true);
+  const trashed = !n.dirty && !n.trashed ? r.trashed : n.trashed || 0;
+  if (hidden === !!n.hidden && hidden === r.hidden && trashed === (n.trashed || 0)) return;
+  n.trashed = trashed;
+  n.hidden = hidden;
+  n.dirty = true; // Online may lack it.
+  await db.putNote(n, true);
 }
 
 /**
@@ -341,7 +423,9 @@ async function pushOne(uid, note, mayRetry) {
     const now = await db.getNote(note.uuid);
     if (!now) return;
     now.rev = expected + 1;
-    if (now.timestamp === note.timestamp && (now.content || '') === (note.content || '') && now.data === note.data) now.dirty = false;
+    if (now.timestamp === note.timestamp && (now.content || '') === (note.content || '') && now.data === note.data
+      && !!now.hidden === !!note.hidden && (now.trashed || 0) === (note.trashed || 0)) now.dirty = false;
+    sentHidden(note.uuid, !!note.hidden);
     await db.putNote(now, true);
     return;
   }
@@ -352,6 +436,8 @@ async function pushOne(uid, note, mayRetry) {
     else await db.putNote(copyInto(r, note), true); // Deleted here, edited elsewhere: the edit wins.
     return;
   }
+  // An edit made here before hearing it was hidden (or shown) elsewhere doesn't undo that.
+  if (!r.deleted) note.hidden = resolveHidden(!!note.hidden, r.hidden, pendingHidden(note.uuid), false);
   if (r.deleted || sameContent(note, r)) {
     note.rev = r.rev;
     if (!r.deleted) {
@@ -361,6 +447,11 @@ async function pushOne(uid, note, mayRetry) {
     await db.putNote(note, true);
     if (r.deleted && mayRetry) await pushOne(uid, note, false);
     return;
+  }
+  // Put in the bin here, edited elsewhere: the newer words, in the bin.
+  if (note.trashed && !r.trashed) {
+    const { trashed, hidden } = note;
+    Object.assign(copyInto(r, note), { trashed, hidden, dirty: true });
   }
   // Changed elsewhere and edited here: this edit is the later intent; it replaces the account's.
   note.rev = r.rev;
@@ -398,7 +489,7 @@ async function pullReceived(uid) {
     }
     const from = sent.fromName || 'someone';
     if (!local) {
-      await db.putNote(copyInto(r, { uuid: sid, account: uid, sharedFrom: from, pinned: false }), true);
+      await db.putNote(copyInto(r, { uuid: sid, account: uid, sharedFrom: from, pinned: false, hidden: hiddenOnline.has(sid) }), true);
     } else if (r.rev > local.rev || local.sharedFrom !== from) {
       const pinned = local.pinned, color = local.color;
       copyInto(r, local);
@@ -437,7 +528,7 @@ async function pullGroups(uid) {
     let local = await db.getNote(gid);
     if (r && !r.deleted) {
       if (!local) {
-        local = copyInto(r, { uuid: gid, account: uid, sharedFrom: null, groupId: gid, groupMembers: members });
+        local = copyInto(r, { uuid: gid, account: uid, sharedFrom: null, groupId: gid, groupMembers: members, hidden: hiddenOnline.has(gid) });
         await db.putNote(local, true);
       } else if (!local.dirty && !OPEN.has(gid) && r.rev > local.rev) {
         copyInto(r, local);
@@ -488,6 +579,7 @@ async function pushGroup(uid, note, mayRetry) {
   delete value.folder;
   delete value.template;
   delete value.hidden;
+  delete value.trashed;
   const expected = note.rev;
   const result = await D.runTransaction(D.ref(fdb, `groupNotes/${gid}/note`), current => {
     if (current !== null && (typeof current.rev !== 'number' || current.rev !== expected)) return undefined;
@@ -532,6 +624,9 @@ export async function startLive() {
   const offs = [D.onChildAdded(q, arrived), D.onChildChanged(q, arrived)];
   let first = true;
   offs.push(D.onValue(D.ref(fdb, 'inbox/' + uid), () => { if (first) { first = false; return; } schedule(); }));
+  // A group or received note hidden (or shown again) on another device.
+  let firstHidden = true;
+  offs.push(D.onValue(D.ref(fdb, `users/${uid}/hiddenShared`), () => { if (firstHidden) { firstHidden = false; return; } schedule(); }, () => {}));
   live = () => offs.forEach(off => off());
   schedule(300);
 }
@@ -650,5 +745,9 @@ export async function leave(uid, keep) {
   }
   localStorage.removeItem('np_last_pull_' + uid);
   localStorage.removeItem('np_filing_synced_' + uid);
+  localStorage.removeItem('np_hidden_synced_' + uid);
+  localStorage.removeItem('np_hidden_seeded_' + uid);
+  localStorage.removeItem(PENDING);
+  hiddenOnline = new Set();
   db.changed('notes');
 }

@@ -50,7 +50,7 @@ export async function readFiles(files) {
     }
   }
   const found = io.read(entries, mediaName, Date.now());
-  const here = new Set((await db.allNotes()).filter(n => !n.deleted).map(n => io.sameKey(n.title, n.content)));
+  const here = new Set((await db.allNotes()).filter(n => !n.deleted && !n.trashed).map(n => io.sameKey(n.title, n.content)));
   const fresh = found.notes.filter(n => {
     const k = io.sameKey(n.title, n.content);
     if (here.has(k)) return false;
@@ -101,7 +101,7 @@ export async function add(notes) {
 export async function exportAll() {
   toast('Exporting…');
   const day = new Date(), stamp = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  const notes = (await db.allNotes()).filter(n => !n.deleted).map(n => ({
+  const notes = (await db.allNotes()).filter(n => !n.deleted && !n.trashed).map(n => ({
     ...io.emptyNote(), type: n.type, title: n.title || '', content: n.content || '', data: n.data, color: n.color || 0,
     pinned: !!n.pinned, archived: !!n.archived, template: !!n.template, folder: n.folder || null, edited: n.timestamp || 0,
     locked: lock.isLocked(n.data), key: n.uuid,

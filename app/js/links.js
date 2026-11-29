@@ -75,7 +75,7 @@ export async function afterPush(uid, n) {
   const token = tokens.get(n.uuid);
   if (!token || loadedFor !== uid) return;
   try {
-    if (n.deleted || !shareable(n)) await stop(uid, n.uuid);
+    if (n.deleted || n.trashed || !shareable(n)) await stop(uid, n.uuid);
     else {
       const { db, D } = account.firebase();
       await D.update(D.ref(db, 'links/' + token), { note: noteValue(n), at: D.serverTimestamp() });

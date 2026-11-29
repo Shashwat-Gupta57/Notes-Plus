@@ -159,7 +159,7 @@ input, textarea { font: inherit; color: inherit; }
 
 /* --------------------------------------------------------------------- grid */
 .home { min-height: 100vh; padding-bottom: 96px; }
-.grid-wrap { padding: 4px 12px 24px; max-width: 1400px; margin: 0 auto; }
+.grid-wrap { padding: 4px 12px 24px; max-width: 1400px; margin: 0 auto; min-height: calc(100dvh - 230px); }
 /* Laid out by masonry.js: each card in the shortest column, so notes read along the rows like the apps. */
 .grid { position: relative; }
 .grid.masonry > * { position: absolute; left: 0; top: 0; width: var(--col, 50%); margin: 0; }
@@ -567,9 +567,13 @@ textarea.field { resize: vertical; min-height: 96px; }
 .j-add { flex: none; width: 120px; height: 120px; border-radius: 14px; border: 2px dashed var(--divider); background: transparent; cursor: pointer; color: var(--secondary); display: grid; place-items: center; }
 
 /* list */
+.bin-kept { color: var(--secondary); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.list-renew { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 100px; background: transparent; color: var(--tile-green); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; cursor: pointer; }
+.list-renew:hover { background: var(--hover, rgba(127, 127, 127, 0.14)); }
 .progress-track { height: 4px; border-radius: 2px; background: var(--divider); overflow: hidden; margin-top: 4px; }
 .progress-fill { height: 100%; width: 0; background: var(--tile-green); transition: width 0.3s ease; }
-.list-progress { color: var(--secondary); font-size: 13px; margin: 6px 0 4px; }
+.list-progress { color: var(--secondary); font-size: 13px; }
 .list-rows { display: flex; flex-direction: column; }
 .item { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; border-radius: 12px; }
 .item.dragging { background: var(--hover); }
@@ -1175,7 +1179,7 @@ mark.search-hit { background: color-mix(in srgb, var(--brand) 55%, transparent);
 
 /* The embedded editors, without their own chrome. */
 .ub .page { padding: 0; max-width: none; margin: 0; }
-.ub .title-field, .ub .editor-footer, .ub .map-head, .ub .map-hint, .ub .list-progress, .ub .progress-track { display: none !important; }
+.ub .title-field, .ub .editor-footer, .ub .map-head, .ub .map-hint, .ub .list-head, .ub .progress-track { display: none !important; }
 /* A list's "Add item" takes no room until the list is in use: lists read as lines of the page. */
 .ub[data-kind="list"] .add-row { padding: 0 8px; font-size: 14.5px; height: 0; min-height: 0; overflow: hidden; opacity: 0;
   transition: height 0.18s ease, opacity 0.18s; }

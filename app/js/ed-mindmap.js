@@ -260,7 +260,7 @@ export function mindMapEditor(ctx) {
   }
 
   async function pickNoteToLink(n) {
-    const notes = (await db.allNotes()).filter(x => !x.deleted && x.uuid !== ctx.note.uuid);
+    const notes = (await db.allNotes()).filter(x => !x.deleted && !x.trashed && !x.hidden && x.uuid !== ctx.note.uuid);
     if (!notes.length) { toast('No other notes to link to'); return; }
     notes.sort((a, b) => b.timestamp - a.timestamp);
     choices('Link to a note', notes.slice(0, 60).map(x => ({ text: x.title || (x.content || '').split('\n')[0].slice(0, 60) || 'Untitled', onClick: () => { n.linkUuid = x.uuid; n.link = 0; changedStructure(); } })));
@@ -269,7 +269,7 @@ export function mindMapEditor(ctx) {
   async function openLinked(n) {
     if (!n.linkUuid) { toast('That note is on another device'); return; }
     const target = await db.getNote(n.linkUuid);
-    if (!target || target.deleted) { toast('That note is gone'); return; }
+    if (!target || target.deleted || target.trashed) { toast('That note is gone'); return; }
     await ctx.save();
     location.hash = '#/n/' + target.uuid;
   }

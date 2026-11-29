@@ -32,7 +32,7 @@ export function at(item) {
 export function moments(notes) {
   const out = [];
   for (const n of notes) {
-    if (n.deleted || n.type !== LIST || n.hidden || n.archived || n.template || lock.isLocked(n.data)) continue;
+    if (n.deleted || n.trashed || n.type !== LIST || n.hidden || n.archived || n.template || lock.isLocked(n.data)) continue;
     for (const item of todos(n.data)) if (due.remindable(item)) out.push({ at: at(item), note: n, item });
   }
   return out;

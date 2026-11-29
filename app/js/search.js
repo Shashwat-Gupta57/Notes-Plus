@@ -70,7 +70,7 @@ export function run(notes, query, filters) {
   if (!ts.length && !anyFilter(filters)) return [];
   const ranked = [];
   for (const n of notes) {
-    if (n.deleted || n.hidden || !passes(n, filters)) continue;
+    if (n.deleted || n.trashed || n.hidden || !passes(n, filters)) continue;
     const s = ts.length ? score(n, ts) : 0;
     if (s >= 0) ranked.push([s, n]);
   }

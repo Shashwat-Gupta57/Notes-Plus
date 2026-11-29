@@ -130,6 +130,17 @@ export function tick(item, done, now) {
   item.done = done;
 }
 
+/** "Renew list": every ticked item unticked, as by hand, so the list can be used again. Whether any was. */
+export function untickAll(items, now) {
+  let changed = false;
+  for (const item of items) {
+    if (!item.done) continue;
+    tick(item, false, now);
+    changed = true;
+  }
+  return changed;
+}
+
 /** Unticks every repeating item whose next day has come. Whether any changed. */
 export function rollover(items, now) {
   let changed = false;

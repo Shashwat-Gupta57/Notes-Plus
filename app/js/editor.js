@@ -10,6 +10,7 @@ import * as links from './links.js';
 import * as noteLinks from './notelinks.js';
 import { h, icon, iconButton, toast, dialog, confirm, menu, pickColor, askLock, newLock, choices, prompt } from './ui.js';
 import * as templates from './templates.js';
+import * as bin from './bin.js';
 import { newNote, kind, tint, COLOR_NAMES, SKETCH, AUDIO } from './model.js';
 
 const state = n => [n.title, n.content, n.data, n.color, n.pinned, n.sketch || ''].join('\u0000');
@@ -24,7 +25,7 @@ export async function openEditor({ uuid, type }, implFor, go) {
   let isNew = false;
   if (uuid) {
     note = await db.getNote(uuid);
-    if (!note || note.deleted) return null;
+    if (!note || note.deleted || note.trashed) return null;
   } else {
     note = newNote(type);
     note.account = account.uid();
@@ -57,13 +58,13 @@ export async function openEditor({ uuid, type }, implFor, go) {
   let linkedTitle = note.title || '';
   const backBar = h('div.backlinks-wrap');
   async function loadLinks() {
-    linkNotes = (await db.allNotes()).filter(n => !n.deleted);
+    linkNotes = (await db.allNotes()).filter(n => !n.deleted && !n.trashed);
     linkListeners.forEach(f => f());
     const from = readOnly || isNew && !inDb ? [] : noteLinks.backlinks(note, linkNotes);
     backBar.replaceChildren(...[noteLinks.backlinksRow(from, uuid => go('#/n/' + uuid))].filter(Boolean));
   }
   async function openLink(title) {
-    const all = (await db.allNotes()).filter(n => !n.deleted);
+    const all = (await db.allNotes()).filter(n => !n.deleted && !n.trashed);
     const target = noteLinks.resolve(title, all);
     if (target) { go('#/n/' + target.uuid); return; }
     if (readOnly) { toast(`No note called “${title.trim()}”`); return; }
@@ -75,7 +76,7 @@ export async function openEditor({ uuid, type }, implFor, go) {
   }
   /** Every note of mine linking "[[from]]" now links "[[to]]" (unless another note still has the old title). */
   async function renameLinks(from, to) {
-    const all = (await db.allNotes()).filter(n => !n.deleted);
+    const all = (await db.allNotes()).filter(n => !n.deleted && !n.trashed);
     if (noteLinks.resolve(from, all)) return 0;
     let changed = 0;
     for (const n of all) {
@@ -310,7 +311,9 @@ export async function openEditor({ uuid, type }, implFor, go) {
           toast('Syncing…');
         } });
       }
-      items.push({ text: 'Delete', danger: true, onClick: () => confirm('Delete this note?', null, 'Delete', () => remove(), true) });
+      items.push({ text: 'Delete', danger: true, onClick: () => (bin.days() && bin.takes(note)
+        ? confirm('Move this note to the bin?', null, 'Move to bin', () => remove(), true)
+        : confirm('Delete this note?', null, 'Delete', () => remove(), true)) });
     }
     menu(moreBtn, items);
   }
@@ -332,13 +335,19 @@ export async function openEditor({ uuid, type }, implFor, go) {
     impl = null;
     if (!inDb) { go('#/'); return; }
     const n = await db.getNote(note.uuid);
-    if (n && (!n.account || n.rev === 0)) {
+    if (n && bin.days() && bin.takes(n)) {
+      n.trashed = Date.now();
+      n.dirty = true;
+      await db.putNote(n);
+      toast('Moved to the bin');
+    } else if (n && (!n.account || n.rev === 0)) {
       await db.purgeNote(n.uuid); // Never reached an account: nothing to tell it.
     } else if (n) {
       n.deleted = true;
       n.dirty = true;
       await db.putNote(n);
     }
+    sync.schedule();
     sync.OPEN.delete(note.uuid);
     go('#/');
   }

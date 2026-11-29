@@ -4,7 +4,7 @@
 // their own, `![[IMG_….png]]`, exactly as the desktop writes them, so a note with pictures
 // reads the same everywhere. Pictures come from the button, a paste, or a drop.
 
-import { h, icon, iconButton, toast, choices, dialog } from './ui.js';
+import { h, icon, iconButton, toast, choices, dialog, snackbar } from './ui.js';
 import { richEditor } from './rich.js';
 import * as due from './due.js';
 import * as reminders from './reminders.js';
@@ -604,6 +604,18 @@ export function listEditor(ctx) {
   const rows = h('div.list-rows');
   const bar = h('div.progress-fill');
   const progress = h('div.list-progress');
+  // Every item unticked, for the next time round (Undo brings the ticks back).
+  const renew = h('button.list-renew', { type: 'button', hidden: true, title: 'Untick every item, to use the list again', onClick: () => {
+    const before = items.map(i => ({ item: i, done: i.done, due: i.due, undoDue: i.undoDue }));
+    if (!due.untickAll(items, due.today())) return;
+    const show = () => { render(); updateProgress(); ctx.changed(); };
+    show();
+    snackbar('List renewed', 'Undo', () => {
+      if (!rows.isConnected) return;
+      for (const b of before) Object.assign(b.item, { done: b.done, due: b.due, undoDue: b.undoDue });
+      show();
+    }, () => {});
+  } }, icon('renew', 16, 'var(--tile-green)'), 'Renew list');
 
   // A picture between the items is an item of its own, `![[name]]` (the text notes' embed line).
   const pictureOf = item => { const m = PICTURE_LINE.exec((item.text || '').trim()); return m ? m[1] : null; };
@@ -614,6 +626,7 @@ export function listEditor(ctx) {
     const late = due.overdue(items, due.today());
     progress.textContent = (!real.length ? 'Nothing yet' : done === real.length ? 'All done 🎉' : `${done} of ${real.length} done`)
       + (late ? `  ·  ${late} overdue` : '');
+    renew.hidden = !done || ctx.readOnly;
     bar.style.width = (real.length ? (done * 100) / real.length : 0) + '%';
   }
 
@@ -916,7 +929,7 @@ export function listEditor(ctx) {
   const add = ctx.readOnly ? null : h('button.add-row', { type: 'button', onClick: () => addAt(items.length) }, icon('add', 24, 'var(--tile-green)'), 'Add item');
   const foot = footer(ctx, () => editedLine(ctx.note));
   return {
-    node: h('div.page', title, h('div.progress-track', bar), progress, rows, add, foot),
+    node: h('div.page', title, h('div.progress-track', bar), h('div.list-head', progress, renew), rows, add, foot),
     collect(note) {
       note.title = title.value.trim();
       const kept = items.filter(i => i.text.trim());
@@ -928,6 +941,7 @@ export function listEditor(ctx) {
     setWrap(w) { wrapItems = w; render(); },
     focus(isNew) { if (isNew) title.focus(); },
     items: () => items,
+    renew: () => renew.click(),
     focusItem: i => focusItem(i, true),
   };
 }

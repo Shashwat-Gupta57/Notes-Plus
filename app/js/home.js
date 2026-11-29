@@ -15,6 +15,7 @@ import * as search from './search.js';
 import * as due from './due.js';
 import { masonry } from './masonry.js';
 import * as hiddenLock from './hiddenlock.js';
+import * as bin from './bin.js';
 import { drawSketchPreview } from './ed-sketch.js';
 
 const SHARED = 'SHARED';
@@ -24,6 +25,9 @@ const FOLDER = 'F:';
 const TEMPLATES = 'TEMPLATES';
 let filter = sessionStorage.getItem('np_filter') || null;
 let searchOnOpen = false;
+// A hidden note was opened: coming back shows the hidden notes again, unless the page was left meanwhile.
+let backToHidden = false;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') backToHidden = false; });
 
 /** Ctrl+K's "Go to" and "Search notes": the grid, next time it shows, on this filter (or searching). */
 export function showHome(type, search = false) {
@@ -61,7 +65,7 @@ export function homeScreen(go) {
   let query = '';
   // While searching, every note is searched, narrowed by these; the chips become them.
   let searchFilters = search.emptyFilters();
-  const searchActive = () => searching && !showingHidden && (!!query || search.anyFilter(searchFilters));
+  const searchActive = () => searching && !showingHidden && !showingBin && (!!query || search.anyFilter(searchFilters));
   let searching = false;
   const grid = h('div.grid');
   masonry(grid); // Along the rows, like the apps.
@@ -82,9 +86,15 @@ export function homeScreen(go) {
   const accountBtn = iconButton('person', 'Account', () => go('#/account'));
 
   function showToolbar() {
+    if (showingBin && !searching) {
+      toolbar.replaceChildren(iconButton('back', 'Back (Esc)', leaveBin), h('h1.toolbar-title', 'Bin'),
+        h('span.bin-kept', bin.days() ? `Deleted forever after ${bin.describe(bin.days())}` : 'The bin is off'), h('div.spacer'),
+        iconButton('clock', 'Keep deleted notes for…', chooseBinDays), iconButton('delete', 'Empty the bin', emptyBin, 'var(--destructive, #FF3B30)'));
+      return;
+    }
     if (showingHidden && !searching) {
       toolbar.replaceChildren(iconButton('back', 'Back to your notes (Esc)', leaveHidden), h('h1.toolbar-title', 'Hidden notes'),
-        h('div.spacer'), iconButton('search', 'Search (Ctrl+F)', startSearch), iconButton('lock', 'Change lock', () => hiddenLock.change()));
+        h('div.spacer'), iconButton('search', 'Search (Ctrl+F)', startSearch), iconButton('delete', 'Bin', showBin), iconButton('lock', 'Change lock', () => hiddenLock.change()));
       return;
     }
     if (searching) {
@@ -102,7 +112,7 @@ export function homeScreen(go) {
         }).catch(() => {});
       }
       toolbar.replaceChildren(h('div.title-wrap', title, syncing, offline), h('div.spacer'),
-        iconButton('search', 'Search (Ctrl+F)', startSearch), accountBtn);
+        iconButton('search', 'Search (Ctrl+F)', startSearch), iconButton('delete', 'Bin', showBin), accountBtn);
     }
   }
   function startSearch() { searching = true; showToolbar(); buildSearchChips(); setTimeout(() => searchField.focus(), 0); }
@@ -278,8 +288,11 @@ export function homeScreen(go) {
   let notes = [];
   // Hidden notes: kept apart, shown only after the grid is pulled down at the top and held.
   let hiddenNotes = [], showingHidden = false;
+  // The bin (inside the hidden view: the hidden notes' own), until Back or Esc.
+  let binNotes = [], showingBin = false;
   async function load() {
-    const all = (await db.allNotes()).filter(n => !n.deleted);
+    const kept = (await db.allNotes()).filter(n => !n.deleted), all = kept.filter(n => !n.trashed);
+    binNotes = kept.filter(n => n.trashed).sort((a, b) => b.trashed - a.trashed);
     notes = all.filter(n => !n.hidden);
     hiddenNotes = all.filter(n => n.hidden);
     buildChips();
@@ -312,6 +325,7 @@ export function homeScreen(go) {
   function shown() {
     // Searching: every note (archived and templates too), best first.
     if (searchActive()) return search.run(notes, query, searchFilters);
+    if (showingBin) return inBin().filter(n => !query || searchable(n).includes(query));
     if (showingHidden) return hiddenNotes.filter(n => !query || searchable(n).includes(query)).sort((a, b) => b.timestamp - a.timestamp);
     let list = notes;
     if (filter === TEMPLATES) list = list.filter(n => n.template); // Templates are only under Templates.
@@ -330,7 +344,7 @@ export function homeScreen(go) {
     let list = shown();
     const tiles = [];
     // All, not searching: a folder's notes are one tile (opening the folder), before the rest.
-    if (!filter && !query && !showingHidden && !searchActive()) {
+    if (!filter && !query && !showingHidden && !showingBin && !searchActive()) {
       const byFolder = new Map(allFolders(notes).map(f => [f, []]));
       const loose = [];
       for (const n of list) (n.folder && byFolder.has(n.folder) ? byFolder.get(n.folder) : loose).push(n);
@@ -340,6 +354,7 @@ export function homeScreen(go) {
     grid.replaceChildren(...tiles, ...list.map(n => markCard(card(n), n)));
     empty.hidden = list.length + tiles.length > 0;
     empty.querySelector('p').textContent = query ? 'No notes match your search'
+      : showingBin ? (bin.days() ? `The bin is empty. Deleted notes stay here for ${bin.describe(bin.days())}.` : 'The bin is off. The clock above turns it on.')
       : showingHidden ? 'No hidden notes. Hide a note from its options to keep it here.'
       : filter === SHARED ? 'Notes people share or send to you appear here'
       : filter === ARCHIVED ? 'Nothing archived. Archive a note from its options to put it away here.'
@@ -421,8 +436,9 @@ export function homeScreen(go) {
     inner.appendChild(h('div.card-foot', icon(k.icon, 16, `var(--${k.accent})`),
       h('span', n.sharedFrom ? `@${n.sharedFrom}  ·  ${when}` : n.groupId ? `Shared · ${people(n)}  ·  ${when}` : when), h('span.spacer'),
       dueTag, n.pinned ? icon('pin', 16, 'var(--brand)') : null));
-    c.addEventListener('click', () => go('#/n/' + n.uuid));
-    c.addEventListener('keydown', e => { if (e.key === 'Enter') go('#/n/' + n.uuid); });
+    const open = () => { if (showingBin) { options(n, c); return; } backToHidden = showingHidden; go('#/n/' + n.uuid); };
+    c.addEventListener('click', open);
+    c.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
     c.addEventListener('contextmenu', e => { e.preventDefault(); options(n, c); });
     let hold = null;
     c.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') hold = setTimeout(() => { hold = 'fired'; options(n, c); }, 520); });
@@ -474,10 +490,19 @@ export function homeScreen(go) {
   }
 
   function options(n, anchor) {
+    if (n.trashed) {
+      const left = bin.left(n.trashed, bin.days(), Date.now());
+      menu(anchor, [
+        { text: 'Restore', onClick: () => { update(n, x => { x.trashed = 0; }); toast(n.hidden ? 'Back with your hidden notes' : 'Back with your notes'); } },
+        { text: `Delete forever (${left === 1 ? '1 day' : left + ' days'} left)`, danger: true,
+          onClick: () => confirm('Delete this note forever?', 'It can\'t be undone.', 'Delete forever', () => removeAll([n]), true) },
+      ]);
+      return;
+    }
     if (showingHidden || n.hidden) {
       // A hidden note: bring it back, or delete it. Nothing else, so nothing about it shows elsewhere.
       menu(anchor, [
-        { text: 'Unhide', onClick: () => { update(n, x => { x.hidden = false; }); toast('Back with your notes'); } },
+        { text: 'Unhide', onClick: () => { sync.setHidden(n.uuid, false); toast('Back with your notes'); } },
         { text: 'Delete', danger: true, onClick: () => deleteWithUndo(n) },
       ]);
       return;
@@ -498,7 +523,7 @@ export function homeScreen(go) {
       { text: 'Colour', onClick: () => pickColor(n.color, i => update(n, x => { x.color = i; }), COLOR_NAMES) },
       { text: 'Move to folder…', onClick: () => moveToFolder(n) },
       account.uid() && links.shareable(n) ? { text: 'Share link…', onClick: () => links.sheet(n) } : null,
-      { text: 'Hide', onClick: () => { update(n, x => { x.hidden = true; }); toast('Hidden. Pull your notes down at the top and hold (or keep scrolling up there) to see hidden notes.', 5000); } },
+      { text: 'Hide', onClick: () => { sync.setHidden(n.uuid, true); toast('Hidden. Pull your notes down at the top and hold (or keep scrolling up there) to see hidden notes.', 5000); } },
       { text: n.archived ? 'Unarchive' : 'Archive', onClick: () => { update(n, x => { x.archived = !n.archived; }); toast(n.archived ? 'Back with your notes' : 'Archived. It\'s under the Archived filter.'); } },
       { text: 'Duplicate', onClick: () => duplicateNote(n) },
       templates.canSave(n) ? { text: 'Save as template…', onClick: () => prompt({
@@ -544,7 +569,50 @@ export function homeScreen(go) {
     sync.schedule();
   }
 
+  const inBin = () => binNotes.filter(n => !!n.hidden === showingHidden);
+  async function removeAll(list) {
+    for (const n of list) await bin.remove(n.uuid);
+    sync.schedule();
+  }
+  function showBin() {
+    if (searching) stopSearch();
+    showingBin = true;
+    if (chips_row()) chips_row().hidden = true;
+    fab.hidden = true;
+    showToolbar();
+    render();
+  }
+  function leaveBin() {
+    if (!showingBin) return;
+    showingBin = false;
+    if (chips_row()) chips_row().hidden = showingHidden;
+    fab.hidden = false;
+    showToolbar();
+    render();
+  }
+  function emptyBin() {
+    const gone = inBin();
+    if (!gone.length) { toast('The bin is empty'); return; }
+    confirm(gone.length === 1 ? 'Delete 1 note forever?' : `Delete ${gone.length} notes forever?`, 'It can\'t be undone.', 'Delete forever', () => removeAll(gone), true);
+  }
+  /** How long deleted notes are kept, on every device of the account; off deletes what's in the bin. */
+  function chooseBinDays(e) {
+    menu(e.currentTarget, bin.DAYS.map((d, i) => ({ text: (d === bin.days() ? '✓  ' : '') + bin.LABELS[i], onClick: () => {
+      if (d === bin.days()) return;
+      const going = binNotes.filter(n => bin.expired(n.trashed, d, Date.now())).length;
+      const set = async () => { await bin.setDays(d); sync.schedule(); showToolbar(); load(); };
+      if (!going) { set(); return; }
+      confirm(d ? `Keep them for ${bin.describe(d)}?` : 'Turn the bin off?',
+        `${going === 1 ? '1 note' : going + ' notes'} in the bin will be deleted forever, on all your devices.`, 'Delete forever', set, true);
+    } })));
+  }
+
   async function deleteWithUndo(n) {
+    if (bin.days() && bin.takes(n)) {
+      await update(n, x => { x.trashed = Date.now(); });
+      snackbar('Moved to the bin', 'Undo', () => update(n, x => { x.trashed = 0; }), () => {});
+      return;
+    }
     sync.OPEN.add(n.uuid); // Held back from sync while Undo is on screen.
     await update(n, x => { x.deleted = true; });
     snackbar('Note deleted', 'Undo', () => update(n, x => { x.deleted = false; }), async () => {
@@ -577,8 +645,8 @@ export function homeScreen(go) {
   gridWrap.addEventListener('pointerup', endSweep);
   gridWrap.addEventListener('pointercancel', endSweep);
 
-  // Pulled down at the very top and held (touch), or scrolled up there for a moment (mouse, trackpad):
-  // the hidden notes, until Back, Esc, or leaving the page.
+  // Pulled down at the very top and held (a finger, or the mouse pressed), or scrolled up there for a
+  // moment (a wheel's pauses allowed): the hidden notes, until Back, Esc, or leaving the page.
   const chips_row = () => toolbar.nextElementSibling;
   function showHidden() {
     if (showingHidden) return;
@@ -591,34 +659,44 @@ export function homeScreen(go) {
   /** Hidden notes' lock first: right, and they show. */
   let asking = false;
   function askHidden() {
-    if (showingHidden || asking || hasOverlay()) return;
+    if (showingHidden || showingBin || asking || hasOverlay()) return;
     asking = true;
     hiddenLock.open(showHidden).finally(() => { asking = false; });
   }
   function leaveHidden() {
     if (!showingHidden) return;
+    leaveBin(); // The hidden notes' bin goes with them.
     showingHidden = false;
     if (chips_row()) chips_row().hidden = false;
     showToolbar();
     render();
   }
+  // The mouse's pull: pressed at the top, dragged down and held there.
+  const mouse = e => e.pointerType === 'mouse';
+  gridWrap.addEventListener('pointerdown', e => {
+    if (mouse(e) && e.button === 0 && window.scrollY <= 0) pull = { x: e.clientX, y: e.clientY, timer: null };
+  });
+  const pulledTo = (x, y) => {
+    if (!pull || showingHidden) return;
+    const dy = y - pull.y, down = dy > 110 && Math.abs(x - pull.x) < dy / 2;
+    if (down && !pull.timer) pull.timer = setTimeout(() => { pull = null; swept = Date.now(); askHidden(); }, 1200);
+    else if (!down && pull.timer) { clearTimeout(pull.timer); pull.timer = null; }
+  };
+  gridWrap.addEventListener('pointermove', e => { if (mouse(e)) pulledTo(e.clientX, e.clientY); });
+  gridWrap.addEventListener('dragstart', e => { if (pull) e.preventDefault(); }); // A picture on a card isn't dragged out.
   let pull = null;
   const endPull = () => { if (pull && pull.timer) clearTimeout(pull.timer); pull = null; };
   gridWrap.addEventListener('touchstart', e => { pull = window.scrollY <= 0 && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, timer: null } : null; }, { passive: true });
-  gridWrap.addEventListener('touchmove', e => {
-    if (!pull || showingHidden) return;
-    const dy = e.touches[0].clientY - pull.y, dx = Math.abs(e.touches[0].clientX - pull.x);
-    const down = dy > 110 && dx < dy / 2;
-    if (down && !pull.timer) pull.timer = setTimeout(() => { pull = null; askHidden(); }, 1200);
-    else if (!down && pull.timer) { clearTimeout(pull.timer); pull.timer = null; }
-  }, { passive: true });
+  gridWrap.addEventListener('touchmove', e => pulledTo(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  gridWrap.addEventListener('pointerup', e => { if (mouse(e)) endPull(); });
+  gridWrap.addEventListener('pointerleave', e => { if (mouse(e)) endPull(); });
   gridWrap.addEventListener('touchend', endPull);
   gridWrap.addEventListener('touchcancel', endPull);
   let wheelStart = 0, wheelLast = 0;
   const onWheel = e => {
     const now = Date.now();
     if (showingHidden || e.deltaY >= 0 || window.scrollY > 0 || hasOverlay()) { wheelStart = 0; return; }
-    if (!wheelStart || now - wheelLast > 350) wheelStart = now;
+    if (!wheelStart || now - wheelLast > 700) wheelStart = now;
     wheelLast = now;
     if (now - wheelStart >= 1200) { wheelStart = 0; askHidden(); }
   };
@@ -634,6 +712,7 @@ export function homeScreen(go) {
   showToolbar();
   load();
   if (searchOnOpen) { searchOnOpen = false; setTimeout(() => startSearch()); }
+  if (backToHidden) { backToHidden = false; setTimeout(showHidden); }
 
   return {
     el: h('div.home', toolbar, h('div.chips-scroll', chips), banner, gridWrap, fab),
@@ -646,6 +725,7 @@ export function homeScreen(go) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); newSheet(); return true; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); startSearch(); return true; }
       if (e.key === 'Escape' && searching) { stopSearch(); return true; }
+      if (e.key === 'Escape' && showingBin) { leaveBin(); return true; }
       if (e.key === 'Escape' && showingHidden) { leaveHidden(); return true; }
       return false;
     },

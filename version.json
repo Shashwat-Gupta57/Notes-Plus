@@ -1,33 +1,33 @@
 {
-  "versionCode": 48,
-  "versionName": "22.0",
+  "versionCode": 49,
+  "versionName": "22.1",
   "forced": false,
-  "changelog": "Notes+ 22.0: a bin for deleted notes (30 days, or as long as you choose), and Renew list to untick a whole list at once. Update every device: older versions still show notes that are in the bin. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.0.apk",
-  "sha256": "c73783d3e6c5f97645bc58b7f50717d35ea5d87ab410db7db0dd2a4bd3c6fc75",
+  "changelog": "Notes+ 22.1: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: the bin and Renew list. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.1.apk",
+  "sha256": "dfae5da4705f0dfe4ca6e7c9bab26569a799d42208db6f9118a05fec5a738af3",
   "desktop": {
-    "versionName": "22.0",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.0.exe",
-    "sha256": "d4218bbec5acb312bc26f5d93680a48607c877037e5a6b9f5cddd58044fc82cc",
+    "versionName": "22.1",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.1.exe",
+    "sha256": "c7670a979b3afbffeeb2e7db27819acbdb15dbde06223086f7aeaaf46279093c",
     "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.0.zip",
-    "zipSha256": "27f0cc25673663a272efa29b5309d9b2c8f6d0e6bb981b5a1a3cfd8fecf4682e",
-    "changelog": "Notes+ 22.0 for Windows: tabs (Ctrl+T), a bin for deleted notes, Renew list, and all the mind map keys in Ultimate notes."
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.1.zip",
+    "zipSha256": "8a63fc09450eac14f962820273852fbbede5a83a7f9f5408970119b03c610176",
+    "changelog": "Notes+ 22.1 for Windows: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: tabs, the bin and Renew list."
   },
   "linux": {
-    "versionName": "22.0",
+    "versionName": "22.1",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.0_amd64.deb",
-    "debSha256": "a7fbedabea8580ab6edf8d81bb78b5e27a7695fd9b8282a86e6d5a911c2018a6",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.0-x86_64.AppImage",
-    "appImageSha256": "97d3f016a02cc5bbeb7c90da9aecfdb00f8e27e6262cfeb2974b0efabbc8f83b",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.0.tar.gz",
-    "tarGzSha256": "22796b24a173b722a0ac46fab1e167d07c70e978d910aadc5b7a4f10e1ddd49b",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.1_amd64.deb",
+    "debSha256": "55c73f0f6bd2cf939489216c696d702777d32f3e66c2c5e932987da1810f1dc7",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.1-x86_64.AppImage",
+    "appImageSha256": "962c85399a591bda90b226d17dda99718a9020cd087ae147354b884aa3596f33",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.1.tar.gz",
+    "tarGzSha256": "694b08bf4aaa50832f85d227a1d7bfda9c90042d90027a3a22cc95e832afccb6",
     "size": "75 MB",
-    "changelog": "Notes+ 22.0 for Linux: tabs (Ctrl+T), a bin for deleted notes, Renew list, and all the mind map keys in Ultimate notes."
+    "changelog": "Notes+ 22.1 for Linux: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: tabs, the bin and Renew list."
   },
   "web": {
-    "versionName": "22.0",
-    "changelog": "Notes+ on the web 22.0: a bin for deleted notes, Renew list, and mind map keys in Ultimate notes."
+    "versionName": "22.1",
+    "changelog": "Notes+ on the web 22.1: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist."
   }
 }

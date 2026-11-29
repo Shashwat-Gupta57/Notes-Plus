@@ -310,6 +310,20 @@ final class UltimateBlocks extends LinearLayout {
         if (focused == b) focused = null;
     }
 
+    /** The caret at the end of an element: a list before it was just backspaced away. */
+    private void focusEnd(int i) {
+        Block b = blocks.get(Math.max(0, Math.min(i, blocks.size() - 1)));
+        if (b instanceof TextBlock) {
+            EditText field = ((TextBlock) b).field;
+            field.requestFocus();
+            field.setSelection(field.length());
+        } else if (b instanceof ListBlock) {
+            ((ListBlock) b).focusItem(((ListBlock) b).items.size() - 1);
+        } else {
+            b.focusIn(false);
+        }
+    }
+
     private void arrived(Block made, boolean focus) {
         focused = made;
         refreshChrome();
@@ -751,7 +765,7 @@ final class UltimateBlocks extends LinearLayout {
             remove.setVisibility(host.readOnly() ? GONE : VISIBLE);
             remove.setOnClickListener(x -> {
                 removeAt(items.indexOf(item));
-                if (items.isEmpty()) addAt(0);
+                if (items.isEmpty()) UltimateBlocks.this.remove(this); // The last one takes its checklist with it.
             });
             if (!host.readOnly()) {
                 // Something inside this item (another list, a map, voice…): it sits under it.
@@ -805,10 +819,11 @@ final class UltimateBlocks extends LinearLayout {
                 }
             });
             text.setOnKeyListener((x, code, e) -> {
-                if (code != KeyEvent.KEYCODE_DEL || e.getAction() != KeyEvent.ACTION_DOWN || text.length() > 0 || items.size() < 2) return false;
-                int i = items.indexOf(item);
-                removeAt(i);
-                focusItem(Math.max(0, i - 1));
+                if (code != KeyEvent.KEYCODE_DEL || e.getAction() != KeyEvent.ACTION_DOWN || text.length() > 0) return false;
+                int i = items.indexOf(item), at = blocks.indexOf(this);
+                remove.performClick();
+                if (blocks.contains(this)) focusItem(Math.max(0, i - 1));
+                else focusEnd(at - 1);
                 return true;
             });
             v.setTag(text);

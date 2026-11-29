@@ -143,6 +143,15 @@ function column(ctx, stored, shared, opts = {}) {
     const v = { b };
     v.impl = listEditor(sub(LIST, b, {
       onItemInside: ctx.readOnly ? null : (i, btn) => kindMenu(btn, kind => nestUnderItem(v, i, kind)),
+      onLastItemRemoved: typing => {
+        const at = views.indexOf(v);
+        remove(v);
+        if (!typing) return; // Backspaced away: the caret goes to the end of what's before it.
+        const before = views[Math.max(0, at - 1)];
+        if (before.b.kind === 'text') before.body.focusEnd();
+        else if (before.b.kind === 'list') before.impl.focusItem(before.impl.items().length - 1, true);
+        else before.focus();
+      },
     }));
     v.node = v.impl.node;
     v.value = () => collected(v.impl, b);

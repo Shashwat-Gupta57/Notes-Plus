@@ -657,7 +657,7 @@ export function listEditor(ctx) {
     const handle = h('span.handle', { title: 'Drag to reorder' }, icon('noteList', 18));
     const del = ctx.readOnly ? null : h('button.item-remove', { type: 'button', title: 'Remove picture' }, icon('close', 18));
     const el = h('div.item.picture-item', handle, fig, del);
-    if (del) del.addEventListener('click', () => { removeAt(items.indexOf(item)); if (!items.length) addAt(0); });
+    if (del) del.addEventListener('click', () => { removeItem(item); });
     dragByHandle(item, el, handle);
     el._field = null;
     return el;
@@ -721,10 +721,11 @@ export function listEditor(ctx) {
       else if ((e.key === 'd' || e.key === 'D') && (e.ctrlKey || e.metaKey) && !ctx.readOnly && !ctx.noDates) { e.preventDefault(); openDue(item, pill.hidden ? clock : pill, showDue); }
       else if (e.key === 'Enter') { e.preventDefault(); addAt(i + 1); }
       else if (e.key === 'Backspace' && !field.value && items.length > 1) { e.preventDefault(); removeAt(i); focusItem(Math.max(0, i - 1), true); }
+      else if (e.key === 'Backspace' && !field.value && ctx.onLastItemRemoved && !ctx.readOnly) { e.preventDefault(); removeAt(i); ctx.onLastItemRemoved(true); }
       else if (e.key === 'ArrowUp' && !wrapItems) { e.preventDefault(); focusItem(i - 1, true); }
       else if (e.key === 'ArrowDown' && !wrapItems) { e.preventDefault(); focusItem(i + 1, true); }
     });
-    if (del) del.addEventListener('click', () => { removeAt(items.indexOf(item)); if (!items.length) addAt(0); });
+    if (del) del.addEventListener('click', () => { removeItem(item); });
     dragByHandle(item, el, handle);
     el._field = field;
     showDue(false);
@@ -897,6 +898,13 @@ export function listEditor(ctx) {
     if (i >= rows.children.length) rows.appendChild(el); else rows.children[i].before(el);
     updateProgress();
     el._field.focus();
+  }
+
+  /** Its cross: the last one takes an Ultimate note's checklist with it (a list note keeps an empty item). */
+  function removeItem(item) {
+    removeAt(items.indexOf(item));
+    if (items.length) return;
+    if (ctx.onLastItemRemoved) ctx.onLastItemRemoved(); else addAt(0);
   }
 
   function removeAt(i) {

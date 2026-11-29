@@ -87,6 +87,7 @@ final class NoteSync {
     private static final String PREF_LAST_SYNC = "notes_last_sync_";
     private static final String PREF_LAST_SWEEP = "notes_last_sweep_";
     private static final String PREF_FILING_SYNCED = "notes_filing_synced_";
+    private static final String PREF_HIDDEN_SYNCED = "notes_hidden_synced_";
     static final String PREF_DRIVE_ERROR = "notes_drive_error";
     private static final String CHANNEL = "notes_sync";
     private static final int NOTIFICATION_ID = 7401;
@@ -227,7 +228,8 @@ final class NoteSync {
             }
         }
         prefs(context).edit().remove(PREF_LAST_PULL + uid).remove(PREF_LAST_SYNC + uid)
-                .remove(PREF_LAST_SWEEP + uid).remove(PREF_FILING_SYNCED + uid).remove(PREF_DRIVE_ERROR).apply();
+                .remove(PREF_LAST_SWEEP + uid).remove(PREF_FILING_SYNCED + uid).remove(PREF_HIDDEN_SYNCED + uid).remove(PREF_DRIVE_ERROR).apply();
+        HiddenNotes.leave(context, uid);
     }
 
     /** "Synced 2 min ago", "3 waiting to sync", for the account screen. 0 if never. */
@@ -256,6 +258,16 @@ final class NoteSync {
             DatabaseReference notes = Account.notesOf(uid);
             pull(context, uid, notes);
             ChecklistWidget.refresh(context); // A list changed elsewhere shows on the home screen too.
+            try {
+                HiddenNotes.sync(context, uid); // Before the notes themselves: a new one arrives hidden.
+            } catch (Exception e) {
+                Log.w(TAG, "Hidden shared notes not checked this time", e);
+            }
+            try {
+                Bin.sync(context, uid);
+            } catch (Exception e) {
+                Log.w(TAG, "The bin waits for the next sync", e);
+            }
             try {
                 pullGroups(context, uid);
             } catch (Exception e) {
@@ -302,7 +314,9 @@ final class NoteSync {
         // Before 16.5, folders and archive synced only where a setting was on: once, every note is
         // read again so the filing other devices sent lands here, and this phone's goes up.
         boolean catchUp = !prefs.getBoolean(PREF_FILING_SYNCED + uid, false);
-        long since = catchUp ? 0 : prefs.getLong(PREF_LAST_PULL + uid, 0);
+        // A version from before hidden notes stored them as plain ones, in step: once, read again too.
+        boolean catchUpHidden = !prefs.getBoolean(PREF_HIDDEN_SYNCED + uid, false);
+        long since = catchUp || catchUpHidden ? 0 : prefs.getLong(PREF_LAST_PULL + uid, 0);
         DataSnapshot changed = Tasks.await(notes.orderByChild("updatedAt").startAt(since).get(),
                 TIMEOUT_S, TimeUnit.SECONDS);
         long newest = since, waiting = Long.MAX_VALUE;
@@ -311,11 +325,13 @@ final class NoteSync {
             if (remote == null) continue;
             if (!apply(context, uid, remote)) waiting = Math.min(waiting, remote.updatedAt);
             else if (catchUp) mergeFiling(context, uid, remote);
+            if (catchUpHidden) mergeHidden(context, uid, remote);
             newest = Math.max(newest, remote.updatedAt);
         }
         // A change held back for an open note is fetched again next time.
         SharedPreferences.Editor edit = prefs.edit().putLong(PREF_LAST_PULL + uid, Math.min(newest, waiting));
         if (catchUp) edit.putBoolean(PREF_FILING_SYNCED + uid, true);
+        if (catchUpHidden) edit.putBoolean(PREF_HIDDEN_SYNCED + uid, true);
         edit.apply();
     }
 
@@ -339,6 +355,18 @@ final class NoteSync {
         // Online lacks some of it: send it up (the next push carries the merged filing).
         n.setDirty(!java.util.Objects.equals(merged, remote.folder) || archived != remote.archived);
         dao.update(n);
+    }
+
+    /** The hidden catch-up for one note: hidden on either side is hidden on both (and in the bin online is in the bin). */
+    private static void mergeHidden(Context context, String uid, Remote remote) {
+        if (remote.deleted) return;
+        NoteDao dao = AppDatabase.getInstance(context).noteDao();
+        NoteEntity n = dao.getByUuid(remote.uuid);
+        if (n == null || n.getGroupId() != null || n.isReceived() || !uid.equals(n.getAccount())) return;
+        if (remote.trashed > 0 && n.getTrashed() == 0 && !n.isDirty()) dao.setTrashed(n.getId(), remote.trashed);
+        boolean hidden = HiddenNotes.resolve(n.isHidden(), remote.hidden, HiddenNotes.pending(context, n.getUuid()), true);
+        if (hidden == n.isHidden() && hidden == remote.hidden) return;
+        dao.setHidden(n.getId(), hidden); // Marked to go up: online may lack it.
     }
 
     /**
@@ -440,6 +468,7 @@ final class NoteSync {
                 remote.copyInto(note, context);
                 note.setGroupId(groupId);
                 note.setGroupMembers(members);
+                if (groupId != null) note.setHidden(HiddenNotes.online(remote.uuid));
                 note.setId((int) dao.insert(note));
                 writeSketch(context, note.getId(), remote.sketch);
                 return true;
@@ -553,7 +582,8 @@ final class NoteSync {
                 if (drive != null) trashAttachments(drive, note);
                 dao.purge(note.getId());
             } else {
-                dao.markSynced(note.getId(), expected + 1, note.getTimestamp());
+                dao.markSynced(note.getId(), expected + 1, note.getTimestamp(), note.isHidden(), note.getTrashed());
+                if (groupId == null) HiddenNotes.sent(context, note.getUuid(), note.isHidden());
                 if (groupId != null) GroupNotes.announce(note);
                 if (note.getSentTo() != null) {
                     try {
@@ -580,6 +610,10 @@ final class NoteSync {
             }
             return;
         }
+        // An edit made here before hearing it was hidden (or shown) elsewhere doesn't undo that.
+        if (groupId == null && !remote.deleted) {
+            note.setHidden(HiddenNotes.resolve(note.isHidden(), remote.hidden, HiddenNotes.pending(context, note.getUuid()), false));
+        }
         if (remote.deleted || sameContent(context, note, remote)) {
             // Deleted elsewhere but edited here: the edit wins. Same text: nothing to merge.
             note.setRev(remote.rev);
@@ -590,6 +624,16 @@ final class NoteSync {
             dao.update(note);
             if (remote.deleted && mayRetry) pushOne(context, uid, notes, note, drive, false);
             return;
+        }
+        if (groupId == null && note.getTrashed() > 0 && remote.trashed == 0) {
+            // Put in the bin here, edited elsewhere: the newer words, in the bin.
+            long trashed = note.getTrashed();
+            boolean hidden = note.isHidden();
+            remote.copyInto(note, context);
+            note.setTrashed(trashed);
+            note.setHidden(hidden);
+            note.setDirty(true);
+            writeSketch(context, note.getId(), remote.sketch);
         }
         // Changed elsewhere and edited here: this device's edit is the later intent, so it
         // replaces the account's version (no "conflict" copy), based on the rev it now has.
@@ -627,6 +671,7 @@ final class NoteSync {
             if (note.getFolder() != null && !note.getFolder().isEmpty()) m.put("folder", clip(note.getFolder(), 100));
             if (note.isTemplate()) m.put("template", true);
             if (note.isHidden()) m.put("hidden", true);
+            if (note.getTrashed() > 0) m.put("trashed", note.getTrashed());
         }
         if (NoteData.SKETCH.equals(note.getType())) {
             String sketch = readSketch(context, note.getId());
@@ -958,6 +1003,27 @@ final class NoteSync {
     private static com.google.firebase.database.ValueEventListener groupListener;
     private static DatabaseReference liveInbox;
     private static com.google.firebase.database.ValueEventListener inboxListener;
+    private static DatabaseReference liveHidden;
+    private static com.google.firebase.database.ValueEventListener hiddenListener;
+
+    /** A sync at every change after the first answer (the current state, which the pass that follows covers). */
+    private static com.google.firebase.database.ValueEventListener syncOnChange(Context app) {
+        return new com.google.firebase.database.ValueEventListener() {
+            private boolean first = true;
+
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (first) {
+                    first = false;
+                    return;
+                }
+                schedule(app);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+    }
 
     /** While the notes grid is visible, other phones' edits arrive as they are made. */
     static synchronized void startLive(Context context) {
@@ -990,39 +1056,15 @@ final class NoteSync {
         };
         // A group note changed by someone else bumps my index entry for it: fetch.
         liveGroups = Account.root().child("groupIndex").child(uid);
-        groupListener = new com.google.firebase.database.ValueEventListener() {
-            private boolean first = true;
-
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (first) {
-                    first = false; // The current state; the scheduled sync below covers it.
-                    return;
-                }
-                schedule(app);
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
-        };
+        groupListener = syncOnChange(app);
         liveGroups.addValueEventListener(groupListener);
         liveInbox = Account.root().child("inbox").child(uid);
-        inboxListener = new com.google.firebase.database.ValueEventListener() {
-            private boolean first = true;
-
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (first) {
-                    first = false;
-                    return;
-                }
-                schedule(app);
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
-        };
+        inboxListener = syncOnChange(app);
         liveInbox.addValueEventListener(inboxListener);
+        // A group or received note hidden (or shown again) on another device.
+        liveHidden = Account.root().child("users").child(uid).child("hiddenShared");
+        hiddenListener = syncOnChange(app);
+        liveHidden.addValueEventListener(hiddenListener);
         liveQuery.addChildEventListener(liveListener);
         schedule(app);
     }
@@ -1032,6 +1074,9 @@ final class NoteSync {
         liveGroups = null;
         if (liveInbox != null && inboxListener != null) liveInbox.removeEventListener(inboxListener);
         liveInbox = null;
+        if (liveHidden != null && hiddenListener != null) liveHidden.removeEventListener(hiddenListener);
+        liveHidden = null;
+        hiddenListener = null;
         inboxListener = null;
         groupListener = null;
         if (liveQuery != null && liveListener != null) liveQuery.removeEventListener(liveListener);
@@ -1063,7 +1108,7 @@ final class NoteSync {
     /** One note as the database holds it. */
     static final class Remote {
         String uuid, type, title, content, data, sketch, media, folder;
-        long rev, updatedAt, edited;
+        long rev, updatedAt, edited, trashed;
         int color;
         boolean pinned, deleted, archived, template, hidden;
         /** One of my own notes (users/{uid}/notes): only these say how the note is filed. */
@@ -1086,6 +1131,7 @@ final class NoteSync {
             r.pinned = Boolean.TRUE.equals(s.child("pinned").getValue(Boolean.class));
             r.archived = Boolean.TRUE.equals(s.child("archived").getValue(Boolean.class));
             r.template = Boolean.TRUE.equals(s.child("template").getValue(Boolean.class));
+            r.trashed = number(s.child("trashed"));
             r.hidden = Boolean.TRUE.equals(s.child("hidden").getValue(Boolean.class));
             r.folder = s.child("folder").getValue(String.class);
             if (r.folder != null && r.folder.isEmpty()) r.folder = null;
@@ -1125,6 +1171,7 @@ final class NoteSync {
                 note.setFolder(folder);
                 note.setTemplate(template);
                 note.setHidden(hidden);
+                note.setTrashed(trashed);
             }
             note.setTimestamp(edited);
             note.setRev(rev);
@@ -1139,7 +1186,7 @@ final class NoteSync {
                 && java.util.Objects.equals(n.getData(), r.data) && n.getColor() == r.color
                 && n.isPinned() == r.pinned && n.getType().equals(r.type)
                 && (!r.mine || (n.isArchived() == r.archived && java.util.Objects.equals(n.getFolder(), r.folder)
-                        && n.isTemplate() == r.template && n.isHidden() == r.hidden));
+                        && n.isTemplate() == r.template && n.isHidden() == r.hidden && n.getTrashed() == r.trashed));
     }
 
     // ============================================================== sketches

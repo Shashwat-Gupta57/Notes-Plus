@@ -1,33 +1,33 @@
 {
-  "versionCode": 47,
-  "versionName": "21.0",
+  "versionCode": 48,
+  "versionName": "22.0",
   "forced": false,
-  "changelog": "Notes+ 21.0: Ultimate notes. Words, checklists, mind maps, voice notes, days and pictures on one page, and anything inside anything (type / to add one). Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-21.0.apk",
-  "sha256": "f327531a0668ac228600c7c693c2cd9c8f4970298e21ec02925f99d2cee8eb3b",
+  "changelog": "Notes+ 22.0: a bin for deleted notes (30 days, or as long as you choose), and Renew list to untick a whole list at once. Update every device: older versions still show notes that are in the bin. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.0.apk",
+  "sha256": "c73783d3e6c5f97645bc58b7f50717d35ea5d87ab410db7db0dd2a4bd3c6fc75",
   "desktop": {
-    "versionName": "21.0",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-21.0.exe",
-    "sha256": "1d3c4db030cd99d7321ed5914e9542675b1b167f8f877592c9921f0f754d3e80",
+    "versionName": "22.0",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.0.exe",
+    "sha256": "d4218bbec5acb312bc26f5d93680a48607c877037e5a6b9f5cddd58044fc82cc",
     "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-21.0.zip",
-    "zipSha256": "0e19bdbd5066ed5a6342f032a4798823cbba86d4008d85fe25b5b3811f5e8956",
-    "changelog": "Notes+ 21.0 for Windows: Ultimate notes (everything on one page, anything inside anything), and the formatting bar now stays fixed and solid above the page."
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.0.zip",
+    "zipSha256": "27f0cc25673663a272efa29b5309d9b2c8f6d0e6bb981b5a1a3cfd8fecf4682e",
+    "changelog": "Notes+ 22.0 for Windows: tabs (Ctrl+T), a bin for deleted notes, Renew list, and all the mind map keys in Ultimate notes."
   },
   "linux": {
-    "versionName": "21.0",
+    "versionName": "22.0",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_21.0_amd64.deb",
-    "debSha256": "41e230941622f324fb27dcc46a5142808c800e30ee0bbe22193d414a2c4d1f47",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-21.0-x86_64.AppImage",
-    "appImageSha256": "cd430da2fb4c4d4eec14810ead85dfda2a1e3370fb1b3bebabe3a07ddb859091",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-21.0.tar.gz",
-    "tarGzSha256": "077d013cd3d225ebc2e50ff359ad199675a17f878ce2eac88220d981f2aa2db1",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.0_amd64.deb",
+    "debSha256": "a7fbedabea8580ab6edf8d81bb78b5e27a7695fd9b8282a86e6d5a911c2018a6",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.0-x86_64.AppImage",
+    "appImageSha256": "97d3f016a02cc5bbeb7c90da9aecfdb00f8e27e6262cfeb2974b0efabbc8f83b",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.0.tar.gz",
+    "tarGzSha256": "22796b24a173b722a0ac46fab1e167d07c70e978d910aadc5b7a4f10e1ddd49b",
     "size": "75 MB",
-    "changelog": "Notes+ 21.0 for Linux: Ultimate notes (everything on one page, anything inside anything), and the formatting bar now stays fixed and solid above the page."
+    "changelog": "Notes+ 22.0 for Linux: tabs (Ctrl+T), a bin for deleted notes, Renew list, and all the mind map keys in Ultimate notes."
   },
   "web": {
-    "versionName": "21.0",
-    "changelog": "Notes+ on the web 21.0: Ultimate notes. Everything on one page, and anything inside anything."
+    "versionName": "22.0",
+    "changelog": "Notes+ on the web 22.0: a bin for deleted notes, Renew list, and mind map keys in Ultimate notes."
   }
 }

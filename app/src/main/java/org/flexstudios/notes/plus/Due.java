@@ -157,6 +157,17 @@ final class Due {
         item.done = done;
     }
 
+    /** "Renew list": every ticked item unticked, as by hand, so the list can be used again. Whether any was. */
+    static boolean untickAll(List<NoteData.TodoItem> items, long today) {
+        boolean changed = false;
+        for (NoteData.TodoItem item : items) {
+            if (!item.done) continue;
+            tick(item, false, today);
+            changed = true;
+        }
+        return changed;
+    }
+
     /** Unticks every repeating item whose next day has come. Whether any changed. */
     static boolean rollover(List<NoteData.TodoItem> items, long today) {
         boolean changed = false;

@@ -95,7 +95,7 @@ public class ChecklistWidget extends AppWidgetProvider {
         String uuid = chosen(context, widgetId);
         if (uuid == null) return null;
         NoteEntity n = AppDatabase.getInstance(context).noteDao().getByUuid(uuid);
-        if (n == null || n.isDeleted() || n.isHidden() || !NoteData.LIST.equals(n.getType()) || NoteLock.isLocked(n.getData())) return null;
+        if (n == null || n.isDeleted() || n.getTrashed() > 0 || n.isHidden() || !NoteData.LIST.equals(n.getType()) || NoteLock.isLocked(n.getData())) return null;
         return n;
     }
 

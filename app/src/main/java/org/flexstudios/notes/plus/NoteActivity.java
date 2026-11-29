@@ -613,6 +613,11 @@ abstract class NoteActivity extends AppCompatActivity {
         WRITES.execute(() -> {
             if (doomed.getId() <= 0) return;
             NoteSync.OPEN.remove(doomed.getId());
+            // Deleted by hand goes to the bin; an abandoned new note just goes.
+            if (thenFinish && Bin.on(this) && Bin.takes(doomed)) {
+                Bin.put(getApplicationContext(), doomed);
+                return;
+            }
             AppDatabase.getInstance(this).noteDao().setDeleted(doomed.getId(), true);
             NoteSync.forget(getApplicationContext(), doomed);
         });
@@ -791,9 +796,10 @@ abstract class NoteActivity extends AppCompatActivity {
             SentNotes.confirmRemove(this, note, this::finish);
             return true;
         } else if (id == R.id.action_delete) {
+            boolean toBin = note != null && Bin.on(this) && Bin.takes(note);
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("Delete this note?")
-                    .setPositiveButton("Delete", (d, w) -> delete(true))
+                    .setTitle(toBin ? "Move this note to the bin?" : "Delete this note?")
+                    .setPositiveButton(toBin ? "Move to bin" : "Delete", (d, w) -> delete(true))
                     .setNegativeButton("Cancel", null)
                     .show();
             return true;
@@ -971,6 +977,7 @@ abstract class NoteActivity extends AppCompatActivity {
         c.setMedia(n.getMedia());
         c.setGroupId(n.getGroupId());
         c.setGroupMembers(n.getGroupMembers());
+        c.setSharedFrom(n.getSharedFrom());
         return c;
     }
 }

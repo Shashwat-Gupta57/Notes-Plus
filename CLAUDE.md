@@ -25,7 +25,7 @@ No MVVM, no repository layer. Activities talk to Room DAOs directly and hop thre
 executor per click. Media operations go through `VaultMedia`, never re-implemented in a
 screen.
 
-**Persistence** — `AppDatabase` (Room, singleton, version 23, `notes_database`)
+**Persistence** — `AppDatabase` (Room, singleton, version 24, `notes_database`)
 
 | Entity | Table | Notes |
 |---|---|---|
@@ -41,7 +41,7 @@ must match the `@Index`es on `SecretEntity` exactly), 10→11 adds `durationMs`,
 chat tables, 14→15 chat vault sync (`updatedAt`/`dirty`/`deleted`) and conversation `moved`,
 15→16 chat media, nicknames and shared backgrounds, 16→17 chat photos, ID aliases and list
 backgrounds, 17→18 group notes, group chats and message senders, 18→19 sent notes (`sentTo`,
-`sentMedia`, `sharedFrom`), 19→20 `archived` and `folder` (how a note is filed), 20→21 `template`, 21→22 `hidden`, 22→23 vault `lockChangedAt`. Only `fallbackToDestructiveMigrationFrom(1)`
+`sentMedia`, `sharedFrom`), 19→20 `archived` and `folder` (how a note is filed), 20→21 `template`, 21→22 `hidden`, 22→23 vault `lockChangedAt`, 23→24 `trashed`. Only `fallbackToDestructiveMigrationFrom(1)`
 is on, so a missing migration now crashes instead of wiping the vault — **always add it**.
 `onOpen` seeds vault 1 asynchronously; setup calls `AppDatabase.ensureMainVault` itself so it
 never races the unlock screen.
@@ -233,6 +233,28 @@ account's if another device set one; after that it's their own ("Change lock…"
 210000, 32)>` (pattern values are the dot ids run together), locally and at `users/{uid}/hiddenLock` = {type, hash, at}
 (its rules line); the newest `at` wins. The pull opens `UnlockActivity` with `REALM_NOTES` (desktop: `UnlockView(Runnable)`),
 which shares the one lockout; the web counts its own wrong tries.
+
+**Hidden on every device** (`HiddenNotes`, the same on the desktop, in `sync.js` / `hidden-rules.js` on the web, the same
+`HiddenNotesTest` cases): my own notes carry `hidden`; a group or received note's is at `users/{uid}/hiddenShared/{uuid}` = true
+(its rules line; never in the note, never dirtying it). What was chosen here and isn't online yet is *pending* (`hidden_pending`);
+only that overrides the account's answer, so an edit pushed over a newer rev takes the account's `hidden` instead of undoing it.
+Always hide through `HiddenNotes.set` (web `sync.setHidden`), never the DAO. A device's first sync with this re-reads every note once
+(`notes_hidden_synced_<uid>`): versions before hidden notes stored them as plain, in step. The pull is a finger (phone, web), or the
+mouse pressed and dragged down, or the wheel up at the top (desktop, web).
+
+**Bin** (`Bin`, the same on the desktop, `bin.js` / `bin-rules.js` on the web, the same `BinTest` cases): deleting one of my own notes
+sets `trashed` (ms), which syncs with the note like `hidden` (its rules line). `NoteDao.getAllNotes`/`getAllDirect` and the desktop's
+`NoteStore.all()` leave them out (web: filter `trashed` wherever `deleted` is filtered); `getBin`/`binned()` read them. Kept
+`Bin.days` (0 = off, 14, 30 default, 90, 180), one setting per account at `users/{uid}/bin` = {days, at}, newest wins; signed in, only a
+sync sweeps, after reading it. Removing for good is the old tombstone. Binning wins over an edit made elsewhere but keeps its words.
+Share links and sent copies come down when a note is binned. Group notes are left and received ones removed as before. Hidden notes'
+bin shows only inside the hidden view. **Renew list**: `Due.untickAll`, shown while anything is ticked.
+
+**Desktop tabs** (`NotesApp.Win.tabs`, `TabBar`): each window holds one or more screen stacks; the bar is at the very bottom, only with
+two or more, and never while a hidden space is open (no switching away from one). Anything walking a window's screens must use
+`Win.all()`, not `stack`. Ctrl+T, Ctrl+Tab, Ctrl+W, middle/Ctrl+click a card; dragging a tab out makes a window or joins another.
+**Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
+lets a focused embedded map have Ctrl+Z/Y/zoom before the editor.
 
 **Widgets**: `ChecklistWidget` (+ `ChecklistWidgetService` rows, `ChecklistWidgetConfig` picker) shows one
 list, chosen by uuid in app prefs, ticked from the home screen through `Due.tick` and saved like the app
@@ -450,7 +472,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 47 / "21.0" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v21.0.0` Android, `v21.0` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 48 / "22.0" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.0.0` Android, `v22.0` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

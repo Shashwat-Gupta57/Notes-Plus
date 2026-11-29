@@ -82,6 +82,7 @@ public class NoteEditorActivity extends NoteActivity {
     private RecyclerView listView;
     private View listAdd;
     private TextView listProgress;
+    private View listRenew;
     private LinearProgressIndicator listProgressBar;
 
     // Ultimate: its canvases; {@link #rich} follows the words in use.
@@ -299,6 +300,8 @@ public class NoteEditorActivity extends NoteActivity {
         findViewById(R.id.listSection).setVisibility(View.VISIBLE);
         listProgress = findViewById(R.id.listProgress);
         listProgressBar = findViewById(R.id.listProgressBar);
+        listRenew = findViewById(R.id.listRenew);
+        listRenew.setOnClickListener(v -> renewList());
         items.clear();
         items.addAll(NoteData.todos(note.getData()));
         // Repeating items whose next day has come show unticked; saved with the next edit, if any
@@ -446,6 +449,18 @@ public class NoteEditorActivity extends NoteActivity {
         markDirty();
     }
 
+    /** Every item unticked, for the next time round. Undo (in the menu) brings the ticks back. */
+    private void renewList() {
+        commitHistory();
+        if (!Due.untickAll(items, Due.today())) return;
+        listAdapter.notifyDataSetChanged();
+        updateProgress();
+        markDirty();
+        commitHistory();
+        com.google.android.material.snackbar.Snackbar.make(listView, "List renewed", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                .setAction("Undo", v -> step(true)).show();
+    }
+
     private void updateProgress() {
         int done = 0, total = 0;
         for (NoteData.TodoItem item : items) {
@@ -457,6 +472,7 @@ public class NoteEditorActivity extends NoteActivity {
         listProgress.setText((total == 0 ? "Nothing yet" : done == total ? "All done 🎉"
                 : done + " of " + total + " done") + (overdue > 0 ? "  ·  " + overdue + " overdue" : ""));
         listProgressBar.setProgressCompat(total == 0 ? 0 : done * 100 / total, true);
+        if (listRenew != null) listRenew.setVisibility(done > 0 && !readOnly ? View.VISIBLE : View.GONE);
     }
 
     private final class ListAdapter extends RecyclerView.Adapter<ListAdapter.Holder> {

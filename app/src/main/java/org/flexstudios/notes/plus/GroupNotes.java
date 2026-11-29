@@ -112,6 +112,7 @@ final class GroupNotes {
         }
         await(Account.root().updateChildren(update));
         boolean hasFiles = note.getMedia() != null;
+        if (fresh.isHidden()) HiddenNotes.choose(context, gid, true); // Hidden still, the shared notes' way.
         dao.makeGroup(note.getId(), gid, members.toString(), 1, hasFiles);
         retirePersonal(uid, note);
         NoteSync.schedule(context);

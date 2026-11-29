@@ -21,11 +21,21 @@ public interface NoteDao {
     void delete(NoteEntity note);
 
     /** Pinned first, then newest. Served by index_notes_pinned_timestamp. Tombstones hidden. */
-    @Query("SELECT * FROM notes WHERE deleted = 0 ORDER BY pinned DESC, timestamp DESC")
+    @Query("SELECT * FROM notes WHERE deleted = 0 AND trashed = 0 ORDER BY pinned DESC, timestamp DESC")
     LiveData<List<NoteEntity>> getAllNotes();
 
+    /** The bin, newest in it first. */
+    @Query("SELECT * FROM notes WHERE deleted = 0 AND trashed > 0 ORDER BY trashed DESC")
+    LiveData<List<NoteEntity>> getBin();
+
+    @Query("SELECT * FROM notes WHERE deleted = 0 AND trashed > 0")
+    List<NoteEntity> binned();
+
+    @Query("UPDATE notes SET trashed = :at, dirty = 1 WHERE id = :noteId")
+    void setTrashed(int noteId, long at);
+
     /** For pickers (linking a mind-map idea to a note). */
-    @Query("SELECT * FROM notes WHERE deleted = 0 ORDER BY pinned DESC, timestamp DESC")
+    @Query("SELECT * FROM notes WHERE deleted = 0 AND trashed = 0 ORDER BY pinned DESC, timestamp DESC")
     List<NoteEntity> getAllDirect();
 
     @Query("SELECT * FROM notes WHERE id = :noteId")
@@ -48,7 +58,9 @@ public interface NoteDao {
     @Query("UPDATE notes SET color = :color, dirty = 1 WHERE id = :noteId")
     void setColor(int noteId, int color);
 
-    @Query("UPDATE notes SET hidden = :hidden, dirty = 1 WHERE id = :noteId")
+    /** A group or received note's isn't in the note itself: {@link HiddenNotes} syncs it. */
+    @Query("UPDATE notes SET hidden = :hidden, "
+            + "dirty = CASE WHEN groupId IS NULL AND sharedFrom IS NULL THEN 1 ELSE dirty END WHERE id = :noteId")
     void setHidden(int noteId, boolean hidden);
 
     @Query("UPDATE notes SET archived = :archived, dirty = 1 WHERE id = :noteId")
@@ -113,9 +125,9 @@ public interface NoteDao {
     List<NoteEntity> localTombstones();
 
     /** The server took {@code rev}; still dirty if the note was edited again meanwhile. */
-    @Query("UPDATE notes SET rev = :rev, dirty = CASE WHEN timestamp = :timestamp THEN 0 ELSE dirty END "
+    @Query("UPDATE notes SET rev = :rev, dirty = CASE WHEN timestamp = :timestamp AND hidden = :hidden AND trashed = :trashed THEN 0 ELSE dirty END "
             + "WHERE id = :noteId")
-    void markSynced(int noteId, long rev, long timestamp);
+    void markSynced(int noteId, long rev, long timestamp, boolean hidden, long trashed);
 
     /** A new Drive manifest, which the account has to hear about. */
     @Query("UPDATE notes SET media = :media, dirty = 1 WHERE id = :noteId")

@@ -444,6 +444,15 @@ final class UltimateBlocks extends LinearLayout {
             labels.add("Move down");
             actions.add(() -> move(b, 1));
         }
+        if (b instanceof ListBlock) {
+            ListBlock list = (ListBlock) b;
+            for (NoteData.TodoItem item : list.items) {
+                if (!item.done) continue;
+                labels.add("Renew list");
+                actions.add(list::renew);
+                break;
+            }
+        }
         labels.add("Remove");
         actions.add(() -> remove(b));
         new MaterialAlertDialogBuilder(getContext())
@@ -720,6 +729,15 @@ final class UltimateBlocks extends LinearLayout {
             canvas(body);
         }
 
+        /** Every item unticked, for the next time round. */
+        void renew() {
+            for (NoteData.TodoItem item : items) item.done = false;
+            rows.removeAllViews();
+            for (NoteData.TodoItem item : items) rows.addView(row(item));
+            showProgress();
+            host.changed();
+        }
+
         private View row(NoteData.TodoItem item) {
             View v = LayoutInflater.from(getContext()).inflate(R.layout.item_list_entry, rows, false);
             v.findViewById(R.id.itemHandle).setVisibility(GONE);
@@ -992,10 +1010,30 @@ final class UltimateBlocks extends LinearLayout {
             host.changed();
         }
 
+        private void pickColor(String title, String none, int now, java.util.function.IntConsumer set) {
+            String[] names = {none, "Blue", "Green", "Orange", "Purple", "Red", "Teal", "Grey"};
+            new MaterialAlertDialogBuilder(getContext())
+                    .setTitle(title)
+                    .setSingleChoiceItems(names, now, (d, which) -> {
+                        set.accept(which);
+                        map.refresh();
+                        host.changed();
+                        d.dismiss();
+                    })
+                    .show();
+        }
+
         private void name(NoteData.MindNode node, boolean isNew) {
+            name(node, isNew, false);
+        }
+
+        /** {@code behind}: the idea was just put between another and its parent; abandoned, it unwinds. */
+        private void name(NoteData.MindNode node, boolean isNew, boolean behind) {
             boolean root = node.parent < 0;
             Runnable discard = () -> {
-                if (isNew && !root && node.text.isEmpty()) map.removeBranch(node);
+                if (!isNew || root || !node.text.isEmpty()) return;
+                if (behind) map.unwrap(node);
+                else map.removeBranch(node);
             };
             Consumer<String> apply = text -> {
                 node.text = text;
@@ -1019,6 +1057,33 @@ final class UltimateBlocks extends LinearLayout {
             actions.add(() -> name(node, false));
             labels.add("Add idea");
             actions.add(() -> addChild(node));
+            if (node.parent >= 0) {
+                labels.add("Add idea behind");
+                actions.add(() -> {
+                    NoteData.MindNode behind = map.insertBehind(node);
+                    if (behind == null) return;
+                    host.changed();
+                    name(behind, true, true);
+                });
+            }
+            labels.add("Idea colour");
+            actions.add(() -> pickColor("Idea colour", node.parent < 0 ? "Yellow (default)" : "None (default)", node.fill, c -> node.fill = c));
+            labels.add("Branch colour");
+            actions.add(() -> pickColor("Branch colour", node.parent < 0 ? "Each branch its own (default)" : "Same as the branch it's on",
+                    node.color, c -> node.color = c));
+            labels.add("Connect to another idea…");
+            actions.add(() -> {
+                map.startConnecting(node);
+                com.google.android.material.snackbar.Snackbar.make(map, "Tap the idea to connect to", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                        .setAction("Cancel", v -> map.startConnecting(null)).show();
+            });
+            if (map.hasCrossLinks(node)) {
+                labels.add("Remove its connections");
+                actions.add(() -> {
+                    map.removeCrossLinks(node);
+                    host.changed();
+                });
+            }
             labels.add(node.sub.isEmpty() ? "Add sub-text" : "Edit sub-text");
             actions.add(() -> Prompts.text(activity, "Sub-text", null, "More about this idea", node.sub, Prompts.TEXT, "Done", text -> {
                 node.sub = text.trim();

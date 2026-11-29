@@ -119,7 +119,7 @@ final class ShareLinks {
         String token = TOKENS.get(n.getUuid());
         if (token == null || !uid.equals(loadedFor)) return;
         try {
-            if (n.isDeleted() || !shareable(n)) {
+            if (n.isDeleted() || n.getTrashed() > 0 || !shareable(n)) {
                 stop(uid, n.getUuid());
             } else {
                 Map<String, Object> update = new HashMap<>();

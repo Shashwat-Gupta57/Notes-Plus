@@ -139,4 +139,22 @@ public class DueTest {
         assertEquals("Today 12:47", Due.tag(Arrays.asList(late, soon), MON));
         assertEquals("Today 12:47", Due.tag(Arrays.asList(bare, soon), MON));
     }
+
+    @Test
+    public void renewUnticksEverythingAsByHand() {
+        java.util.List<NoteData.TodoItem> items = new java.util.ArrayList<>();
+        NoteData.TodoItem milk = new NoteData.TodoItem("Milk", true), bread = new NoteData.TodoItem("Bread", false);
+        NoteData.TodoItem daily = new NoteData.TodoItem("Walk", false);
+        long today = Due.day("2026-11-29");
+        daily.due = "2026-11-29";
+        daily.repeat = "daily";
+        Due.tick(daily, true, today);
+        items.add(milk);
+        items.add(bread);
+        items.add(daily);
+        assertTrue(Due.untickAll(items, today));
+        for (NoteData.TodoItem i : items) assertFalse(i.done);
+        assertEquals("2026-11-29", daily.due); // Back on the day it was ticked for.
+        assertFalse(Due.untickAll(items, today));
+    }
 }

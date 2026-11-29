@@ -150,7 +150,7 @@ final class SentNotes {
      */
     static void publish(Context context, String uid, NoteEntity note, @Nullable DriveStore drive) throws Exception {
         NoteDao dao = AppDatabase.getInstance(context).noteDao();
-        if (note.isDeleted()) {
+        if (note.isDeleted() || note.getTrashed() > 0) {
             takeDown(context, uid, note);
             return;
         }
@@ -265,6 +265,7 @@ final class SentNotes {
                 remote.copyInto(n, context);
                 n.setPinned(false);
                 n.setSharedFrom(from == null ? "someone" : from);
+                n.setHidden(HiddenNotes.online(sid));
                 n.setId((int) dao.insert(n));
                 NoteSync.writeSketch(context, n.getId(), remote.sketch);
             } else if (remote.rev > local.getRev() || !java.util.Objects.equals(from, local.getSharedFrom())) {

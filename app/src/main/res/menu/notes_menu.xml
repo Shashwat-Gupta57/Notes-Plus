@@ -23,6 +23,23 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_bin"
+        android:title="Bin"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_bin_empty"
+        android:title="Empty the bin"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_bin_days"
+        android:title="Keep deleted notes for…"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_widgets"
         android:title="Add a widget…"
         app:showAsAction="never" />

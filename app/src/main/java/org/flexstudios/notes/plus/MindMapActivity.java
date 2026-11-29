@@ -413,7 +413,7 @@ public class MindMapActivity extends NoteActivity {
         AppDatabase.IO.execute(() -> {
             NoteDao dao = AppDatabase.getInstance(this).noteDao();
             NoteEntity found = uuid != null ? dao.getByUuid(uuid) : dao.getNoteById(id);
-            NoteEntity target = found == null || found.isDeleted() ? null : found;
+            NoteEntity target = found == null || found.isDeleted() || found.getTrashed() > 0 ? null : found;
             runOnUiThread(() -> {
                 if (target == null) {
                     Toast.makeText(this, "That note no longer exists", Toast.LENGTH_SHORT).show();

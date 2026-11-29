@@ -63,11 +63,15 @@ public class MainActivity extends AppCompatActivity {
     /** Hidden notes: shown only after the grid is pulled down at the top and held, until the app is left. */
     private List<NoteEntity> hiddenNotes = new ArrayList<>();
     private boolean showingHidden;
+    /** The bin (inside the hidden view: the hidden notes' own), until Back or the up arrow. */
+    private boolean showingBin;
+    private List<NoteEntity> binNotes = new ArrayList<>();
     /** Back from the hidden notes goes to the notes, not out of the app. */
     private final androidx.activity.OnBackPressedCallback backFromHidden = new androidx.activity.OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
-            leaveHidden();
+            if (showingBin) leaveBin();
+            else leaveHidden();
         }
     };
     private float pullStartY = -1;
@@ -132,7 +136,8 @@ public class MainActivity extends AppCompatActivity {
         adapter.setListener(new NoteAdapter.Listener() {
             @Override
             public void onOpen(NoteEntity note) {
-                openWhenSafe(note);
+                if (showingBin) showNoteOptions(note);
+                else openWhenSafe(note);
             }
 
             @Override
@@ -167,6 +172,11 @@ public class MainActivity extends AppCompatActivity {
             buildFilterChips();
             applyFilter();
         });
+        database.noteDao().getBin().observe(this, notes -> {
+            binNotes = notes;
+            if (showingBin) applyFilter();
+        });
+        executor.execute(() -> Bin.sweepAtStart(getApplicationContext()));
 
         buildFilterChips();
         ExtendedFloatingActionButton fab = findViewById(R.id.fabAddNote);
@@ -192,17 +202,20 @@ public class MainActivity extends AppCompatActivity {
     // ================================================================ content
 
     private void applyFilter() {
-        if (showingHidden) {
+        if (showingHidden || showingBin) {
             // Only the hidden ones, newest first; search still narrows them.
             List<NoteEntity> hidden = new ArrayList<>();
             String q = query.toLowerCase(Locale.getDefault());
-            for (NoteEntity n : hiddenNotes) {
+            for (NoteEntity n : showingBin ? binNotes : hiddenNotes) {
+                if (showingBin && n.isHidden() != showingHidden) continue; // Hidden notes' bin is only in the hidden view.
                 String hay = ((n.getTitle() == null ? "" : n.getTitle()) + "\n" + (n.getContent() == null ? "" : n.getContent())).toLowerCase(Locale.getDefault());
                 if (q.isEmpty() || hay.contains(q)) hidden.add(n);
             }
             adapter.submit(hidden, new java.util.LinkedHashMap<>());
             emptyState.setVisibility(hidden.isEmpty() ? View.VISIBLE : View.GONE);
-            emptyText.setText("No hidden notes. Hide a note from its options to keep it here.");
+            emptyText.setText(!showingBin ? "No hidden notes. Hide a note from its options to keep it here."
+                    : Bin.on(this) ? "The bin is empty. Deleted notes stay here for " + Bin.describe(Bin.days(this)) + "."
+                    : "The bin is off. Turn it on under ⋮, Keep deleted notes for…");
             return;
         }
         if (searching && (!query.isEmpty() || searchFilters.any())) {
@@ -524,14 +537,27 @@ public class MainActivity extends AppCompatActivity {
                 ? NoteData.kind(note.getType()).label : note.getTitle();
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        if (note.getTrashed() > 0) {
+            int left = Bin.left(note.getTrashed(), Bin.days(this), System.currentTimeMillis());
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(title)
+                    .setItems(new String[]{"Restore", "Delete forever"}, (d, which) -> {
+                        if (which == 1) {
+                            deleteForever(java.util.Collections.singletonList(note), "Delete this note forever?");
+                            return;
+                        }
+                        executor.execute(() -> Bin.restore(getApplicationContext(), note));
+                        Toast.makeText(this, note.isHidden() ? "Back with your hidden notes" : "Back with your notes", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNeutralButton(left == 1 ? "1 day left" : left + " days left", null)
+                    .show();
+            return;
+        }
         if (showingHidden || note.isHidden()) {
             // A hidden note: open it, or bring it back. Nothing else, so nothing about it shows elsewhere.
             labels.add("Unhide");
             actions.add(() -> {
-                executor.execute(() -> {
-                    database.noteDao().setHidden(note.getId(), false);
-                    ChecklistWidget.refresh(this);
-                });
+                executor.execute(() -> HiddenNotes.set(getApplicationContext(), note, false));
                 Toast.makeText(this, "Back with your notes", Toast.LENGTH_SHORT).show();
             });
             labels.add("Delete");
@@ -570,10 +596,7 @@ public class MainActivity extends AppCompatActivity {
         actions.add(() -> NoteFolders.setArchived(this, note, !note.isArchived()));
         labels.add("Hide");
         actions.add(() -> {
-            executor.execute(() -> {
-                database.noteDao().setHidden(note.getId(), true);
-                ChecklistWidget.refresh(this);
-            });
+            executor.execute(() -> HiddenNotes.set(getApplicationContext(), note, true));
             Toast.makeText(this, "Hidden. Pull your notes down at the top and hold to see hidden notes.", Toast.LENGTH_LONG).show();
         });
         labels.add("Duplicate");
@@ -681,6 +704,14 @@ public class MainActivity extends AppCompatActivity {
      * Hidden now; its files go, and the account hears of it, only once Undo has expired.
      */
     private void deleteWithUndo(NoteEntity note) {
+        if (Bin.on(this) && Bin.takes(note)) {
+            Context app = getApplicationContext();
+            executor.execute(() -> Bin.put(app, note));
+            Snackbar.make(findViewById(R.id.recyclerViewNotes), "Moved to the bin", Snackbar.LENGTH_LONG)
+                    .setAction("Undo", v -> executor.execute(() -> Bin.restore(app, note)))
+                    .show();
+            return;
+        }
         // Held back from sync while Undo is on screen, so a quick sync can't make it final.
         NoteSync.OPEN.add(note.getId());
         executor.execute(() -> database.noteDao().setDeleted(note.getId(), true));
@@ -693,6 +724,88 @@ public class MainActivity extends AppCompatActivity {
                         if (event != DISMISS_EVENT_ACTION) NoteSync.forget(getApplicationContext(), note);
                     }
                 })
+                .show();
+    }
+
+    // =================================================================== bin
+
+    private void showBin() {
+        showingBin = true;
+        backFromHidden.setEnabled(true);
+        invalidateOptionsMenu();
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle("Bin");
+            getSupportActionBar().setSubtitle(Bin.on(this) ? "Deleted forever after " + Bin.describe(Bin.days(this)) : "Off");
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+        ((View) findViewById(R.id.filterChips).getParent()).setVisibility(View.GONE);
+        findViewById(R.id.fabAddNote).setVisibility(View.GONE);
+        applyFilter();
+    }
+
+    private void leaveBin() {
+        if (!showingBin) return;
+        showingBin = false;
+        backFromHidden.setEnabled(showingHidden);
+        invalidateOptionsMenu();
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle(showingHidden ? "Hidden notes" : "Notes");
+            getSupportActionBar().setSubtitle(null);
+            getSupportActionBar().setDisplayHomeAsUpEnabled(showingHidden);
+        }
+        ((View) findViewById(R.id.filterChips).getParent()).setVisibility(showingHidden ? View.GONE : View.VISIBLE);
+        findViewById(R.id.fabAddNote).setVisibility(View.VISIBLE);
+        applyFilter();
+    }
+
+    private void deleteForever(List<NoteEntity> notes, String question) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(question)
+                .setMessage("It can't be undone.")
+                .setPositiveButton("Delete forever", (d, w) -> executor.execute(() -> {
+                    for (NoteEntity n : notes) Bin.remove(getApplicationContext(), n);
+                }))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void emptyBin() {
+        List<NoteEntity> gone = new ArrayList<>();
+        for (NoteEntity n : binNotes) if (n.isHidden() == showingHidden) gone.add(n);
+        if (gone.isEmpty()) Toast.makeText(this, "The bin is empty", Toast.LENGTH_SHORT).show();
+        else deleteForever(gone, gone.size() == 1 ? "Delete 1 note forever?" : "Delete " + gone.size() + " notes forever?");
+    }
+
+    /** How long deleted notes are kept, on every device of the account; off deletes what's in the bin. */
+    private void chooseBinDays() {
+        int at = -1;
+        for (int i = 0; i < Bin.DAYS.length; i++) if (Bin.DAYS[i] == Bin.days(this)) at = i;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Keep deleted notes for")
+                .setSingleChoiceItems(Bin.LABELS, at, (d, which) -> {
+                    d.dismiss();
+                    int days = Bin.DAYS[which], going = 0;
+                    if (days == Bin.days(this)) return;
+                    long now = System.currentTimeMillis();
+                    for (NoteEntity n : binNotes) if (Bin.expired(n.getTrashed(), days, now)) going++;
+                    Runnable set = () -> executor.execute(() -> {
+                        Bin.setDays(getApplicationContext(), days);
+                        runOnUiThread(() -> {
+                            if (showingBin) showBin(); // Its subtitle.
+                        });
+                    });
+                    if (going == 0) {
+                        set.run();
+                        return;
+                    }
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(days == 0 ? "Turn the bin off?" : "Keep them for " + Bin.describe(days) + "?")
+                            .setMessage((going == 1 ? "1 note" : going + " notes") + " in the bin will be deleted forever, on all your devices.")
+                            .setPositiveButton("Delete forever", (x, w) -> set.run())
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
@@ -740,7 +853,13 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         MenuItem hiddenLock = menu.findItem(R.id.action_hidden_lock);
-        if (hiddenLock != null) hiddenLock.setVisible(showingHidden); // Only ever inside the hidden view.
+        if (hiddenLock != null) hiddenLock.setVisible(showingHidden && !showingBin); // Only ever inside the hidden view.
+        menu.findItem(R.id.action_bin).setVisible(!showingBin);
+        menu.findItem(R.id.action_bin_empty).setVisible(showingBin);
+        menu.findItem(R.id.action_bin_days).setVisible(showingBin);
+        for (int id : new int[]{R.id.action_account, R.id.action_widgets, R.id.action_import, R.id.action_export}) {
+            menu.findItem(id).setVisible(!showingBin);
+        }
         MenuItem account = menu.findItem(R.id.action_account);
         if (account != null) {
             androidx.core.view.MenuItemCompat.setIconTintList(account, ColorStateList.valueOf(
@@ -774,8 +893,24 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == android.R.id.home && showingBin) {
+            leaveBin();
+            return true;
+        }
         if (item.getItemId() == android.R.id.home && showingHidden) {
             leaveHidden();
+            return true;
+        }
+        if (item.getItemId() == R.id.action_bin) {
+            showBin();
+            return true;
+        }
+        if (item.getItemId() == R.id.action_bin_empty) {
+            emptyBin();
+            return true;
+        }
+        if (item.getItemId() == R.id.action_bin_days) {
+            chooseBinDays();
             return true;
         }
         if (item.getItemId() == R.id.action_account) {
@@ -878,7 +1013,7 @@ public class MainActivity extends AppCompatActivity {
                         if (pullStartY >= 0) {
                             float pulled = event.getY() - pullStartY, dp = getResources().getDisplayMetrics().density;
                             boolean down = pulled > 110 * dp && Math.abs(event.getX() - initialTouchX) < pulled / 2;
-                            if (down && pullRunnable == null && !showingHidden) {
+                            if (down && pullRunnable == null && !showingHidden && !showingBin) {
                                 pullRunnable = MainActivity.this::askForHidden;
                                 secretHandler.postDelayed(pullRunnable, 1200);
                             } else if (!down && pullRunnable != null) {
@@ -1011,6 +1146,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void leaveHidden() {
         if (!showingHidden) return;
+        leaveBin(); // The hidden notes' bin goes with them.
         showingHidden = false;
         backFromHidden.setEnabled(false);
         invalidateOptionsMenu();

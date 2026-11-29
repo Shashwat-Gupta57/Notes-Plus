@@ -1,8 +1,11 @@
-## Notes+ for Windows and Linux 22.0
+## Notes+ for Windows and Linux 22.1
 
-Pairs with Notes+ 22.0 for Android and Notes+ on the web (notes.talken.in/app).
+Pairs with Notes+ 22.1 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.0
+### New in 22.1
+- **Ultimate notes:** the cross on a checklist's last item, or Backspace in it when it's empty, now removes that checklist. It used to put an empty item straight back.
+
+### From 22.0
 - **Tabs:** Ctrl+T, or Ctrl+click or middle-click a note. They sit along the very bottom, only while two or more are open. Drag one out for a window of its own, or onto another Notes+ window.
 - **The bin:** deleted notes wait 30 days (or 2 weeks, 90 days, 6 months, or no bin) before they go for good.
 - **Renew list** unticks everything on a list, with Undo.
@@ -32,5 +35,5 @@ Pairs with Notes+ 22.0 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.0.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.0_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.1.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.1_amd64.deb`, or make the AppImage executable and run it.

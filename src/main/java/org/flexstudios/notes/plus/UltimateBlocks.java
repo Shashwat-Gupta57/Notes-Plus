@@ -223,6 +223,14 @@ final class UltimateBlocks extends VBox {
         if (focused == b) focused = null;
     }
 
+    /** The caret at the end of an element: a list before it was just backspaced away. */
+    private void focusEnd(int i) {
+        Block b = blocks.get(Math.max(0, Math.min(i, blocks.size() - 1)));
+        if (b instanceof TextBlock t) t.body.focusEnd();
+        else if (b instanceof ListBlock l) l.focusItem(l.items.size() - 1);
+        else b.focusIn(false);
+    }
+
     private void arrived(Block made) {
         focused = made;
         refreshChrome();
@@ -584,7 +592,7 @@ final class UltimateBlocks extends VBox {
             HBox.setHgrow(text, Priority.ALWAYS);
             Button remove = Ui.iconButton(Icons.CLOSE, 30, 16, "text_secondary", "Delete item", () -> {
                 removeAt(items.indexOf(item));
-                if (items.isEmpty()) addAt(0);
+                if (items.isEmpty()) UltimateBlocks.this.remove(this); // The last one takes its checklist with it.
             });
             // Something inside this item (another list, a map, voice…): it sits under it.
             Button[] inside = new Button[1];
@@ -629,10 +637,12 @@ final class UltimateBlocks extends VBox {
                 } else if (e.getCode() == KeyCode.ENTER) {
                     e.consume();
                     addAt(i + 1);
-                } else if (e.getCode() == KeyCode.BACK_SPACE && text.getText().isEmpty() && items.size() > 1) {
+                } else if (e.getCode() == KeyCode.BACK_SPACE && text.getText().isEmpty() && !host.readOnly()) {
                     e.consume();
-                    removeAt(i);
-                    focusItem(Math.max(0, i - 1));
+                    int at = blocks.indexOf(this);
+                    remove.fire();
+                    if (blocks.contains(this)) focusItem(Math.max(0, i - 1));
+                    else focusEnd(at - 1);
                 }
             });
             row.setUserData(text);

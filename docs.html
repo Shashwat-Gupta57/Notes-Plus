@@ -346,7 +346,7 @@
         <header class="docs-hero">
           <div class="hero-pill-badge" style="margin-bottom: 14px;">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <span>Notes+ v22.1 Canonical Docs</span>
+            <span>Notes+ v22.2 Canonical Docs</span>
           </div>
           <h1 class="hero-title" style="font-size: 2.6rem; margin-bottom: 14px;">
             Notes+ Documentation
@@ -387,7 +387,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-22.1.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-22.2.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -606,6 +606,15 @@
             <li><strong>Size:</strong> a browser holds a video in memory while it encrypts or plays it, so very large videos (several GB) are better added from the phone or computer. Safari may limit how much a site can store.</li>
           </ul>
 
+          <h4>Keeping a vault on one device (new in 22.2)</h4>
+          <ul>
+            <li><strong>Any vault but the main one</strong> can be kept out of the backup and sync: in the main vault's settings, choose the vault, then <em>Only on this phone / computer / in this browser</em>. It's that device's own choice, and the list says which vaults it's on for.</li>
+            <li><strong>What stays here:</strong> its photos and videos, its albums, its name, its wallpaper and its lock. None of it goes to Drive, and nothing for that vault is brought here. Its lock no longer opens the Drive backup.</li>
+            <li><strong>Already synced before?</strong> You're asked once: <em>Leave it there</em> (your other devices and the backup keep the copy they have) or <em>Remove it there</em> (it goes from the backup and from your other devices at their next sync). Restore points made before keep their encrypted copy until they age out, and pinned ones until you unpin them.</li>
+            <li><strong>This device then has the only copy</strong> of anything you removed elsewhere or add later. A <code>.bak</code> backup still includes it; Drive doesn't.</li>
+            <li><strong>Sync this vault</strong> in the same place turns it back on: everything in it goes up again.</li>
+          </ul>
+
           <h4>How a sync works</h4>
           <ol>
             <li><strong>Unlock the backup.</strong> Every device shares one data key. It is stored on Drive only inside <code>keyring.json</code>, sealed by your backup password if you set one, or otherwise by each vault's lock (PBKDF2-SHA256, 210,000 rounds, AES-256-GCM).</li>
@@ -791,7 +800,7 @@
         <div class="footer-copy">
           <p>© 2026 Shashwat Gupta • Flex Studios. Open source under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE" style="text-decoration: underline;">GPL-3.0</a>.</p>
           <p style="font-size: 0.8rem; margin-top: 4px; color: var(--text-muted);">
-            No ad trackers. Notes+ v22.1 Canonical Docs.
+            No ad trackers. Notes+ v22.2 Canonical Docs.
           </p>
         </div>
 

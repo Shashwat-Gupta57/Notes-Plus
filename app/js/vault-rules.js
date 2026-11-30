@@ -81,6 +81,17 @@ export function settle(s, previous, stored, marks, revived, syncLocks, now) {
   s.vaults = s.vaults.filter(v => v.isMain || !(('vault:' + v.uuid) in s.removed));
 }
 
+/**
+ * Vaults kept only on this device (`vaultUuids`): what `s` says of them is left out, and nothing in
+ * `keys` (what those vaults hold here) counts as deleted.
+ */
+export function keepOut(s, vaultUuids, keys) {
+  s.vaults = s.vaults.filter(v => v.isMain || !vaultUuids.has(v.uuid));
+  s.albums = s.albums.filter(a => !vaultUuids.has(a.vaultUuid));
+  s.media = s.media.filter(m => !vaultUuids.has(m.vaultUuid));
+  for (const k of keys) delete s.removed[k];
+}
+
 /** The phone's rule: anything pinned, the 3 newest per installation, one a day for 30 days. */
 export function retain(all, now) {
   const groups = new Map();

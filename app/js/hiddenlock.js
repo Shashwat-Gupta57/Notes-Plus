@@ -9,6 +9,7 @@
 import * as db from './db.js';
 import * as account from './account.js';
 import { askLock, newLock, toast } from './ui.js';
+import { settleLock, chosenAt } from './hidden-rules.js';
 
 const KEY = 'hiddenLock';
 const FREE = 5, FIRST_OUT = 30000, MAX_OUT = 3600000;
@@ -35,16 +36,18 @@ export async function check(stored, type, value) {
 
 const local = () => db.kvGet(KEY, null);
 
-async function pull() {
+/** The account's lock, when it's newer than this browser's (this one's goes up when it is). */
+export async function sync() {
   const uid = account.uid();
   if (!uid) return;
   try {
     const { db: fdb, D } = await account.load();
     const r = (await D.get(D.ref(fdb, `users/${uid}/hiddenLock`))).val();
     const mine = await local();
-    if (!r || !r.hash) { if (mine) await push(mine); return; }
-    if (!mine || r.at > mine.at) await db.kvSet(KEY, { type: r.type, hash: r.hash, at: r.at });
-    else if (r.at < mine.at) await push(mine);
+    const online = !!(r && r.hash);
+    const todo = settleLock(!mine || !mine.uid || mine.uid === uid, online, mine ? mine.at : 0, online ? r.at : 0);
+    if (todo > 0) await db.kvSet(KEY, { type: r.type, hash: r.hash, at: r.at, uid });
+    else if (todo < 0) await push(mine);
   } catch { /* Offline: this browser's lock (if any) still opens them. */ }
 }
 
@@ -58,7 +61,8 @@ async function push(state) {
 }
 
 async function set(type, value) {
-  const state = { type, hash: await hash(type, value), at: Date.now() };
+  const before = await local();
+  const state = { type, hash: await hash(type, value), at: chosenAt(Date.now(), before ? before.at : 0), uid: account.uid() || null };
   await db.kvSet(KEY, state);
   await push(state);
 }
@@ -78,7 +82,7 @@ function passed() {
 
 /** The lock, then `onOpen()` when it's right; with no lock anywhere yet, one is chosen first. */
 export async function open(onOpen) {
-  await pull();
+  await sync();
   const state = await local();
   if (!state) {
     newLock('Choose a lock for hidden notes', 'It opens them on every device you sign in on.', async (type, value) => {

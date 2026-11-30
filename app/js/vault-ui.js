@@ -719,7 +719,7 @@ export function vaultScreen(close) {
           { text: 'Rename', onClick: () => prompt({ title: 'Rename album', hint: 'Album name', value: a.name, ok: 'Save', onOk: async n => { await store.putAlbum({ ...a, name: n.trim() || a.name }); albumsTab(v); } }) },
           { text: 'Delete', danger: true, onClick: () => confirm('Delete this album?', 'Items inside will not be deleted.', 'Delete', async () => {
             await store.deleteAlbum(a.uuid);
-            await store.markRemoved('album:' + a.uuid);
+            if (!(await store.localOnly()).has(a.vaultUuid)) await store.markRemoved('album:' + a.uuid);
             albumsTab(v);
           }, true) },
         ]))),
@@ -845,10 +845,11 @@ export function vaultScreen(close) {
 
     if (v.isMain) {
       const vaults = await store.vaults();
+      const local = await store.localOnly();
       const counts = new Map();
       for (const x of await store.secrets()) counts.set(x.vaultUuid, (counts.get(x.vaultUuid) || 0) + 1);
       column.append(header('Vaults'), card(
-        ...vaults.map(x => row('lock', x.isMain ? 'tile-purple' : 'tile-gray', x.name, `${counts.get(x.uuid) || 0} items${x.isMain ? ' · main' : ''}`,
+        ...vaults.map(x => row('lock', x.isMain ? 'tile-purple' : 'tile-gray', x.name, `${counts.get(x.uuid) || 0} items${x.isMain ? ' · main' : ''}${local.has(x.uuid) ? ' · only in this browser' : ''}`,
           x.isMain ? null : () => vaultOptions(x), x.isMain ? null : undefined)),
         row('add', 'tile-green', 'New vault', 'Its own lock opens it, from the same lock screen', () => newVault(v))));
     }
@@ -903,19 +904,43 @@ export function vaultScreen(close) {
     } });
   }
 
-  function vaultOptions(x) {
+  async function vaultOptions(x) {
+    const only = (await store.localOnly()).has(x.uuid), synced = (await store.mode()) === 'drive';
     choices(x.name, [
       { text: 'Rename', onClick: () => prompt({ title: 'Rename vault', value: x.name, ok: 'Save', onOk: async n => { await store.putVault({ ...x, name: n.trim() || x.name }); current(); } }) },
       { text: 'Change lock', onClick: () => changeLock(x, () => current()) },
+      ...(synced || only ? [{ text: only ? 'Sync this vault…' : 'Only in this browser…', onClick: () => askLocalOnly(x, only) }] : []),
       { text: 'Delete vault', danger: true, onClick: () => deleteVault(x) },
     ]);
   }
 
+  /** Keep a vault only in this browser (out of the backup and sync), or sync it again. */
+  function askLocalOnly(x, only) {
+    const set = async (on, elsewhere) => {
+      await store.setLocalOnly(x, on, elsewhere);
+      toast(on ? 'Kept only in this browser' : 'It syncs from now on');
+      current();
+    };
+    if (only) {
+      confirm(`Sync ${x.name} again?`, 'Everything in it goes to your Drive backup and your other devices at the next sync.', 'Sync it', () => set(false, false));
+      return;
+    }
+    dialog({ title: `Keep ${x.name} only in this browser?`,
+      message: 'It stops backing up to Drive and syncing, both ways. If this browser\'s data is cleared, so is what\'s in it. '
+        + 'If it\'s already on your other devices, leave it there, or remove it from them at their next sync. Restore points made before keep their encrypted copy until they age out.',
+      buttons: [
+        { text: 'Cancel' },
+        { text: 'Remove it there', kind: 'danger', onClick: () => set(true, true) },
+        { text: 'Leave it there', kind: 'filled', onClick: () => set(true, false) },
+      ] });
+  }
+
   async function deleteVault(x) {
     const items = await store.secretsOf(x.uuid);
+    const only = (await store.localOnly()).has(x.uuid); // Kept only here: nobody else's to delete.
     const finish = async () => {
       await store.deleteVault(x.uuid);
-      await store.markRemoved('vault:' + x.uuid);
+      if (!only) await store.markRemoved('vault:' + x.uuid);
       const locks = await store.locks(session);
       delete locks[x.uuid];
       await store.setLocks(session, locks);
@@ -931,7 +956,10 @@ export function vaultScreen(close) {
       { text: 'Delete everything', onClick: async () => { for (const s of items) await store.remove(s.fileName); await finish(); } },
       { text: 'Move to main vault, then delete', kind: 'filled', onClick: async () => {
         const main = await store.mainVault();
-        for (const s of items) await store.putSecret({ ...s, vaultUuid: main.uuid, albumUuid: null });
+        for (const s of items) {
+          await store.putSecret({ ...s, vaultUuid: main.uuid, albumUuid: null });
+          if (only) await store.markRevived(s.fileName); // The main vault syncs.
+        }
         await finish();
       } },
     ], width: 460 });

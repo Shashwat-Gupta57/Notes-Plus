@@ -19,6 +19,7 @@ import * as drive from './drive.js';
 import { toast } from './ui.js';
 import { SKETCH } from './model.js';
 import { resolveHidden } from './hidden-rules.js';
+import * as hiddenLock from './hiddenlock.js';
 import * as bin from './bin.js';
 
 export const OPEN = new Set();
@@ -205,6 +206,7 @@ export async function run() {
       }
       await pull(uid);
       // Before the notes themselves: a new one arrives hidden.
+      await hiddenLock.sync(); // Known before it's needed, even if hidden notes are next opened offline.
       try { await syncHidden(uid); } catch (e) { console.warn('Hidden shared notes not checked', e); }
       try { await bin.sync(uid); } catch (e) { console.warn('The bin waits for the next sync', e); }
       try { await pullReceived(uid); } catch (e) { console.warn('Shared notes not fetched', e); }

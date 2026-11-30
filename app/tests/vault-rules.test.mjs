@@ -1,6 +1,6 @@
 // The desktop's and the phone's SnapshotSettleTest, case for case: node app/tests/vault-rules.test.mjs
 import assert from 'node:assert/strict';
-import { normalise, settle } from '../js/vault-rules.js';
+import { normalise, settle, keepOut } from '../js/vault-rules.js';
 
 const NOW = 1_800_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,6 +16,31 @@ const PREVIOUS = {
 };
 const all = new Set(['IMG_A', 'IMG_B', 'IMG_C']);
 const cases = {
+  aVaultKeptOnlyHere() {
+    const raw = { vaults: [{ uuid: 'm', isMain: true }, { uuid: 'v2' }], albums: [{ uuid: 'a2', vaultUuid: 'v2' }],
+      media: [{ fileName: 'IMG_A', vaultUuid: 'm' }, { fileName: 'IMG_D', vaultUuid: 'v2' }] };
+    const stored = new Set(['IMG_A', 'IMG_D']), keys = ['IMG_D', 'vault:v2', 'album:a2'];
+    const mine = snap(raw);
+    keepOut(mine, new Set(['v2']), []);
+    assert.deepEqual(names(mine), ['IMG_A']);
+    assert.equal(mine.vaults.length, 1);
+    assert.equal(mine.albums.length, 0);
+    settle(mine, snap(raw), stored, {}, new Set(), false, NOW);
+    assert.deepEqual(names(mine), ['IMG_A', 'IMG_D']);
+    const out = snap(raw);
+    keepOut(out, new Set(['v2']), []);
+    settle(out, snap(raw), stored, Object.fromEntries(keys.map(k => [k, NOW])), new Set(), false, NOW);
+    assert.deepEqual(names(out), ['IMG_A']);
+    assert.equal(out.vaults.length, 1);
+    assert.ok('IMG_D' in out.removed);
+    const pulled = snap(out);
+    keepOut(pulled, new Set(['v2']), keys);
+    assert.ok(!('IMG_D' in pulled.removed) && !('vault:v2' in pulled.removed));
+    const again = snap(raw);
+    settle(again, out, stored, {}, new Set(keys), false, NOW);
+    assert.deepEqual(names(again), ['IMG_A', 'IMG_D']);
+    assert.equal(again.vaults.length, 2);
+  },
   anItemDeletedHereStaysDeleted() {
     const mine = snap({ vaults: [{ uuid: 'm', isMain: true, lockType: 'PIN', lockValue: '1111', lockAt: 5 }], media: [{ fileName: 'IMG_A', vaultUuid: 'm' }] });
     settle(mine, snap(PREVIOUS), new Set(['IMG_A', 'IMG_B']), { IMG_B: NOW }, new Set(), false, NOW);

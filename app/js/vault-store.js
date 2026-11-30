@@ -60,14 +60,46 @@ export async function erase(name) {
 
 /** Deleted here: gone, and marked so the deletion reaches the backup and every other device. */
 export async function remove(name) {
+  const s = await secret(name);
   await erase(name);
-  await markRemoved(name);
+  // Kept only here: deleting it says nothing about copies left elsewhere.
+  if (!s || !(await localOnly()).has(s.vaultUuid)) await markRemoved(name);
+}
+
+// ------------------------------------------------------------------ kept only in this browser
+// Vaults left out of the Drive backup and of what a sync brings here (never the main vault): the
+// apps' LocalVaults, the same rules.
+
+export const localOnly = async () => new Set(await kv('localOnly', []));
+
+async function keysOf(uuid) {
+  return ['vault:' + uuid, ...(await albumsOf(uuid)).map(a => 'album:' + a.uuid), ...(await secretsOf(uuid)).map(s => s.fileName)];
+}
+
+/** What those vaults hold here, as deletions are keyed: never deleted by a sync. */
+export async function localKeys() {
+  const out = new Set();
+  for (const uuid of await localOnly()) for (const k of await keysOf(uuid)) out.add(k);
+  return out;
+}
+
+/**
+ * Kept only here (`elsewhere`: and removed from the backup and the other devices at their next
+ * sync), or synced again, with everything it holds.
+ */
+export async function setLocalOnly(v, only, elsewhere) {
+  if (v.isMain) return;
+  const all = await localOnly();
+  if (only) all.add(v.uuid); else all.delete(v.uuid);
+  await setKv('localOnly', [...all]);
+  if (only && !elsewhere) return;
+  for (const k of await keysOf(v.uuid)) await (only ? markRemoved(k) : markRevived(k));
 }
 
 /** Everything of the vault in this browser, gone (the notes untouched). */
 export async function wipe() {
   for (const s of db.VAULT_STORES) await db.storeClear(s);
-  for (const k of ['mode', 'locks', 'marks', 'settings', 'drive', 'passwordWrap', 'lockSettings', 'lastSync', 'cell']) await db.kvSet('vault:' + k, null);
+  for (const k of ['mode', 'locks', 'marks', 'settings', 'drive', 'passwordWrap', 'lockSettings', 'lastSync', 'cell', 'localOnly']) await db.kvSet('vault:' + k, null);
 }
 
 // ------------------------------------------------------------------ settings

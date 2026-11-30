@@ -10,7 +10,7 @@
 
 import * as store from './vault-store.js';
 import * as vc from './vault-crypto.js';
-import { normalise, settle, safe, FORMAT_VERSION } from './vault-rules.js';
+import { normalise, settle, safe, keepOut, FORMAT_VERSION } from './vault-rules.js';
 
 const CLIENT_ID = '746909983498-4n7m7cne02j9shb3acm6gial0ergi5s9.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -182,8 +182,9 @@ async function keyring(session) {
     wraps.push(passwordWrap);
   } else {
     const locks = await store.locks(session);
+    const local = await store.localOnly();
     for (const v of await store.vaults()) {
-      const l = locks[v.uuid];
+      const l = !local.has(v.uuid) && locks[v.uuid];
       if (l) wraps.push(await vc.backupWrap(session.key, l.value, v.name, l.type));
     }
   }
@@ -393,6 +394,8 @@ const exclusive = work => (chain = chain.then(work, work));
  * the backup says was deleted goes). Otherwise (picked by hand) what it brings back is revived.
  */
 async function bringDown(session, st, snap, { pull, replaceLocal }, progress) {
+  const local = await store.localOnly();
+  keepOut(snap, pull ? local : new Set(), await store.localKeys());
   const index = await loadIndex(session, st);
   const deletedHere = pull ? new Set(Object.keys(await store.removedMarks())) : new Set();
   const missing = [];
@@ -421,9 +424,10 @@ async function bringDown(session, st, snap, { pull, replaceLocal }, progress) {
   }
   if (!pull) {
     const marked = await store.removedMarks();
-    for (const n of brought) await store.markRevived(n);
-    for (const a of snap.albums) if (('album:' + a.uuid) in marked) await store.markRevived('album:' + a.uuid);
-    for (const v of snap.vaults) if (('vault:' + v.uuid) in marked) await store.markRevived('vault:' + v.uuid);
+    const kept = new Set(snap.media.filter(m => local.has(m.vaultUuid)).map(m => m.fileName));
+    for (const n of brought) if (!kept.has(n)) await store.markRevived(n);
+    for (const a of snap.albums) if (!local.has(a.vaultUuid) && ('album:' + a.uuid) in marked) await store.markRevived('album:' + a.uuid);
+    for (const v of snap.vaults) if (!local.has(v.uuid) && ('vault:' + v.uuid) in marked) await store.markRevived('vault:' + v.uuid);
   }
   progress('Updating your vaults', missing.length, missing.length);
   const settings = await store.settings();
@@ -434,7 +438,8 @@ async function bringDown(session, st, snap, { pull, replaceLocal }, progress) {
 /** Uploads what Drive lacks, then publishes a restore point (objects, then the index, then the point). */
 async function push(session, st, progress) {
   const index = await loadIndex(session, st);
-  const todo = (await store.secrets()).filter(s => !index.has(s.fileName));
+  const local = await store.localOnly(); // Vaults kept only in this browser never go up.
+  const todo = (await store.secrets()).filter(s => !index.has(s.fileName) && !local.has(s.vaultUuid));
   let since = 0, failed = 0, done = 0;
   for (const s of todo) {
     progress(`Uploading ${done + 1} of ${todo.length}`, done, todo.length);
@@ -449,6 +454,7 @@ async function push(session, st, progress) {
   await saveIndex(session, st, index);
   progress('Creating a restore point', todo.length, todo.length);
   const snap = await capture(session);
+  keepOut(snap, local, []);
   snap.media = snap.media.filter(m => index.has(m.fileName)).map(m => ({ ...m, sha256: m.sha256 || index.get(m.fileName).sha256 || null }));
   const previous = await newestPoint(session, st);
   const settings = await store.settings();

@@ -69,7 +69,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
         getStyleClass().add("rich-area");
         setWrapText(true);
         setUseInitialStyleForInsertion(false);
-        setParagraphGraphicFactory(this::marker);
+        setParagraphGraphicFactory(this::beside);
         setPadding(new Insets(0, 0, 0, 0));
         applySize();
 
@@ -78,7 +78,8 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
             onChange.run();
             if (getParagraphs().size() != paragraphs) {
                 paragraphs = getParagraphs().size();
-                refreshMarkers(); // Numbers below an inserted or removed paragraph move on.
+                // A numbered list's numbers move on (a moved paragraph's marker is redrawn anyway, and redrawing all is slow in a long note).
+                if (getParagraphs().stream().anyMatch(x -> x.getParagraphStyle() == Markdown.Block.NUMBER)) refreshMarkers();
             }
         });
         caretPositionProperty().addListener((o, a, b) -> {
@@ -352,7 +353,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
         if (atStart) setParagraphStyle(par, block.isList() || block == Markdown.Block.QUOTE ? block : Markdown.Block.NORMAL);
         setParagraphStyle(par + 1, next);
         if (getParagraph(par + 1).length() == 0) typingStyle(keep.code(false));
-        refreshMarkers();
+        if (block != Markdown.Block.NORMAL) refreshMarkers();
     }
 
     private static final Pattern INLINE_MARK = Pattern.compile("(\\*\\*([^*]+)\\*\\*|(?<![*\\w])\\*([^*\\s][^*]*)\\*|~~([^~]+)~~|`([^`]+)`)$");
@@ -513,6 +514,59 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
         t.setStyle(css.toString());
     }
 
+    /** The first paragraph's line number (0: it has none), and how many digits numbers have room for (0: no numbers). */
+    private int firstLine, lineDigits;
+
+    void setLineNumbers(int first, int digits) {
+        if (first == firstLine && digits == lineDigits) return;
+        firstLine = first;
+        lineDigits = digits;
+        refreshMarkers();
+    }
+
+    /** How wide the line numbers are. */
+    double gutter() {
+        return lineDigits == 0 ? 0 : Math.ceil(lineDigits * BASE_SIZE * zoom * NUMBER_SIZE * 0.56) + 14;
+    }
+
+    private static final double NUMBER_SIZE = 0.75;
+
+    /** A line number ({@code 0}: blank) as light as can be, there being one per line: bare text, its baseline at {@code baseline}. */
+    static Region lineNumber(int line, double width, double baseline) {
+        Region slot = new Region() {
+            {
+                if (line > 0) {
+                    javafx.scene.text.Text t = new javafx.scene.text.Text(String.valueOf(line));
+                    t.getStyleClass().add("line-number");
+                    t.setManaged(false);
+                    t.setLayoutY(baseline);
+                    t.layoutBoundsProperty().addListener((o, was, is) -> t.setLayoutX(width - 14 - is.getWidth()));
+                    getChildren().add(t);
+                }
+            }
+        };
+        slot.setMinWidth(width);
+        slot.setPrefWidth(width);
+        slot.setMaxWidth(width);
+        return slot;
+    }
+
+    /** A paragraph's line number (a linked note's) and marker. */
+    private Node beside(int par) {
+        Node marker = marker(par);
+        if (lineDigits == 0 || par < 0 || par >= getParagraphs().size()) return marker;
+        // On the first line's baseline: its size and top padding are paragraphStyle's.
+        double[] look = switch (getParagraph(par).getParagraphStyle()) {
+            case H1 -> new double[]{1.75, 0.45};
+            case H2 -> new double[]{1.4, 0.4};
+            case H3 -> new double[]{1.18, 0.3};
+            case QUOTE -> new double[]{1, 0.15};
+            default -> new double[]{1, 0.1};
+        };
+        double size = BASE_SIZE * zoom, baseline = look[0] * size * (look[1] + 1.08);
+        return new javafx.scene.layout.HBox(lineNumber(firstLine == 0 ? 0 : firstLine + par, gutter(), baseline), marker);
+    }
+
     /** The bullet, number, tick box or quote bar beside paragraph {@code par}. */
     private Node marker(int par) {
         if (par < 0 || par >= getParagraphs().size()) return gap(0);
@@ -600,7 +654,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
     /** Redraws every bullet and number (numbers shift when items come and go). */
     void refreshMarkers() {
         setParagraphGraphicFactory(null);
-        setParagraphGraphicFactory(this::marker);
+        setParagraphGraphicFactory(this::beside);
     }
 
     /** The view's zoom (Ctrl+= / Ctrl+-): the words, headings and bullets all scale together. */

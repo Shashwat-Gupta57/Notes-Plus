@@ -687,6 +687,7 @@
 .rich-area .text { -fx-fill: -np-text-body; }
 .rich-area .caret { -fx-stroke: -np-text-primary; }
 .rich-area .selection { -fx-fill: rgba(10, 132, 255, 0.32); }
+Text.line-number { -fx-fill: -np-text-secondary; -fx-font-size: 0.75em; }
 .rich-prompt { -fx-text-fill: -np-text-secondary; }
 .rich-marker { -fx-text-fill: -np-text-secondary; -fx-font-weight: bold; }
 .rich-dot { -fx-fill: -np-text-secondary; }

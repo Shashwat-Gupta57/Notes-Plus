@@ -14,7 +14,7 @@ import javafx.scene.text.Text;
 
 import java.util.Arrays;
 
-/** The Editor's line numbers: one beside each line of the file (a wrapped line has one, at its top). */
+/** The Editor's line numbers (a linked note's are {@link RichArea}'s own): one beside each line of the file (a wrapped line has one, at its top). */
 final class LineNumbers extends Pane {
 
     private final TextArea area;
@@ -52,6 +52,20 @@ final class LineNumbers extends Pane {
     /** Where line {@code n} (from 1) starts; past either end, the first or the last line. */
     int start(int n) {
         return starts[Math.max(1, Math.min(starts.length, n)) - 1];
+    }
+
+    /** Ctrl+L: how many lines there are and which one it's on, then goes to the one typed (past the end: the last). */
+    static void ask(int now, int count, java.util.function.IntConsumer go) {
+        Ui.prompt("Go to line", String.format("%,d", count) + (count == 1 ? " line" : " lines") + " in total. You're on line " + String.format("%,d", now) + ".",
+                "Line number", String.valueOf(now), "Go", typed -> {
+                    String digits = typed.trim().replace(",", "");
+                    if (!digits.matches("[0-9]+")) {
+                        Ui.toast("Type a line number");
+                        return;
+                    }
+                    int line = digits.length() > 9 ? count : Math.max(1, Math.min(count, Integer.parseInt(digits)));
+                    Platform.runLater(() -> go.accept(line));
+                }, null, null, null);
     }
 
     static int[] starts(String s) {

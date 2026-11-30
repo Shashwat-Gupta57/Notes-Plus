@@ -202,6 +202,8 @@ final class NoteEditorView extends NoteEditor {
             ultimate.load(note.getData(), note.getContent());
             column.getChildren().add(ultimate);
         } else {
+            numbered = NoteData.TEXT.equals(type) && FileLinks.pathOf(note.getUuid()) != null;
+            body.setNumbered(numbered);
             body.setContent(note.getContent(), note.getId() > 0 ? NoteData.dir(note.getId()) : null);
             if (NoteData.JOURNAL.equals(type)) body.setPrompt("What happened today?");
             column.getChildren().add(body);
@@ -213,6 +215,26 @@ final class NoteEditorView extends NoteEditor {
                 else title.requestFocus();
             });
         }
+    }
+
+    /** Linked to a file: its line numbers show. */
+    private boolean numbered;
+
+    @Override
+    protected Runnable goToLine() {
+        if (!numbered || body.getScene() == null) return null; // Its lock may be showing instead.
+        return () -> LineNumbers.ask(body.currentLine(), body.lineCount(), body::goToLine);
+    }
+
+    @Override
+    protected void fileUnlinked() {
+        numbered = false;
+        body.setNumbered(false);
+    }
+
+    @Override
+    protected void onZoom(double from, double to) {
+        body.renumber(); // Pictures keep clear of wider numbers.
     }
 
     /** Ctrl+F: the title, the words (or the items), in reading order. */

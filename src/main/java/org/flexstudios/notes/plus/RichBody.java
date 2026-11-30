@@ -235,6 +235,69 @@ final class RichBody extends VBox {
         for (int i = 0; i < getChildren().size(); i++) {
             if (getChildren().get(i) instanceof RichArea a) a.setMinRoom(i == getChildren().size() - 1 ? room : 0);
         }
+        renumber();
+    }
+
+    // ============================================================ line numbers
+
+    private boolean numbered;
+
+    /** Line numbers (a note linked to a file): the file's own lines, so a picture counts as the one it is there. */
+    void setNumbered(boolean on) {
+        numbered = on;
+        renumber();
+    }
+
+    /** How many lines of the file a block is: none for the empty words before a picture the note begins with. */
+    private int linesOf(int i) {
+        if (!(getChildren().get(i) instanceof RichArea a)) return 1;
+        return i == 0 && getChildren().size() > 1 && a.getLength() == 0 ? 0 : a.getParagraphs().size();
+    }
+
+    /** The line (from 1) a block starts on. */
+    private int lineOf(int block) {
+        int line = 1;
+        for (int i = 0; i < block; i++) line += linesOf(i);
+        return line;
+    }
+
+    int lineCount() {
+        return lineOf(getChildren().size()) - 1;
+    }
+
+    int currentLine() {
+        RichArea a = active();
+        return a == null ? 1 : lineOf(getChildren().indexOf(a)) + a.getCurrentParagraph();
+    }
+
+    void goToLine(int line) {
+        for (int i = 0; i < getChildren().size(); i++) {
+            int lines = linesOf(i);
+            if (line > lines) {
+                line -= lines;
+                continue;
+            }
+            // A picture's line: the words after it.
+            RichArea a = (RichArea) getChildren().get(getChildren().get(i) instanceof RichArea ? i : i + 1);
+            a.requestFocus();
+            a.moveTo(getChildren().get(i) == a ? line - 1 : 0, 0);
+            return;
+        }
+    }
+
+    void renumber() {
+        int digits = numbered ? Math.max(2, String.valueOf(lineCount()).length()) : 0, line = 1;
+        double gutter = 0;
+        for (int i = 0; i < getChildren().size(); i++) {
+            int lines = linesOf(i);
+            if (getChildren().get(i) instanceof RichArea a) {
+                a.setLineNumbers(digits == 0 || lines == 0 ? 0 : line, digits);
+                gutter = a.gutter();
+            } else if (getChildren().get(i) instanceof Picture p) {
+                p.number(line, gutter);
+            }
+            line += lines;
+        }
     }
 
     /** Where "[[" finds the notes it offers. */
@@ -253,7 +316,10 @@ final class RichBody extends VBox {
         RichArea area = new RichArea(scroll);
         area.setMarkdown(markdown);
         area.setEditable(!locked);
-        area.setOnChange(() -> onChange.run());
+        area.setOnChange(() -> {
+            renumber();
+            onChange.run();
+        });
         area.setOnCaret(() -> {
             if (area.isFocused()) active = area;
             onCaret.run();
@@ -568,6 +634,7 @@ final class RichBody extends VBox {
             setPadding(new Insets(6, 0, 6, 0));
             setFocusTraversable(false);
             view.setPreserveRatio(true);
+            setMinWidth(0); // Never widens the page (its room comes from the page's width).
             view.setSmooth(true);
             getChildren().addAll(view, chrome);
             chrome.setPickOnBounds(false);
@@ -738,8 +805,25 @@ final class RichBody extends VBox {
             }
         }
 
+        private javafx.scene.layout.Region number;
+
+        /** Its line number, in {@code gutter} at its left (0: none). */
+        void number(int line, double gutter) {
+            if (gutter == 0 && number == null) return;
+            if (number != null) getChildren().remove(number);
+            number = gutter == 0 ? null : RichArea.lineNumber(line, gutter, 17 * Zoom.level());
+            setPadding(new Insets(6, 0, 6, gutter));
+            if (number != null) {
+                number.setManaged(false);
+                number.setStyle("-fx-font-size: " + 17 * Zoom.level() + "px;");
+                number.resizeRelocate(0, 6, gutter, 30 * Zoom.level());
+                getChildren().add(number);
+            }
+            fit();
+        }
+
         private double room() {
-            return Math.max(40, getWidth() > 0 ? getWidth() : 700);
+            return Math.max(40, getWidth() > 0 ? getWidth() - snappedLeftInset() : 700);
         }
 
         private void fit() {

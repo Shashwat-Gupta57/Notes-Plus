@@ -506,21 +506,10 @@ final class TextEditorView {
     /** Ctrl+L: how many lines there are, and which one to go to. */
     private void goToLine() {
         if (area.getScene() == null) return; // A locked note's file is showing instead.
-        int now = lines.lineAt(area.getCaretPosition()), count = lines.count();
-        Ui.prompt("Go to line", String.format("%,d", count) + (count == 1 ? " line" : " lines") + " in total. You're on line " + String.format("%,d", now) + ".",
-                "Line number", String.valueOf(now), "Go", typed -> {
-                    String digits = typed.trim().replace(",", "");
-                    if (!digits.matches("[0-9]+")) {
-                        Ui.toast("Type a line number");
-                        return;
-                    }
-                    // Past the end is the last line.
-                    int line = digits.length() > 9 ? count : Integer.parseInt(digits);
-                    Platform.runLater(() -> {
-                        area.requestFocus();
-                        area.positionCaret(lines.start(line));
-                    });
-                }, null, null, null);
+        LineNumbers.ask(lines.lineAt(area.getCaretPosition()), lines.count(), line -> {
+            area.requestFocus();
+            area.positionCaret(lines.start(line));
+        });
     }
 
     // ================================================================ view

@@ -371,6 +371,9 @@ abstract class NoteEditor extends Screen {
                 redo();
                 return;
             }
+        } else if (e.isShortcutDown() && e.getCode() == KeyCode.L && !e.isShiftDown() && !e.isAltDown() && goToLine() != null) {
+            e.consume();
+            goToLine().run();
         } else if (e.isShortcutDown() && e.getCode() == KeyCode.S) {
             e.consume();
             save(false);
@@ -397,6 +400,13 @@ abstract class NoteEditor extends Screen {
     private static boolean ownUndo(javafx.scene.Node focus) {
         return focus instanceof javafx.scene.control.TextInputControl || focus instanceof org.fxmisc.richtext.GenericStyledArea;
     }
+
+    /** Asks for a line and goes to it, while this note shows its file's line numbers; null when it doesn't. */
+    protected Runnable goToLine() {
+        return null;
+    }
+
+    protected void fileUnlinked() {}
 
     protected void undo() {}
 
@@ -575,6 +585,11 @@ abstract class NoteEditor extends Screen {
             Path linked = FileLinks.pathOf(note.getUuid());
             if (linked != null) {
                 String uuid = note.getUuid();
+                Runnable goToLine = goToLine();
+                if (goToLine != null) {
+                    labels.add("Go to line  (Ctrl+L)");
+                    actions.add(goToLine);
+                }
                 labels.add("Show its file");
                 actions.add(() -> {
                     try {
@@ -586,6 +601,7 @@ abstract class NoteEditor extends Screen {
                 labels.add("Stop linking to its file");
                 actions.add(() -> {
                     FileLinks.unlink(uuid);
+                    fileUnlinked();
                     Ui.toast("The note and " + linked.getFileName() + " now go their own ways");
                 });
             }

@@ -1,5 +1,6 @@
 package org.flexstudios.notes.plus;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -31,5 +32,20 @@ public class HiddenLockTest {
         assertTrue(h.startsWith("h1:"));
         assertTrue(HiddenLock.check(h, "PASSWORD", "river stone"));
         assertFalse(HiddenLock.check(h, "PASSWORD", "river ston"));
+    }
+
+    @Test
+    public void theNewestLockWins() {
+        assertEquals(1, HiddenLock.settle(true, true, 0, 500)); // None here yet.
+        assertEquals(1, HiddenLock.settle(true, true, 400, 500));
+        assertEquals(-1, HiddenLock.settle(true, true, 600, 500));
+        assertEquals(1, HiddenLock.settle(true, true, HiddenLock.FIRST_AT, 500)); // A first lock never beats a chosen one.
+        assertEquals(1, HiddenLock.settle(true, true, HiddenLock.FIRST_AT, HiddenLock.FIRST_AT)); // Two first locks: the account's.
+        assertEquals(-1, HiddenLock.settle(true, false, 500, 0));
+        assertEquals(0, HiddenLock.settle(true, false, 0, 0));
+        assertEquals(1, HiddenLock.settle(false, true, 900, 500)); // Another account's never goes up.
+        assertEquals(0, HiddenLock.settle(false, false, 900, 0));
+        assertEquals(500, HiddenLock.chosenAt(500, 400));
+        assertEquals(901, HiddenLock.chosenAt(500, 900)); // A clock that runs behind.
     }
 }

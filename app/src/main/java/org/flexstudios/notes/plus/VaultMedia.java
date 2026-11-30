@@ -287,7 +287,10 @@ public final class VaultMedia {
 
     /** Removes an item from the vault, and marks it so the deletion reaches the backup and every other device. */
     public static void remove(Context context, SecretEntity entity) {
+        VaultEntity vault = AppDatabase.getInstance(context).vaultDao().getVaultById(entity.getVaultId());
         erase(context, entity);
+        // Kept only here: deleting it says nothing about copies left elsewhere.
+        if (vault != null && LocalVaults.contains(context, vault.getUuid())) return;
         VaultMarks.removed(context, entity.getFileName());
         if (SecurityHelper.isAutoSyncEnabled(context)) SyncWorker.requestBackup(context);
     }

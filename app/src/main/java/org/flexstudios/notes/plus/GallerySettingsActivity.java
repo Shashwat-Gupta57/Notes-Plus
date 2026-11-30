@@ -1169,8 +1169,12 @@ public class GallerySettingsActivity extends VaultActivity {
 
         patternInput.setOnPatternListener(pattern -> currentLockValue[0] = pattern);
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Edit Vault Settings")
+        MaterialAlertDialogBuilder edit = new MaterialAlertDialogBuilder(this);
+        if (!vault.isMain()) {
+            edit.setNeutralButton(LocalVaults.contains(this, vault.getUuid()) ? "Sync this vault…" : "Only on this phone…",
+                    (d, w) -> showLocalOnly(vault));
+        }
+        edit.setTitle("Edit Vault Settings")
                 .setView(dialogView)
                 .setPositiveButton("Save", (d, w) -> {
                     String value = currentLockValue[0];
@@ -1239,6 +1243,44 @@ public class GallerySettingsActivity extends VaultActivity {
                 .show();
     }
 
+    /** A vault kept only here is nobody else's to delete. */
+    private void markVaultDeleted(VaultEntity vault) {
+        if (!LocalVaults.contains(this, vault.getUuid())) VaultMarks.removed(this, "vault:" + vault.getUuid());
+    }
+
+    /** Keep a vault only on this phone (out of the backup and sync), or sync it again. */
+    private void showLocalOnly(VaultEntity vault) {
+        if (LocalVaults.contains(this, vault.getUuid())) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Sync " + vault.getName() + " again?")
+                    .setMessage("Everything in it goes to your Drive backup and your other devices at the next sync.")
+                    .setPositiveButton("Sync it", (d, w) -> setLocalOnly(vault, false, false))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Keep " + vault.getName() + " only on this phone?")
+                .setMessage("It stops backing up to Drive and syncing, both ways. If this device is lost, so is what's in it (a .bak backup still includes it).\n\nIf it's already on your other devices, leave it there, or remove it from them at their next sync. Restore points made before keep their encrypted copy until they age out.")
+                .setPositiveButton("Leave it there", (d, w) -> setLocalOnly(vault, true, false))
+                .setNegativeButton("Remove it there", (d, w) -> setLocalOnly(vault, true, true))
+                .setNeutralButton("Cancel", null)
+                .show();
+    }
+
+    private void setLocalOnly(VaultEntity vault, boolean only, boolean elsewhere) {
+        AppDatabase.IO.execute(() -> {
+            LocalVaults.set(this, vault, only, elsewhere);
+            SyncWorker.requestKeyringRepublish(this); // Its lock no longer opens the backup (or does again).
+            if (SecurityHelper.isAutoSyncEnabled(this)) SyncWorker.requestBackup(this);
+            runOnUiThread(() -> {
+                adapter.notifyDataSetChanged();
+                checkAndUpdateDriveSettings();
+                Toast.makeText(this, only ? "Kept only on this phone" : "It syncs from now on", Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
+
     private void deleteVault(VaultEntity vault) {
         if (vault.isMain()) {
             Toast.makeText(this, "Cannot delete Main Vault", Toast.LENGTH_SHORT).show();
@@ -1260,7 +1302,7 @@ public class GallerySettingsActivity extends VaultActivity {
                                     }
                                     deleteVaultResources(vault);
                                     database.vaultDao().delete(vault);
-                                    VaultMarks.removed(this, "vault:" + vault.getUuid());
+                                    markVaultDeleted(vault);
                                 });
                             })
                             .setPositiveButton("Restore then Delete", (d, w) -> {
@@ -1279,7 +1321,7 @@ public class GallerySettingsActivity extends VaultActivity {
                                     if (stuck == 0) {
                                         deleteVaultResources(vault);
                                         database.vaultDao().delete(vault);
-                                        VaultMarks.removed(this, "vault:" + vault.getUuid());
+                                        markVaultDeleted(vault);
                                     }
                                     runOnUiThread(() -> Toast.makeText(this, stuck == 0
                                             ? "Vault deleted"
@@ -1296,7 +1338,7 @@ public class GallerySettingsActivity extends VaultActivity {
                                 AppDatabase.IO.execute(() -> {
                                     deleteVaultResources(vault);
                                     database.vaultDao().delete(vault);
-                                    VaultMarks.removed(this, "vault:" + vault.getUuid());
+                                    markVaultDeleted(vault);
                                 });
                             })
                             .setNegativeButton("Cancel", null)
@@ -1351,8 +1393,9 @@ public class GallerySettingsActivity extends VaultActivity {
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
             VaultEntity v = vaults.get(position);
             holder.name.setText(v.isMain() ? v.getName() + " (Main)" : v.getName());
-            holder.type.setText("PIN".equals(v.getLockType()) ? "Opens with a PIN"
-                    : "PATTERN".equals(v.getLockType()) ? "Opens with a pattern" : "Opens with a password");
+            holder.type.setText(("PIN".equals(v.getLockType()) ? "Opens with a PIN"
+                    : "PATTERN".equals(v.getLockType()) ? "Opens with a pattern" : "Opens with a password")
+                    + (LocalVaults.contains(GallerySettingsActivity.this, v.getUuid()) ? "  ·  Only on this phone" : ""));
             holder.itemView.setOnClickListener(view -> showEditVaultDialog(v));
             holder.btnDelete.setVisibility(v.isMain() ? View.GONE : View.VISIBLE);
             holder.btnDelete.setOnClickListener(view -> deleteVault(v));

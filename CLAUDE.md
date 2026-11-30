@@ -231,7 +231,8 @@ main vault, hashed then; desktop: remembered when the gallery is unlocked there;
 account's if another device set one; after that it's their own ("Change lock…" in the hidden view, plus a one-time
 "Give hidden notes their own lock?"). Stored only as `h1:<salt>:<hex PBKDF2-HMAC-SHA256(type + ":" + value, salt,
 210000, 32)>` (pattern values are the dot ids run together), locally and at `users/{uid}/hiddenLock` = {type, hash, at}
-(its rules line); the newest `at` wins. The pull opens `UnlockActivity` with `REALM_NOTES` (desktop: `UnlockView(Runnable)`),
+(its rules line); the newest `at` wins (`HiddenLock.settle`, the same cases on all three), read on every sync and before the
+lock screen. An inherited first lock has `at` 1, so it never beats a chosen one; the copy here also keeps the `uid` it belongs to. The pull opens `UnlockActivity` with `REALM_NOTES` (desktop: `UnlockView(Runnable)`),
 which shares the one lockout; the web counts its own wrong tries.
 
 **Hidden on every device** (`HiddenNotes`, the same on the desktop, in `sync.js` / `hidden-rules.js` on the web, the same
@@ -280,6 +281,12 @@ locks across devices", `vault_sync_locks`, off by default, per device): vaults c
 `lockAt`); on, the newest lock wins both ways; off, a push carries the backup's lock forward and a pull never
 changes one here. The same rules, and `SnapshotSettleTest`'s cases, are in the desktop's `Snapshot`/`VaultMarks`
 and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
+
+**Vaults kept on one device** (`LocalVaults` on both apps, `localOnly` in `vault-store.js`): a per-device set of vault uuids
+(never the main one). `Snapshot.keepOut` (web `keepOut`, the same `SnapshotSettleTest` cases) leaves them out of what is captured and
+of what a pull brings, and drops their keys from a point's `removed`, so a sync never erases them; uploads, keyring wraps and
+wallpapers skip them too (a .bak doesn't). "Remove it there" adds `VaultMarks` removals for all they hold; syncing again revives them.
+Deleting in such a vault marks nothing. Any new code that applies or captures a point must call `keepOut`.
 
 **The vault on the web** (`app/js/vault-*.js`, reached by the same left-swipe gesture; `gallery.js` is its
 entry): the desktop's vault in a tab. First open asks "Google Drive" or "Only in this browser"; with no lock yet
@@ -472,7 +479,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 49 / "22.1" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.1.0` Android, `v22.1` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 50 / "22.2" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.2.0` Android, `v22.2` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

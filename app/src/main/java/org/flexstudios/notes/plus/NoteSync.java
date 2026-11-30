@@ -258,6 +258,7 @@ final class NoteSync {
             DatabaseReference notes = Account.notesOf(uid);
             pull(context, uid, notes);
             ChecklistWidget.refresh(context); // A list changed elsewhere shows on the home screen too.
+            HiddenLock.sync(context); // Known before it's needed, even if hidden notes are next opened offline.
             try {
                 HiddenNotes.sync(context, uid); // Before the notes themselves: a new one arrives hidden.
             } catch (Exception e) {

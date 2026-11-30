@@ -531,7 +531,8 @@ public class SecretGalleryActivity extends VaultActivity {
                     AlbumEntity entity = database.albumDao().getAlbumById(album.id);
                     if (entity != null) {
                         database.albumDao().delete(entity);
-                        VaultMarks.removed(this, "album:" + entity.getUuid());
+                        VaultEntity of = database.vaultDao().getVaultById(entity.getVaultId());
+                        if (of == null || !LocalVaults.contains(this, of.getUuid())) VaultMarks.removed(this, "album:" + entity.getUuid());
                     }
                     runOnUiThread(this::loadAlbums);
                 }))

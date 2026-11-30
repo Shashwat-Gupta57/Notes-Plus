@@ -27,10 +27,27 @@ final class HiddenLock {
 
     private HiddenLock() {}
 
-    private static final String TYPE = "hidden_lock_type", HASH = "hidden_lock_hash", AT = "hidden_lock_at";
+    private static final String TYPE = "hidden_lock_type", HASH = "hidden_lock_hash", AT = "hidden_lock_at", OWNER = "hidden_lock_uid";
     /** Set while the lock is still the one it started with (the main lock): suggest one of its own, once. */
     static final String INHERITED = "hidden_lock_inherited";
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** A first lock (the main lock's) counts as this old, so one that was chosen always wins over it. */
+    static final long FIRST_AT = 1;
+
+    /**
+     * What to do about the account's lock ({@code there}: its time, with one {@code online}) and the one
+     * here ({@code here}: 0 for none; {@code mine}: not another account's): 1 take it, -1 send this one, 0 nothing.
+     */
+    static int settle(boolean mine, boolean online, long here, long there) {
+        if (!online) return mine && here > 0 ? -1 : 0;
+        return !mine || there >= here ? 1 : -1;
+    }
+
+    /** When a lock chosen now counts from: after the one before it, even with a clock that runs behind. */
+    static long chosenAt(long now, long before) {
+        return Math.max(now, before + 1);
+    }
 
     private static SharedPreferences prefs(Context c) {
         return SecurityHelper.getAppPrefs(c);
@@ -69,13 +86,13 @@ final class HiddenLock {
 
     /** A new lock of their own (from "Change lock"); sent to the account's other devices. Background thread. */
     static void set(Context c, String type, String value) throws Exception {
-        store(c, type, hash(type, value), System.currentTimeMillis());
+        store(c, type, hash(type, value), chosenAt(System.currentTimeMillis(), prefs(c).getLong(AT, 0)));
         prefs(c).edit().remove(INHERITED).apply();
         push(c);
     }
 
     private static void store(Context c, String type, String hash, long at) {
-        prefs(c).edit().putString(TYPE, type).putString(HASH, hash).putLong(AT, at).apply();
+        prefs(c).edit().putString(TYPE, type).putString(HASH, hash).putLong(AT, at).putString(OWNER, Account.uid()).apply();
     }
 
     /**
@@ -83,12 +100,12 @@ final class HiddenLock {
      * anywhere, the main lock as it is now. False when there's no lock to use at all.
      */
     static boolean prepare(Context c) {
-        pull(c);
+        sync(c);
         if (isSet(c)) return true;
         VaultEntity main = AppDatabase.getInstance(c).vaultDao().getMainVault();
         if (main == null || main.getLockType() == null || main.getLockValue() == null) return false;
         try {
-            store(c, main.getLockType(), hash(main.getLockType(), main.getLockValue()), System.currentTimeMillis());
+            store(c, main.getLockType(), hash(main.getLockType(), main.getLockValue()), FIRST_AT);
         } catch (Exception e) {
             return false;
         }
@@ -97,22 +114,21 @@ final class HiddenLock {
         return true;
     }
 
-    /** The account's lock, when it's newer than this phone's. */
-    private static void pull(Context c) {
+    /** The account's lock, when it's newer than this phone's (this phone's goes up when it is). Background thread. */
+    static void sync(Context c) {
         String uid = Account.uid();
         if (uid == null) return;
         try {
             DataSnapshot s = Tasks.await(Account.root().child("users").child(uid).child("hiddenLock").get(), 5, TimeUnit.SECONDS);
             Object type = s.child("type").getValue(), hash = s.child("hash").getValue(), at = s.child("at").getValue();
-            if (!(type instanceof String) || !(hash instanceof String) || !(at instanceof Number)) {
-                if (isSet(c)) push(c); // Online has none yet: this phone's goes up.
-                return;
-            }
-            long remoteAt = ((Number) at).longValue();
-            if (remoteAt > prefs(c).getLong(AT, 0)) {
-                store(c, (String) type, (String) hash, remoteAt);
-                prefs(c).edit().remove(INHERITED).apply(); // Chosen elsewhere: no suggestion here.
-            } else if (remoteAt < prefs(c).getLong(AT, 0)) {
+            boolean online = type instanceof String && hash instanceof String && at instanceof Number;
+            String owner = prefs(c).getString(OWNER, null);
+            int todo = settle(owner == null || owner.equals(uid), online, isSet(c) ? prefs(c).getLong(AT, 0) : 0, online ? ((Number) at).longValue() : 0);
+            if (todo > 0) {
+                boolean other = !hash.equals(prefs(c).getString(HASH, null));
+                store(c, (String) type, (String) hash, ((Number) at).longValue());
+                if (other) prefs(c).edit().remove(INHERITED).apply(); // Chosen elsewhere: no suggestion here.
+            } else if (todo < 0) {
                 push(c);
             }
         } catch (Exception ignored) {

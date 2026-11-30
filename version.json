@@ -1,33 +1,33 @@
 {
-  "versionCode": 49,
-  "versionName": "22.1",
+  "versionCode": 50,
+  "versionName": "22.2",
   "forced": false,
-  "changelog": "Notes+ 22.1: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: the bin and Renew list. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.1.apk",
-  "sha256": "dfae5da4705f0dfe4ca6e7c9bab26569a799d42208db6f9118a05fec5a738af3",
+  "changelog": "Notes+ 22.2: private spaces: choose what stays on one device only, and locks that keep in step. Update every device. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.2.apk",
+  "sha256": "679bd4e99c92af33fadf683e6f0d5c195ac13cf3ca195a94339adb3b1c1fdb86",
   "desktop": {
-    "versionName": "22.1",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.1.exe",
-    "sha256": "c7670a979b3afbffeeb2e7db27819acbdb15dbde06223086f7aeaaf46279093c",
+    "versionName": "22.2",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.2.exe",
+    "sha256": "6d037b9e1652db2cee9c5af1fa5536afcd309501d6a42b623490508623446d4e",
     "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.1.zip",
-    "zipSha256": "8a63fc09450eac14f962820273852fbbede5a83a7f9f5408970119b03c610176",
-    "changelog": "Notes+ 22.1 for Windows: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: tabs, the bin and Renew list."
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.2.zip",
+    "zipSha256": "108343c11780192ac5099db4b9e9bbc88611d9e6e81f4757d85e36ba01df3205",
+    "changelog": "Notes+ 22.2 for Windows: line numbers and Go to line (Ctrl+L) in the Editor; private spaces: choose what stays on one device only, and locks that keep in step."
   },
   "linux": {
-    "versionName": "22.1",
+    "versionName": "22.2",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.1_amd64.deb",
-    "debSha256": "55c73f0f6bd2cf939489216c696d702777d32f3e66c2c5e932987da1810f1dc7",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.1-x86_64.AppImage",
-    "appImageSha256": "962c85399a591bda90b226d17dda99718a9020cd087ae147354b884aa3596f33",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.1.tar.gz",
-    "tarGzSha256": "694b08bf4aaa50832f85d227a1d7bfda9c90042d90027a3a22cc95e832afccb6",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.2_amd64.deb",
+    "debSha256": "1052437fc5a6ce37b68d051f4a4c8d419490c535fb12f99352b224d76d302b8f",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.2-x86_64.AppImage",
+    "appImageSha256": "03e81482e1aa70c68e7b8919254da464c9b66982abbbf6af5b88a778f565147d",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.2.tar.gz",
+    "tarGzSha256": "171c6226272a7bce31d91b10d5508ed7c5aaacfb87fdf929baa8c167615a6c75",
     "size": "75 MB",
-    "changelog": "Notes+ 22.1 for Linux: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist. From 22.0: tabs, the bin and Renew list."
+    "changelog": "Notes+ 22.2 for Linux: line numbers and Go to line (Ctrl+L) in the Editor; private spaces: choose what stays on one device only, and locks that keep in step."
   },
   "web": {
-    "versionName": "22.1",
-    "changelog": "Notes+ on the web 22.1: in Ultimate notes, deleting a checklist's last item (or Backspace in it) now removes the checklist."
+    "versionName": "22.2",
+    "changelog": "Notes+ on the web 22.2: private spaces: choose what stays on one device only, and locks that keep in step."
   }
 }

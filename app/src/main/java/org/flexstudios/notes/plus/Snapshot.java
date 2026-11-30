@@ -209,6 +209,17 @@ public class Snapshot {
         if (had == null || at > had) removed.put(key, at);
     }
 
+    /**
+     * Vaults kept only on this device ({@link LocalVaults}): what this point says of {@code vaults} is
+     * left out, and nothing in {@code keys} (what those vaults hold here) counts as deleted.
+     */
+    public void keepOut(Set<String> vaultUuids, Set<String> keys) {
+        vaults.removeIf(v -> !v.isMain && vaultUuids.contains(v.uuid));
+        albums.removeIf(a -> vaultUuids.contains(a.vaultUuid));
+        media.removeIf(m -> vaultUuids.contains(m.vaultUuid));
+        removed.keySet().removeAll(keys);
+    }
+
     // ------------------------------------------------------------------ capture
 
     /**

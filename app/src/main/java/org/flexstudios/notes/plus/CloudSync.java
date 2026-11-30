@@ -158,6 +158,8 @@ public class CloudSync {
         resolveFolders();
         ObjectIndex index = loadIndex();
         List<SecretEntity> secrets = db.secretDao().getAllSecretsDirect();
+        Set<String> here = LocalVaults.keys(context); // Vaults kept only on this phone never go up.
+        secrets.removeIf(s -> here.contains(s.getFileName()));
 
         Plan plan = new Plan();
         plan.localCount = secrets.size();
@@ -269,6 +271,7 @@ public class CloudSync {
 
             stage(progress, "Creating restore point");
             Snapshot snapshot = Snapshot.capture(context, db, index.names());
+            snapshot.keepOut(LocalVaults.uuids(context), java.util.Collections.<String>emptySet());
             // What the newest restore point holds stays, whatever this device has, except what was
             // deleted (here, or on another device); this device's marks go with it.
             Snapshot previous = newestRemote(VaultCrypto.localResolver(context, null));
@@ -333,6 +336,7 @@ public class CloudSync {
             stage(progress, "Reading the backup");
             Snapshot newest = newestRemote(resolver);
             if (newest != null) {
+                newest.keepOut(LocalVaults.uuids(context), LocalVaults.keys(context));
                 int failed = download(newest, resolver, progress);
                 stage(progress, "Adding to your vaults");
                 newest.apply(context, db, false, syncLocks(context), VaultMarks.revivedMarks(context));
@@ -431,6 +435,8 @@ public class CloudSync {
             JSONObject document = store.readEncrypted(snapshotId + ".json", snapshotsId, resolver);
             if (document == null) throw new IOException("That restore point is no longer on Drive");
             Snapshot snapshot = Snapshot.fromJson(document);
+            Set<String> local = LocalVaults.uuids(context);
+            snapshot.keepOut(java.util.Collections.<String>emptySet(), LocalVaults.keys(context));
 
             ObjectIndex index = loadIndex();
             File vaultDir = VaultMedia.vaultDir(context);
@@ -483,13 +489,13 @@ public class CloudSync {
             // Picked by hand: what it brings back is wanted again, here and everywhere.
             Map<String, Long> marked = VaultMarks.removedMarks(context);
             for (Snapshot.MediaRecord record : missing) {
-                if (new File(vaultDir, record.fileName).exists()) VaultMarks.revived(context, record.fileName);
+                if (!local.contains(record.vaultUuid) && new File(vaultDir, record.fileName).exists()) VaultMarks.revived(context, record.fileName);
             }
             for (Snapshot.AlbumRecord a : snapshot.albums) {
-                if (marked.containsKey("album:" + a.uuid)) VaultMarks.revived(context, "album:" + a.uuid);
+                if (!local.contains(a.vaultUuid) && marked.containsKey("album:" + a.uuid)) VaultMarks.revived(context, "album:" + a.uuid);
             }
             for (Snapshot.VaultRecord v : snapshot.vaults) {
-                if (marked.containsKey("vault:" + v.uuid)) VaultMarks.revived(context, "vault:" + v.uuid);
+                if (!local.contains(v.uuid) && marked.containsKey("vault:" + v.uuid)) VaultMarks.revived(context, "vault:" + v.uuid);
             }
             snapshot.apply(context, db, replaceLocal, false, VaultMarks.revivedMarks(context));
             ThumbnailStore.get(context).clearAll();
@@ -825,7 +831,10 @@ public class CloudSync {
     }
 
     private void publishKeyring() throws Exception {
-        JSONObject keyring = VaultCrypto.buildKeyring(context, db.vaultDao().getAllVaultsDirect());
+        List<VaultEntity> vaults = db.vaultDao().getAllVaultsDirect();
+        Set<String> local = LocalVaults.uuids(context);
+        vaults.removeIf(v -> local.contains(v.getUuid()));
+        JSONObject keyring = VaultCrypto.buildKeyring(context, vaults);
         store.writePlain(VaultCrypto.KEYRING_FILE, rootId, keyring);
     }
 
@@ -858,8 +867,11 @@ public class CloudSync {
             String backgroundsId = store.folder(DriveStore.FOLDER_BACKGROUNDS, rootId);
             File[] dirs = context.getFilesDir().listFiles();
             if (dirs == null) return;
+            Set<String> skip = new HashSet<>();
+            Set<String> local = LocalVaults.uuids(context);
+            for (VaultEntity v : db.vaultDao().getAllVaultsDirect()) if (local.contains(v.getUuid())) skip.add("bg_vault_" + v.getId());
             for (File dir : dirs) {
-                if (!dir.isDirectory() || !dir.getName().startsWith("bg_")) continue;
+                if (!dir.isDirectory() || !dir.getName().startsWith("bg_") || skip.contains(dir.getName())) continue;
                 File[] files = dir.listFiles();
                 if (files == null) continue;
                 String remoteDirId = store.folder(dir.getName(), backgroundsId);

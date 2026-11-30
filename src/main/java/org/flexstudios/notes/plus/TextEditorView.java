@@ -41,6 +41,8 @@ final class TextEditorView {
 
     private final BorderPane root = new BorderPane();
     private final TextArea area = new TextArea();
+    private final LineNumbers lines = new LineNumbers(area);
+    private final StackPane page = new StackPane();
     private final Label fileName = new Label("Untitled");
     private final Label filePath = new Label();
     private final Label dirtyDot = new Label("●");
@@ -125,7 +127,8 @@ final class TextEditorView {
                 zoom(e.getDeltaY() > 0 ? 0.1 : -0.1);
             }
         });
-        StackPane page = new StackPane(area);
+        HBox.setHgrow(area, Priority.ALWAYS);
+        page.getChildren().setAll(new HBox(lines, area));
         page.getStyleClass().add("editor-page");
         center.getChildren().setAll(page);
         // Drop a file on the page to open it.
@@ -193,6 +196,8 @@ final class TextEditorView {
             newFile();
         } else if (e.isShortcutDown() && (e.getCode() == KeyCode.F || e.getCode() == KeyCode.H)) {
             openFind(e.getCode() == KeyCode.H);
+        } else if (e.isShortcutDown() && e.getCode() == KeyCode.L && !e.isShiftDown() && !e.isAltDown()) {
+            goToLine();
         } else if (e.getCode() == KeyCode.F3) {
             find(!e.isShiftDown());
         } else if (e.getCode() == KeyCode.ESCAPE && findBar.isVisible()) {
@@ -498,6 +503,26 @@ final class TextEditorView {
         countMatches();
     }
 
+    /** Ctrl+L: how many lines there are, and which one to go to. */
+    private void goToLine() {
+        if (area.getScene() == null) return; // A locked note's file is showing instead.
+        int now = lines.lineAt(area.getCaretPosition()), count = lines.count();
+        Ui.prompt("Go to line", String.format("%,d", count) + (count == 1 ? " line" : " lines") + " in total. You're on line " + String.format("%,d", now) + ".",
+                "Line number", String.valueOf(now), "Go", typed -> {
+                    String digits = typed.trim().replace(",", "");
+                    if (!digits.matches("[0-9]+")) {
+                        Ui.toast("Type a line number");
+                        return;
+                    }
+                    // Past the end is the last line.
+                    int line = digits.length() > 9 ? count : Integer.parseInt(digits);
+                    Platform.runLater(() -> {
+                        area.requestFocus();
+                        area.positionCaret(lines.start(line));
+                    });
+                }, null, null, null);
+    }
+
     // ================================================================ view
 
     private void moreMenu(Button anchor) {
@@ -509,6 +534,8 @@ final class TextEditorView {
         actions.add(() -> openFind(false));
         labels.add("Replace  (Ctrl+H)");
         actions.add(() -> openFind(true));
+        labels.add("Go to line  (Ctrl+L)");
+        actions.add(this::goToLine);
         labels.add(wrap ? "Don't wrap lines" : "Wrap lines");
         actions.add(() -> {
             wrap = !wrap;
@@ -551,7 +578,7 @@ final class TextEditorView {
         area.setText(text);
         area.positionCaret(0);
         loading = false;
-        center.getChildren().setAll(area.getParent() == null ? new StackPane(area) : area.getParent());
+        center.getChildren().setAll(page);
     }
 
     private void showFile() {

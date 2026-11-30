@@ -142,6 +142,17 @@ final class Snapshot {
         vaults.removeIf(v -> !v.isMain && removed.containsKey("vault:" + v.uuid));
     }
 
+    /**
+     * Vaults kept only on this device ({@link LocalVaults}): what this point says of {@code vaults} is
+     * left out, and nothing in {@code keys} (what those vaults hold here) counts as deleted.
+     */
+    void keepOut(java.util.Set<String> vaultUuids, java.util.Set<String> keys) {
+        vaults.removeIf(v -> !v.isMain && vaultUuids.contains(v.uuid));
+        albums.removeIf(a -> vaultUuids.contains(a.vaultUuid));
+        media.removeIf(m -> vaultUuids.contains(m.vaultUuid));
+        removed.keySet().removeAll(keys);
+    }
+
     // ================================================================ capture
 
     /** The vaults as they stand now. The vault must be open (lock values are needed). */

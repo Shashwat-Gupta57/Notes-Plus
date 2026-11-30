@@ -26,6 +26,23 @@ final class HiddenLock {
     private static final int ITERATIONS = 210_000;
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /** A first lock (the main lock's) counts as this old, so one that was chosen always wins over it. */
+    static final long FIRST_AT = 1;
+
+    /**
+     * What to do about the account's lock ({@code there}: its time, with one {@code online}) and the one
+     * here ({@code here}: 0 for none; {@code mine}: not another account's): 1 take it, -1 send this one, 0 nothing.
+     */
+    static int settle(boolean mine, boolean online, long here, long there) {
+        if (!online) return mine && here > 0 ? -1 : 0;
+        return !mine || there >= here ? 1 : -1;
+    }
+
+    /** When a lock chosen now counts from: after the one before it, even with a clock that runs behind. */
+    static long chosenAt(long now, long before) {
+        return Math.max(now, before + 1);
+    }
+
     private static JSONObject state() {
         String s = Prefs.get(STATE);
         try {
@@ -69,7 +86,7 @@ final class HiddenLock {
     }
 
     private static void store(String type, String hash, long at) {
-        Prefs.put(STATE, new JSONObject().put("type", type).put("hash", hash).put("at", at).toString());
+        Prefs.put(STATE, new JSONObject().put("type", type).put("hash", hash).put("at", at).put("uid", Account.uid()).toString());
     }
 
     /** The main lock as just entered (the gallery opened here): hidden notes' first lock, if they have none yet. */
@@ -83,12 +100,12 @@ final class HiddenLock {
      * anywhere, the main lock remembered here. False when there's no lock to use at all.
      */
     static boolean prepare() {
-        pull();
+        sync();
         if (state() != null) return true;
         String c = Prefs.get(CANDIDATE);
         if (c == null) return false;
         JSONObject first = new JSONObject(c);
-        store(first.getString("type"), first.getString("hash"), System.currentTimeMillis());
+        store(first.getString("type"), first.getString("hash"), FIRST_AT);
         Prefs.put(INHERITED, "true");
         push();
         return true;
@@ -96,26 +113,27 @@ final class HiddenLock {
 
     /** A new lock of their own, sent to the account's other devices. Off the FX thread. */
     static void set(String type, String value) {
-        store(type, hash(type, value), System.currentTimeMillis());
+        JSONObject before = state();
+        store(type, hash(type, value), chosenAt(System.currentTimeMillis(), before == null ? 0 : before.optLong("at")));
         Prefs.put(INHERITED, null);
         push();
     }
 
-    private static void pull() {
+    /** The account's lock, when it's newer than this device's (this one's goes up when it is). Off the FX thread. */
+    static void sync() {
         String uid = Account.uid();
         if (uid == null) return;
         try {
             JSONObject r = Firebase.getObject("users/" + uid + "/hiddenLock");
             JSONObject s = state();
-            if (r == null || !r.has("hash")) {
-                if (s != null) push();
-                return;
-            }
-            long remoteAt = r.optLong("at"), localAt = s == null ? 0 : s.optLong("at");
-            if (remoteAt > localAt) {
-                store(r.getString("type"), r.getString("hash"), remoteAt);
-                Prefs.put(INHERITED, null); // Chosen elsewhere: no suggestion here.
-            } else if (remoteAt < localAt) {
+            boolean online = r != null && r.has("hash");
+            String owner = s == null ? "" : s.optString("uid");
+            int todo = settle(owner.isEmpty() || owner.equals(uid), online, s == null ? 0 : s.optLong("at"), online ? r.optLong("at") : 0);
+            if (todo > 0) {
+                boolean other = s == null || !r.getString("hash").equals(s.optString("hash"));
+                store(r.getString("type"), r.getString("hash"), r.optLong("at"));
+                if (other) Prefs.put(INHERITED, null); // Chosen elsewhere: no suggestion here.
+            } else if (todo < 0) {
                 push();
             }
         } catch (Exception ignored) {
@@ -128,7 +146,7 @@ final class HiddenLock {
         JSONObject s = state();
         if (uid == null || s == null) return;
         try {
-            Firebase.put("users/" + uid + "/hiddenLock", s);
+            Firebase.put("users/" + uid + "/hiddenLock", new JSONObject().put("type", s.getString("type")).put("hash", s.getString("hash")).put("at", s.getLong("at")));
         } catch (Exception ignored) {
             // Offline: sent the next time it's changed or checked.
         }

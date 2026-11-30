@@ -168,6 +168,11 @@ final class Backup {
 
     /** Every vault's lock wraps the backup key, or only the backup password when one is set. */
     static JSONObject keyring(VaultStore store) throws Exception {
+        return keyring(store, java.util.Set.of());
+    }
+
+    /** {@code without}: vaults (uuids) whose lock doesn't open it. */
+    static JSONObject keyring(VaultStore store, java.util.Set<String> without) throws Exception {
         JSONArray wraps = new JSONArray();
         JSONObject passwordWrap = VaultCrypto.backupPasswordWrap();
         if (passwordWrap != null) {
@@ -175,6 +180,7 @@ final class Backup {
         } else {
             byte[] key = VaultCrypto.backupKey();
             for (VaultStore.Vault v : store.vaults()) {
+                if (without.contains(v.uuid)) continue;
                 String lock = VaultCrypto.lockValue(v.uuid);
                 if (lock != null) wraps.put(wrap(key, lock, v.name).put("lockType", v.lockType));
             }

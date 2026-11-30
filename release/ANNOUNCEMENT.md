@@ -1,8 +1,13 @@
-## Notes+ for Windows and Linux 22.1
+## Notes+ for Windows and Linux 22.2
 
-Pairs with Notes+ 22.1 for Android and Notes+ on the web (notes.talken.in/app).
+Pairs with Notes+ 22.2 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.1
+### New in 22.2
+- **The Editor:** line numbers, and Ctrl+L to see how many lines there are and go to one.
+- **Keep a vault only on this computer:** out of the Drive backup and sync, from the vault's settings.
+- **Hidden notes' lock:** a lock you change on one device now always reaches the others.
+
+### From 22.1
 - **Ultimate notes:** the cross on a checklist's last item, or Backspace in it when it's empty, now removes that checklist. It used to put an empty item straight back.
 
 ### From 22.0
@@ -35,5 +40,5 @@ Pairs with Notes+ 22.1 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.1.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.1_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.2.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.2_amd64.deb`, or make the AppImage executable and run it.

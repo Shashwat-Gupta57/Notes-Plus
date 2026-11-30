@@ -181,6 +181,7 @@ final class NoteSync {
         NoteStore store = NoteStore.get();
         for (NoteEntity t : store.localTombstones()) if (!OPEN.contains(t.getId())) store.purge(t.getId());
         pull(uid);
+        HiddenLock.sync(); // Known before it's needed, even if hidden notes are next opened offline.
         try {
             HiddenNotes.sync(uid); // Before the notes themselves: a new one arrives hidden.
         } catch (Exception e) {

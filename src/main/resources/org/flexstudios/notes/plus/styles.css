@@ -649,6 +649,7 @@
 .editor-area .scroll-pane .viewport { -fx-background-color: transparent; }
 .editor-area .scroll-pane > .corner { -fx-background-color: transparent; }
 .editor-area:focused { -fx-background-color: transparent; -fx-faint-focus-color: transparent; -fx-focus-color: transparent; }
+.line-number { -fx-text-fill: -np-text-secondary; -fx-opacity: 0.7; }
 .editor-find {
     -fx-padding: 6 4 8 4;
     -fx-spacing: 6;

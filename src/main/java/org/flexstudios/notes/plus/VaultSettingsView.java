@@ -221,7 +221,7 @@ final class VaultSettingsView extends Screen {
             for (int i = 0; i < all.size(); i++) {
                 VaultStore.Vault v = all.get(i);
                 String sub = LockInput.label(v.lockType) + "  ·  " + counts[i] + (counts[i] == 1 ? " item" : " items")
-                        + (v.main ? "  ·  Main" : "");
+                        + (v.main ? "  ·  Main" : "") + (LocalVaults.contains(v.uuid) ? "  ·  Only on this computer" : "");
                 Node end = v.main ? chevron() : Ui.iconButton(Icons.DELETE, 40, 20, "text_secondary", "Delete vault", () -> deleteVault(v));
                 if (!vaultRows.getChildren().isEmpty()) vaultRows.getChildren().add(divider());
                 vaultRows.getChildren().add(row(Icons.LOCK, v.main ? "tile_blue" : "tile_gray", v.name, sub, end, () -> editVault(v)));
@@ -249,8 +249,11 @@ final class VaultSettingsView extends Screen {
         tabs.selected.set(start);
         slot.getChildren().setAll(inputs[start]);
         VBox box = new VBox(12, name, tabs, slot);
-        Ui.dialog().title(creating ? "New Secret Vault" : "Edit Vault Settings").content(box).width(440)
-                .positive(creating ? "Create" : "Save", () -> {
+        Ui.DialogBuilder dialog = Ui.dialog().title(creating ? "New Secret Vault" : "Edit Vault Settings").content(box).width(460);
+        if (!creating && !v.main) {
+            dialog.neutral(LocalVaults.contains(v.uuid) ? "Sync this vault…" : "Only on this computer…", () -> localOnly(v));
+        }
+        dialog.positive(creating ? "Create" : "Save", () -> {
                     LockInput input = inputs[tabs.selected.get()];
                     String value = input.value();
                     boolean typeChanged = !creating && !input.type.equals(v.lockType);
@@ -315,6 +318,31 @@ final class VaultSettingsView extends Screen {
         });
     }
 
+    /** Keep a vault only on this computer (out of the backup and sync), or sync it again. */
+    private void localOnly(VaultStore.Vault v) {
+        if (LocalVaults.contains(v.uuid)) {
+            Ui.dialog().title("Sync " + v.name + " again?")
+                    .message("Everything in it goes to your Drive backup and your other devices at the next sync.")
+                    .positive("Sync it", () -> setLocalOnly(v, false, false)).negative("Cancel", null).show();
+            return;
+        }
+        Ui.dialog().title("Keep " + v.name + " only on this computer?")
+                .message("It stops backing up to Drive and syncing, both ways. If this device is lost, so is what's in it (a .bak backup still includes it).\n\nIf it's already on your other devices, leave it there, or remove it from them at their next sync. Restore points made before keep their encrypted copy until they age out.")
+                .positive("Leave it there", () -> setLocalOnly(v, true, false))
+                .negative("Remove it there", () -> setLocalOnly(v, true, true))
+                .neutral("Cancel", null).width(480).show();
+    }
+
+    private void setLocalOnly(VaultStore.Vault v, boolean only, boolean elsewhere) {
+        VaultStore.load(s -> {
+            LocalVaults.set(s, v, only, elsewhere);
+            return true;
+        }, ok -> {
+            Ui.toast(only ? "Kept only on this computer" : "It syncs from now on");
+            loadVaults();
+        });
+    }
+
     private void deleteVault(VaultStore.Vault v) {
         VaultStore.load(s -> s.countFor(v.id), count -> {
             if (count > 0) {
@@ -348,7 +376,7 @@ final class VaultSettingsView extends Screen {
             }
             if (stuck == 0) {
                 s.deleteVault(v.id);
-                VaultMarks.removed("vault:" + v.uuid);
+                if (!LocalVaults.contains(v.uuid)) VaultMarks.removed("vault:" + v.uuid);
                 Storage.deleteRecursive(VaultCrypto.dir().resolve("bg_vault_" + v.id));
                 try {
                     VaultCrypto.forget(v.uuid);

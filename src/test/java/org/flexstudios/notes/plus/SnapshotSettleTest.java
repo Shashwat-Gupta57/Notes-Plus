@@ -103,4 +103,36 @@ class SnapshotSettleTest {
         assertEquals(s.removed, back.removed);
         assertEquals(5, back.vaults.get(0).lockAt);
     }
+
+    /** A vault kept only here: not sent, what others hold stays, and a sync never erases it. */
+    @Test
+    void aVaultKeptOnlyHere() {
+        String all = "{\"vaults\":[{\"uuid\":\"m\",\"isMain\":true},{\"uuid\":\"v2\"}],\"albums\":[{\"uuid\":\"a2\",\"vaultUuid\":\"v2\"}],"
+                + "\"media\":[{\"fileName\":\"IMG_A\",\"vaultUuid\":\"m\"},{\"fileName\":\"IMG_D\",\"vaultUuid\":\"v2\"}]}";
+        Snapshot mine = snap(all);
+        mine.keepOut(Set.of("v2"), Set.of());
+        assertEquals(List.of("IMG_A"), names(mine));
+        assertEquals(1, mine.vaults.size());
+        assertTrue(mine.albums.isEmpty());
+        // Left there: the backup keeps the copy other devices have.
+        mine.settle(snap(all), Set.of("IMG_A", "IMG_D"), Map.of(), Set.of(), false, NOW);
+        assertEquals(List.of("IMG_A", "IMG_D"), names(mine));
+        // Removed there: gone from the backup, and marked for the others...
+        Snapshot out = snap(all);
+        out.keepOut(Set.of("v2"), Set.of());
+        out.settle(snap(all), Set.of("IMG_A", "IMG_D"), Map.of("IMG_D", NOW, "vault:v2", NOW, "album:a2", NOW), Set.of(), false, NOW);
+        assertEquals(List.of("IMG_A"), names(out));
+        assertEquals(1, out.vaults.size());
+        assertTrue(out.removed.containsKey("IMG_D"));
+        // ...but pulled back here it erases nothing this device keeps.
+        Snapshot pulled = snap(out.toJson().toString());
+        pulled.keepOut(Set.of("v2"), Set.of("IMG_D", "vault:v2", "album:a2"));
+        assertFalse(pulled.removed.containsKey("IMG_D"));
+        assertFalse(pulled.removed.containsKey("vault:v2"));
+        // Synced again: it goes back up.
+        Snapshot again = snap(all);
+        again.settle(out, Set.of("IMG_A", "IMG_D"), Map.of(), Set.of("IMG_D", "vault:v2", "album:a2"), false, NOW);
+        assertEquals(List.of("IMG_A", "IMG_D"), names(again));
+        assertEquals(2, again.vaults.size());
+    }
 }

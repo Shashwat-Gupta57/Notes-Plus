@@ -101,8 +101,10 @@ final class VaultMedia {
 
     /** Deletes an item and marks it, so the deletion reaches the backup (and every other device). Blocking. */
     static void remove(VaultStore.Secret s) {
+        VaultStore.Vault vault = VaultStore.get().vault(s.vaultId);
         erase(s);
-        VaultMarks.removed(s.fileName);
+        // Kept only here: deleting it says nothing about copies left elsewhere.
+        if (vault == null || !LocalVaults.contains(vault.uuid)) VaultMarks.removed(s.fileName);
     }
 
     /** Erases an item: its file, its thumbnail, its row. Blocking. */

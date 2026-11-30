@@ -174,7 +174,7 @@ final class CloudBackup {
         String theirs = keyring == null ? "" : keyring.optString("keyId", "");
         if (theirs.isEmpty() || theirs.equals(VaultCrypto.backupKeyId())) {
             // Ours (or new): a fresh keyring every time, so a changed lock always reaches Drive.
-            writePlain(s, KEYRING, s.root, Backup.keyring(VaultStore.get()));
+            writePlain(s, KEYRING, s.root, Backup.keyring(VaultStore.get(), LocalVaults.uuids()));
             return;
         }
         String tried = password != null ? password : mainLock();
@@ -192,7 +192,7 @@ final class CloudBackup {
             if (w.optString("label").startsWith("Backup")) passwordWrap = w;
         }
         VaultCrypto.adoptBackupKey(key, theirs, passwordWrap);
-        writePlain(s, KEYRING, s.root, Backup.keyring(VaultStore.get()));
+        writePlain(s, KEYRING, s.root, Backup.keyring(VaultStore.get(), LocalVaults.uuids()));
     }
 
     /** The main vault's lock: tried first, so the usual case needs no question at all. */
@@ -222,8 +222,9 @@ final class CloudBackup {
             VaultStore vault = VaultStore.get();
             List<Path> toUpload = new ArrayList<>();
             long total = 0;
+            Set<String> here = LocalVaults.keys(vault); // Vaults kept only on this computer never go up.
             for (VaultStore.Secret x : vault.allSecrets()) {
-                if (x.fileName == null || index.containsKey(x.fileName) || !Snapshot.safe(x.fileName)) continue;
+                if (x.fileName == null || here.contains(x.fileName) || index.containsKey(x.fileName) || !Snapshot.safe(x.fileName)) continue;
                 Path f = VaultCrypto.mediaDir().resolve(x.fileName);
                 if (!Files.exists(f)) continue;
                 toUpload.add(f);
@@ -282,6 +283,7 @@ final class CloudBackup {
 
             progress.update(total, total, "Creating a restore point");
             Snapshot snapshot = Snapshot.capture(vault);
+            snapshot.keepOut(LocalVaults.uuids(), Set.of());
             // A restore point names only what is stored, with the hash recorded at upload.
             snapshot.media.removeIf(r -> !index.containsKey(r.fileName));
             for (Snapshot.MediaRecord r : snapshot.media) {
@@ -423,6 +425,8 @@ final class CloudBackup {
             JSONObject doc = readEncrypted(s, snapshotId + ".json", s.snapshots);
             if (doc == null) throw new IOException("That restore point is no longer on Drive");
             Snapshot snapshot = Snapshot.fromJson(doc);
+            Set<String> local = LocalVaults.uuids();
+            snapshot.keepOut(pull ? local : Set.of(), LocalVaults.keys(VaultStore.get()));
             Map<String, JSONObject> index = loadIndex(s);
             java.util.Set<String> deletedHere = pull ? VaultMarks.removedMarks().keySet() : java.util.Set.of();
 
@@ -484,9 +488,11 @@ final class CloudBackup {
                 snapshot.media.removeIf(r -> !Files.exists(VaultCrypto.mediaDir().resolve(r.fileName)));
                 if (!pull) {
                     // Picked by hand: what it brings back is wanted again, here and everywhere.
-                    for (Path f : written) VaultMarks.revived(f.getFileName().toString());
-                    for (Snapshot.AlbumRecord a : snapshot.albums) if (snapshot.removed.containsKey("album:" + a.uuid) || VaultMarks.removedMarks().containsKey("album:" + a.uuid)) VaultMarks.revived("album:" + a.uuid);
-                    for (Snapshot.VaultRecord v : snapshot.vaults) if (VaultMarks.removedMarks().containsKey("vault:" + v.uuid)) VaultMarks.revived("vault:" + v.uuid);
+                    Set<String> kept = new HashSet<>();
+                    for (Snapshot.MediaRecord r : snapshot.media) if (local.contains(r.vaultUuid)) kept.add(r.fileName);
+                    for (Path f : written) if (!kept.contains(f.getFileName().toString())) VaultMarks.revived(f.getFileName().toString());
+                    for (Snapshot.AlbumRecord a : snapshot.albums) if (!local.contains(a.vaultUuid)) if (snapshot.removed.containsKey("album:" + a.uuid) || VaultMarks.removedMarks().containsKey("album:" + a.uuid)) VaultMarks.revived("album:" + a.uuid);
+                    for (Snapshot.VaultRecord v : snapshot.vaults) if (!local.contains(v.uuid) && VaultMarks.removedMarks().containsKey("vault:" + v.uuid)) VaultMarks.revived("vault:" + v.uuid);
                 }
                 snapshot.apply(VaultStore.get(), replaceLocal, pull && syncLocks(), VaultMarks.revivedMarks());
                 written.clear(); // Rows point at them now; they stay.
@@ -718,7 +724,10 @@ final class CloudBackup {
     private static void uploadBackgrounds(Store s) {
         try (Stream<Path> dirs = Files.list(VaultCrypto.dir())) {
             String bgRoot = s.drive.folder(BACKGROUNDS, s.root);
+            Set<String> skip = new HashSet<>(), local = LocalVaults.uuids();
+            for (VaultStore.Vault v : VaultStore.get().vaults()) if (local.contains(v.uuid)) skip.add("bg_vault_" + v.id);
             for (Path dir : dirs.filter(d -> Files.isDirectory(d) && d.getFileName().toString().startsWith("bg_")).toList()) {
+                if (skip.contains(dir.getFileName().toString())) continue;
                 String remote = s.drive.folder(dir.getFileName().toString(), bgRoot);
                 try (Stream<Path> files = Files.list(dir)) {
                     for (Path f : files.filter(Files::isRegularFile).toList()) {

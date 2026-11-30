@@ -254,6 +254,8 @@ bin shows only inside the hidden view. **Renew list**: `Due.untickAll`, shown wh
 **Desktop tabs** (`NotesApp.Win.tabs`, `TabBar`): each window holds one or more screen stacks; the bar is at the very bottom, only with
 two or more, and never while a hidden space is open (no switching away from one). Anything walking a window's screens must use
 `Win.all()`, not `stack`. Ctrl+T, Ctrl+Tab, Ctrl+W, middle/Ctrl+click a card; dragging a tab out makes a window or joins another.
+**Desktop line numbers**: the Editor's are `LineNumbers`; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
+and counted by `RichBody` (a picture is one line). Ctrl+L in both is `LineNumbers.ask`. No other note shows them.
 **Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
 lets a focused embedded map have Ctrl+Z/Y/zoom before the editor.
 
@@ -479,7 +481,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 50 / "22.2" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.2.0` Android, `v22.2` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 51 / "22.3" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.3.0` Android, `v22.3` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

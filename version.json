@@ -1,33 +1,33 @@
 {
-  "versionCode": 50,
-  "versionName": "22.2",
+  "versionCode": 51,
+  "versionName": "22.3",
   "forced": false,
-  "changelog": "Notes+ 22.2: private spaces: choose what stays on one device only, and locks that keep in step. Update every device. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.2.apk",
-  "sha256": "679bd4e99c92af33fadf683e6f0d5c195ac13cf3ca195a94339adb3b1c1fdb86",
+  "changelog": "Notes+ 22.3: keeps in step with the desktop apps (line numbers in notes linked to a file); nothing else changes here. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.3.apk",
+  "sha256": "c69caf7a02a3954d79ce5b52dd1950c75165e1fcd5e8e6c443ceebb9ec702459",
   "desktop": {
-    "versionName": "22.2",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.2.exe",
-    "sha256": "6d037b9e1652db2cee9c5af1fa5536afcd309501d6a42b623490508623446d4e",
+    "versionName": "22.3",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.3.exe",
+    "sha256": "d81f2b213f1946fb311f3805951377fc49c4479f8653cef82a3c0d9c3bac0810",
     "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.2.zip",
-    "zipSha256": "108343c11780192ac5099db4b9e9bbc88611d9e6e81f4757d85e36ba01df3205",
-    "changelog": "Notes+ 22.2 for Windows: line numbers and Go to line (Ctrl+L) in the Editor; private spaces: choose what stays on one device only, and locks that keep in step."
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.3.zip",
+    "zipSha256": "6bbfe2f7c6cbce65bca575d0c0d63d7db138da12b18e0b255a7cbaf5cd18b7ec",
+    "changelog": "Notes+ 22.3 for Windows: notes linked to a file show its line numbers, with Go to line (Ctrl+L)."
   },
   "linux": {
-    "versionName": "22.2",
+    "versionName": "22.3",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.2_amd64.deb",
-    "debSha256": "1052437fc5a6ce37b68d051f4a4c8d419490c535fb12f99352b224d76d302b8f",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.2-x86_64.AppImage",
-    "appImageSha256": "03e81482e1aa70c68e7b8919254da464c9b66982abbbf6af5b88a778f565147d",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.2.tar.gz",
-    "tarGzSha256": "171c6226272a7bce31d91b10d5508ed7c5aaacfb87fdf929baa8c167615a6c75",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.3_amd64.deb",
+    "debSha256": "feb2cc5c8b8d4e4ee90520ccf6c125ea7fdbc4b1c10d7ce61ed0b37ff8b9f54c",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.3-x86_64.AppImage",
+    "appImageSha256": "023efeb2cca67fd9be3bb3680f51965ce2d46f50310a71b3e746f87eb21f0110",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.3.tar.gz",
+    "tarGzSha256": "cbb075e59622a240f5d0372e0d3792e9d87ead80dbc34c2d2bbe0ffc03ec8caf",
     "size": "75 MB",
-    "changelog": "Notes+ 22.2 for Linux: line numbers and Go to line (Ctrl+L) in the Editor; private spaces: choose what stays on one device only, and locks that keep in step."
+    "changelog": "Notes+ 22.3 for Linux: notes linked to a file show its line numbers, with Go to line (Ctrl+L)."
   },
   "web": {
-    "versionName": "22.2",
-    "changelog": "Notes+ on the web 22.2: private spaces: choose what stays on one device only, and locks that keep in step."
+    "versionName": "22.3",
+    "changelog": "Notes+ on the web 22.3: keeps in step with the desktop apps (line numbers in notes linked to a file); nothing else changes here."
   }
 }

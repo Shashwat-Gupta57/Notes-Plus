@@ -57,7 +57,7 @@ export async function signIn(hint) {
 }
 
 export function signOut() {
-  if (token && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(token, () => {});
+  // Not revoked at Google: that ends every Notes+ connection of the account, the apps' too.
   token = null;
   tokenUntil = 0;
 }
@@ -387,6 +387,8 @@ async function apply(session, snap, { replaceLocal = false, syncLocks = false, r
 
 let chain = Promise.resolve();
 const exclusive = work => (chain = chain.then(work, work));
+/** When nothing is syncing any more, however it ended. */
+export const idle = () => chain.catch(() => {});
 
 /**
  * Brings `snap`'s items down (what this browser lacks), checked against their recorded hashes,

@@ -663,18 +663,26 @@ export async function waitingFiles() {
 async function uploadFiles(uid) {
   for (const n of await db.allNotes()) {
     // A group note's files travel encrypted, by link: the apps share them.
-    if (n.deleted || n.account !== uid || n.sharedFrom || n.groupId || OPEN.has(n.uuid)) continue;
+    if (n.deleted || n.account !== uid || n.sharedFrom || n.groupId) continue;
+    // Open, with a newer version about to be taken in: marked changed now, the old words would win.
+    if (!n.dirty && NEWER.has(n.uuid) && NEWER.get(n.uuid).rev > n.rev) continue;
     const media = { ...(n.media || {}) };
-    let changed = false;
+    let changed = false, failed = null;
     for (const name of await db.filesOf(n.uuid)) {
       if (media[name] || !uses(n, name)) continue;
       const blob = await db.getFile(n.uuid, name);
       if (!blob) continue;
-      const id = await drive.upload(blob, name, blob.type, await drive.noteFolder(n.uuid));
-      media[name] = { driveId: id, size: blob.size, mime: blob.type || '', sha256: await sha256(blob) };
-      changed = true;
+      try {
+        const id = await drive.upload(blob, name, blob.type, await drive.noteFolder(n.uuid));
+        media[name] = { driveId: id, size: blob.size, mime: blob.type || '', sha256: await sha256(blob) };
+        changed = true;
+      } catch (e) {
+        failed = e; // What made it is still written down below, or it would go up twice.
+        break;
+      }
     }
-    for (const name of Object.keys(media)) {
+    // While it's open, a picture taken out may still come back (undo): tidied once it's closed.
+    for (const name of OPEN.has(n.uuid) ? [] : Object.keys(media)) {
       if (uses(n, name)) continue;
       if (media[name].driveId && !media[name].key) {
         try { await drive.remove(media[name].driveId); } catch (e) { console.warn(e); }
@@ -689,12 +697,15 @@ async function uploadFiles(uid) {
       now.dirty = true;
       await db.putNote(now, true);
     }
+    // One file Drive won't have doesn't hold back every other note's; no connection does.
+    if (failed && !/HTTP 4(?!29)/.test(failed.message)) throw failed;
+    if (failed) console.warn('A note\'s files wait for the next sync', failed);
   }
 }
 
 async function downloadFiles(uid) {
   for (const n of await db.allNotes()) {
-    if (n.deleted || n.account !== uid || !n.media || OPEN.has(n.uuid)) continue;
+    if (n.deleted || n.account !== uid || !n.media) continue;
     let fetched = false;
     for (const [name, e] of Object.entries(n.media)) {
       if (!e.driveId || e.key || !uses(n, name)) continue; // Shared (encrypted) files open in the apps.

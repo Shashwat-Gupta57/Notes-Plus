@@ -27,8 +27,11 @@ export function vaultScreen(close) {
   function wipe() {
     for (const u of urls.values()) URL.revokeObjectURL(u);
     urls.clear();
-    if (session && session.key) session.key.fill(0);
+    // A sync still running needs the key: it goes when that ends (zeroed sooner, Drive would get files under a blank key).
+    const s = session;
     session = null;
+    if (s && s.key) (syncing || Promise.resolve()).finally(() => s.key.fill(0));
+    if (backgrounded) backgrounded();
     document.querySelectorAll('.vault-viewer, .vault-selbar').forEach(n => n.remove());
     closeAllDialogs();
   }
@@ -270,37 +273,72 @@ export function vaultScreen(close) {
 
   // ---------------------------------------------------------------- sync
 
-  function progressDialog(title) {
-    const text = h('p.dialog-message', 'Starting…');
+  let backgrounded = null; // Repaints the corner label of the job in the background, if there is one.
+
+  /** `background`: it can be sent to the corner of the page, once it no longer touches this browser's keys. */
+  function progressDialog(title, background = false) {
+    let message = 'Starting…', width = '0', d = null, pill = null;
+    const text = h('p.dialog-message', message);
     const fill = h('div.progress-fill');
-    const d = dialog({ title, content: h('div', text, h('div.progress-track', fill)), dismissable: false });
+    const later = h('button.btn.text', { type: 'button', hidden: true, onClick: () => toCorner() }, 'Do in background');
+    const open = () => {
+      if (pill) { pill.remove(); pill = null; backgrounded = null; }
+      d = dialog({ title, content: h('div', text, h('div.progress-track', fill)), dismissable: false, buttons: background ? [later] : [] });
+    };
+    // Outside the vault it doesn't say what it is.
+    const paint = () => {
+      pill.firstChild.textContent = session ? title : 'Finishing up…';
+      pill.lastChild.firstChild.style.width = width;
+    };
+    const toCorner = () => {
+      d.close();
+      d = null;
+      pill = h('button.job-label', { type: 'button', onClick: () => { if (session) open(); } }, h('span'), h('div.progress-track', h('div.progress-fill')));
+      document.body.appendChild(pill);
+      backgrounded = () => { if (pill) paint(); };
+      paint();
+    };
+    open();
     return {
-      update(message, done, total) {
+      update(m, done, total) {
+        message = m;
+        width = total ? Math.round(100 * done / total) + '%' : '0';
         text.textContent = message;
-        fill.style.width = total ? Math.round(100 * done / total) + '%' : '0';
+        fill.style.width = width;
+        // Before this the backup's key may be changing, and with it everything stored here.
+        if (background && !/^(Connecting|Re-encrypting)/.test(m)) later.hidden = false;
+        if (pill) paint();
       },
-      close: () => d.close(),
+      close() {
+        if (d) d.close();
+        if (pill) { pill.remove(); pill = null; backgrounded = null; }
+      },
     };
   }
 
   let syncing = null;
   /** `shown`: a progress dialog; otherwise quietly, as at unlock. Signs in when needed. */
   async function runSync(shown, password = null) {
-    if (syncing || !session) return syncing;
-    const progress = shown ? progressDialog('Syncing with Google Drive') : null;
+    if (!session) return null;
+    if (syncing) {
+      if (shown) toast('Still syncing');
+      return syncing;
+    }
+    const mine = session;
+    const progress = shown ? progressDialog('Syncing with Google Drive', true) : null;
     syncing = (async () => {
       try {
-        if (!vsync.hasToken()) await vsync.signIn(await store.driveEmail(session));
-        const failed = await vsync.sync(session, { password, progress: progress ? progress.update : () => {} });
+        if (!vsync.hasToken()) await vsync.signIn(await store.driveEmail(mine));
+        const failed = await vsync.sync(mine, { password, progress: progress ? progress.update : () => {} });
         syncedOnce = true;
-        if (shown) toast(failed ? `Synced; ${failed} item${failed === 1 ? '' : 's'} couldn't be moved this time` : 'Synced');
+        if (shown) toast(!session ? 'Finished' : failed ? `Synced; ${failed} item${failed === 1 ? '' : 's'} couldn't be moved this time` : 'Synced');
       } catch (e) {
         if (e instanceof vsync.WrongPassword) {
           if (progress) progress.close();
-          askBackupKey(e.message);
+          if (session) askBackupKey(e.message);
           return;
         }
-        if (shown && String(e.message) !== 'cancelled') toast(e.message, 5000);
+        if (shown && String(e.message) !== 'cancelled') toast(session ? e.message : 'Couldn\'t finish', 5000);
       } finally {
         if (progress) progress.close();
         syncing = null;
@@ -851,7 +889,14 @@ export function vaultScreen(close) {
       column.append(header('Vaults'), card(
         ...vaults.map(x => row('lock', x.isMain ? 'tile-purple' : 'tile-gray', x.name, `${counts.get(x.uuid) || 0} items${x.isMain ? ' · main' : ''}${local.has(x.uuid) ? ' · only in this browser' : ''}`,
           x.isMain ? null : () => vaultOptions(x), x.isMain ? null : undefined)),
-        row('add', 'tile-green', 'New vault', 'Its own lock opens it, from the same lock screen', () => newVault(v))));
+        row('add', 'tile-green', 'New vault', 'Its own lock opens it, from the same lock screen', () => newVault(v))),
+        header('Vaults that sync'), card(...vaults.map(x => {
+          const only = local.has(x.uuid);
+          return row('lock', x.isMain ? 'tile-purple' : 'tile-gray', x.name, x.isMain ? 'The main vault always syncs' : only ? 'Only in this browser' : 'Syncs',
+            x.isMain ? null : () => askLocalOnly(x, only), x.isMain ? null : toggleEnd(!only));
+        })),
+        h('p.settings-footer', 'This browser\'s own choice. A vault that\'s off stays here: it isn\'t backed up to Drive and nothing is brought down for it.'
+          + (mode === 'drive' ? '' : ' It applies once Google Drive is connected.')));
     }
 
     if (mode === 'drive') {
@@ -881,6 +926,8 @@ export function vaultScreen(close) {
       row('delete', 'tile-red', 'Remove the vault from this browser', mode === 'drive' ? 'Your backup on Drive stays' : 'Everything in it is erased for good',
         () => confirm('Remove the vault from this browser?', mode === 'drive' ? 'Everything here is erased. Your backup on Google Drive is untouched, and comes back when you connect again.'
           : 'Everything in it is erased for good. Nothing else has a copy.', 'Remove', async () => {
+          toast('Removing…');
+          await vsync.idle(); // A sync in the background would write items back.
           await store.wipe();
           leave();
         }, true))));
@@ -905,11 +952,9 @@ export function vaultScreen(close) {
   }
 
   async function vaultOptions(x) {
-    const only = (await store.localOnly()).has(x.uuid), synced = (await store.mode()) === 'drive';
     choices(x.name, [
       { text: 'Rename', onClick: () => prompt({ title: 'Rename vault', value: x.name, ok: 'Save', onOk: async n => { await store.putVault({ ...x, name: n.trim() || x.name }); current(); } }) },
       { text: 'Change lock', onClick: () => changeLock(x, () => current()) },
-      ...(synced || only ? [{ text: only ? 'Sync this vault…' : 'Only in this browser…', onClick: () => askLocalOnly(x, only) }] : []),
       { text: 'Delete vault', danger: true, onClick: () => deleteVault(x) },
     ]);
   }
@@ -998,16 +1043,21 @@ export function vaultScreen(close) {
           { text: 'Restore', kind: 'filled', onClick: () => doRestore(p, false) }], width: 460 }),
     })));
     async function doRestore(p, replace) {
-      const progress = progressDialog('Restoring from Google Drive');
-      try {
-        const failed = await vsync.restore(session, p.id, replace, progress.update);
-        toast(failed ? `Restored; ${failed} couldn't come back` : 'Restored');
-      } catch (e) {
-        toast(e.message, 5000);
-      } finally {
-        progress.close();
-      }
-      gallery((await store.vault(v.uuid)) || v);
+      if (syncing) { toast('Still syncing. Try again when it has finished'); return; }
+      const mine = session;
+      const progress = progressDialog('Restoring from Google Drive', true);
+      syncing = (async () => {
+        try {
+          const failed = await vsync.restore(mine, p.id, replace, progress.update);
+          toast(!session ? 'Finished' : failed ? `Restored; ${failed} couldn't come back` : 'Restored');
+        } catch (e) {
+          toast(session ? e.message : 'Couldn\'t finish', 5000);
+        } finally {
+          progress.close();
+          syncing = null;
+          if (session && current) current();
+        }
+      })();
     }
   }
 

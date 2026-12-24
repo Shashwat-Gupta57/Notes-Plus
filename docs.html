@@ -349,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.3</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.4</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -480,7 +480,7 @@
           <p>Each idea has two colours: its <strong>Idea colour</strong> fills the idea itself, and its <strong>Branch colour</strong> colours the lines out of it (on a central idea, all of its branches). On Windows, hold <kbd>Ctrl</kbd> and drag to draw a selection box (or <kbd>Ctrl</kbd> + click ideas one by one); drag any of them to move them together, and right-click them to colour, connect, disconnect, strip the pictures from or delete them all at once. Pictures in ideas, in lists and in text notes open full screen with a tap.</p>
 
           <h3 id="import">Import and export</h3>
-          <p><strong>Import notes…</strong> (the notes menu on Android, the Account screen on Windows and the web, or <kbd>Ctrl</kbd> + <kbd>K</kbd>) brings in Google Keep (a Takeout zip), Apple Notes exports and Markdown folders from apps like Obsidian or Bear, with their pictures, folders, pins and ticks. It shows what it found first, and never imports the same note twice. <strong>Export all notes…</strong> saves everything as a zip of Markdown files any app can read.</p>
+          <p><strong>Import notes…</strong> (the notes menu on Android, <em>Settings → Notes</em> on Windows, the Account screen on the web, or <kbd>Ctrl</kbd> + <kbd>K</kbd>) brings in Google Keep (a Takeout zip), Apple Notes exports and Markdown folders from apps like Obsidian or Bear, with their pictures, folders, pins and ticks. It shows what it found first, and never imports the same note twice. <strong>Export all notes…</strong> saves everything as a zip of Markdown files any app can read.</p>
 
           <h3 id="widgets">Home-screen widgets (Android)</h3>
           <p>Long-press your home screen, choose <strong>Widgets</strong>, then <strong>Notes+</strong>: a <strong>checklist</strong> you can tick without opening the app, or <strong>New note</strong> buttons for a note, list, journal or recording. If your home screen doesn't list Notes+ there (some Xiaomi phones), add them from the app instead: a list's <strong>⋮</strong> menu → <strong>Add to home screen</strong>, or the notes menu → <strong>Add a widget…</strong>.</p>
@@ -492,25 +492,25 @@
         <!-- 4. Settings -->
         <section class="docs-section-block" id="settings">
           <h2>4. Where every setting is</h2>
-          <p><strong>Open Settings:</strong> tap your <strong>picture or initial at the top right</strong> of the notes screen (Android, Windows and web alike). Signed out, the same place offers sign-in.</p>
+          <p><strong>Open Settings:</strong> tap your <strong>picture or initial at the top right</strong> of the notes screen (Android, Windows and web alike). Signed out, the same place offers sign-in. On Android, Windows and Linux the settings are in categories: Account, Sync, Appearance, Notes, Updates and about (a list on a phone, a sidebar on a tablet or computer).</p>
           <table class="docs-table">
             <thead><tr><th>Setting</th><th>Android</th><th>Windows</th><th>Web</th></tr></thead>
             <tbody>
-              <tr><td>Sign in / create account</td><td>Account → Continue with Google, or email</td><td>Account → same</td><td>Account → same</td></tr>
+              <tr><td>Sign in / create account</td><td>Settings → Account → Continue with Google, or email</td><td>Settings → Account → same</td><td>Account → same</td></tr>
               <tr><td>Verify your email</td><td colspan="3">Tap the link we email you, then <strong>I've tapped the link</strong>. Email accounts sync only once verified.</td></tr>
               <tr><td>Forgot password</td><td colspan="3">Account → email sign-in → <strong>Forgot password?</strong></td></tr>
-              <tr><td>Sync now</td><td>Account → Sync → Notes → Sync now</td><td>Account → Notes → Sync now</td><td>Account → Notes → Sync now</td></tr>
-              <tr><td>Photos &amp; recordings (Google Drive)</td><td>Account → Photos and recordings</td><td>Account → Photos and recordings</td><td>Account → Pictures and recordings</td></tr>
-              <tr><td>@username</td><td>Account → Profile → Username</td><td>Account → Username</td><td>Account → Username</td></tr>
-              <tr><td>Theme (system, light, dark)</td><td>Account → Notes+ → Theme</td><td>Account → Theme</td><td>Account → Theme</td></tr>
-              <tr><td>How long a locked note stays open</td><td>Account → Locked notes</td><td>Account → Locked notes</td><td>Account → Locked notes</td></tr>
-              <tr><td>Check for updates</td><td>Account → Check for updates (also automatic)</td><td>Account → Check for updates (also automatic)</td><td>Account → Check for updates</td></tr>
-              <tr><td>Feedback &amp; rating</td><td>Account → Send Feedback &amp; Review</td><td>Account → Send Feedback &amp; Review</td><td>Account → Send Feedback &amp; Review</td></tr>
+              <tr><td>Sync now</td><td>Settings → Sync → Notes</td><td>Settings → Sync → Notes</td><td>Account → Notes → Sync now</td></tr>
+              <tr><td>Photos &amp; recordings (Google Drive)</td><td>Settings → Sync → Photos and recordings</td><td>Settings → Sync → Photos and recordings</td><td>Account → Pictures and recordings</td></tr>
+              <tr><td>@username</td><td>Settings → Account → Username</td><td>Settings → Account → Username</td><td>Account → Username</td></tr>
+              <tr><td>Theme (system, light, dark)</td><td>Settings → Appearance → Theme</td><td>Settings → Appearance → Theme</td><td>Account → Theme</td></tr>
+              <tr><td>How long a locked note stays open</td><td>Settings → Notes → Locked notes</td><td>Settings → Notes → Locked notes</td><td>Account → Locked notes</td></tr>
+              <tr><td>Check for updates</td><td>Settings → Updates and about (also automatic)</td><td>Settings → Updates and about (also automatic)</td><td>Account → Check for updates</td></tr>
+              <tr><td>Feedback &amp; rating</td><td>Settings → Updates and about</td><td>Settings → Updates and about</td><td>Account → Send Feedback &amp; Review</td></tr>
               <tr><td>Install as an app</td><td>n/a</td><td>n/a</td><td>Account → Install Web App (PWA)</td></tr>
-              <tr><td>App logs (for bug reports)</td><td>Account → App logs</td><td>n/a</td><td>n/a</td></tr>
+              <tr><td>App logs (for bug reports)</td><td>Settings → Updates and about → App logs</td><td>n/a</td><td>n/a</td></tr>
               <tr><td>Default text editor</td><td>n/a</td><td>Run Setup → Default text editor</td><td>n/a</td></tr>
-              <tr><td>Sign out</td><td>Account → Sign out</td><td>Account → Sign out</td><td>Account → Sign out</td></tr>
-              <tr><td>Delete account</td><td>Account → Delete account</td><td>Account → Delete account</td><td>Use the phone or PC app</td></tr>
+              <tr><td>Sign out</td><td>Settings → Account → Sign out</td><td>Settings → Account → Sign out</td><td>Account → Sign out</td></tr>
+              <tr><td>Delete account</td><td>Settings → Account → Delete account</td><td>Settings → Account → Delete account</td><td>Use the phone or PC app</td></tr>
             </tbody>
           </table>
         </section>
@@ -609,20 +609,26 @@
             <li><strong>A backup already on Drive</strong> (made by your phone or computer): it opens with your <em>backup password</em> if you set one, or otherwise with a vault's lock as set on that device. The page says which. Your vaults, albums, favourites and their locks then come down, and the main vault opens with its usual lock.</li>
             <li><strong>Stored in the browser's own storage</strong> (IndexedDB), never as plain files: every photo, video and thumbnail is encrypted with the same key and the same format as your backup, so it goes to Drive and comes back byte for byte. Locks are never stored as they are: each vault's lock seals its copy of the key (PBKDF2-SHA256, 210,000 rounds, then AES-256-GCM).</li>
             <li><strong>Everything the desktop app does:</strong> photos grouped by day; select with Ctrl/Cmd+click, Shift+click, drag, Ctrl+A or a long press; add with the + button, by dropping files onto the page, or by pasting; a full-screen viewer (arrow keys, F for favourite, details, download); favourites and albums; several vaults, each with its own lock; delete with Undo; and <em>Take out of the vault</em> (downloads the original, then removes it everywhere).</li>
-            <li><strong>It locks</strong> as soon as you leave the tab, or after 30 seconds or 1 minute if you choose. Leaving clears every key and picture from memory. Five wrong tries lock the screen for 30 seconds, doubling each time, up to an hour.</li>
+            <li><strong>It locks</strong> as soon as you leave the tab, or after 30 seconds or 1 minute if you choose. Leaving clears every key and picture from memory (a sync still running keeps its key until it ends). Five wrong tries lock the screen for 30 seconds, doubling each time, up to an hour.</li>
             <li><strong>Google sign-in on the web</strong> lasts for the open page only. After unlocking, if sync is on, it asks <em>Sync your vault with Google Drive?</em>, because browsers only allow Google's sign-in window from a tap.</li>
             <li><strong>The web never deletes anything on Drive.</strong> Clearing out old files and restore points is left to your phone and computer, so a browser tab closed half-way can never remove something a restore point still needs.</li>
             <li><strong>Remove the vault from this browser</strong> (in its settings) erases everything it holds here. With Drive, your backup is untouched and comes back when you connect again. Without Drive, it is gone for good.</li>
             <li><strong>Size:</strong> a browser holds a video in memory while it encrypts or plays it, so very large videos (several GB) are better added from the phone or computer. Safari may limit how much a site can store.</li>
           </ul>
 
-          <h4 id="private-local">Keeping a vault on one device (new in 22.2)</h4>
+          <h4 id="private-local">Choosing which vaults sync</h4>
           <ul>
-            <li><strong>Any vault but the main one</strong> can be kept out of the backup and sync: in the main vault's settings, choose the vault, then <em>Only on this phone / computer / in this browser</em>. It's that device's own choice, and the list says which vaults it's on for.</li>
+            <li><strong>Any vault but the main one</strong> can be kept out of the backup and sync: in the main vault's settings, <em>Vaults that sync</em> has a switch for each one (in the apps, on the <em>Sync</em> page). It's that device's own choice, and you can make it before connecting Drive.</li>
             <li><strong>What stays here:</strong> its photos and videos, its albums, its name, its wallpaper and its lock. None of it goes to Drive, and nothing for that vault is brought here. Its lock no longer opens the Drive backup.</li>
             <li><strong>Already synced before?</strong> You're asked once: <em>Leave it there</em> (your other devices and the backup keep the copy they have) or <em>Remove it there</em> (it goes from the backup and from your other devices at their next sync). Restore points made before keep their encrypted copy until they age out, and pinned ones until you unpin them.</li>
             <li><strong>This device then has the only copy</strong> of anything you removed elsewhere or add later. A <code>.bak</code> backup still includes it; Drive doesn't.</li>
-            <li><strong>Sync this vault</strong> in the same place turns it back on: everything in it goes up again.</li>
+            <li><strong>Turn the switch on again</strong> and everything in it goes up again.</li>
+          </ul>
+
+          <h4>Syncing in the background</h4>
+          <ul>
+            <li><strong>Do in background</strong>, on any sync, backup or restore in progress, lets you carry on. It becomes a small label at the bottom right; click it to see the details or, in the apps, cancel. On Android it's in your notifications too.</li>
+            <li><strong>If you leave the vault</strong> on a computer or the web, the vault closes at once and the job finishes by itself. The label then only says <em>Finishing up…</em>. The key it needs leaves memory when it ends, not before.</li>
           </ul>
 
           <h4>How a sync works</h4>

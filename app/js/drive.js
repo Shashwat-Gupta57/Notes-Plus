@@ -67,7 +67,7 @@ export async function connect(hint) {
 }
 
 export function disconnect() {
-  if (token && window.google) window.google.accounts.oauth2.revoke(token, () => {});
+  // Not revoked at Google: that ends every Notes+ connection of the account, the apps' too.
   token = null;
   tokenExpires = 0;
   keepToken();

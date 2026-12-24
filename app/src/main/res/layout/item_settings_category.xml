@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A category in the settings' list (a phone) or sidebar (a tablet): SettingsPages. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Settings.Row">
+
+    <ImageView android:id="@+id/categoryIcon" style="@style/Settings.Icon" />
+
+    <LinearLayout style="@style/Settings.Texts">
+
+        <TextView android:id="@+id/categoryTitle" style="@style/Settings.Title" />
+
+        <TextView android:id="@+id/categorySubtitle" style="@style/Settings.Subtitle" />
+    </LinearLayout>
+
+    <ImageView android:id="@+id/categoryChevron" style="@style/Settings.Chevron" />
+</LinearLayout>

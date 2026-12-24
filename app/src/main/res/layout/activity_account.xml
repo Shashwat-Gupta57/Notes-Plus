@@ -23,7 +23,7 @@
             android:layout_height="?attr/actionBarSize"
             app:navigationIcon="@drawable/ic_arrow_back"
             app:navigationIconTint="@color/text_primary"
-            app:title="Account"
+            app:title="Settings"
             app:titleTextColor="@color/text_primary" />
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -35,6 +35,7 @@
         android:visibility="invisible" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -45,6 +46,7 @@
             android:paddingBottom="48dp">
 
         <FrameLayout
+            android:id="@+id/pageAccount"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -282,44 +284,7 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="15sp" />
 
-                <TextView style="@style/Settings.Header" android:text="Sync" />
-
-                <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout android:id="@+id/rowSync" style="@style/Settings.Row">
-                            <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_blue" android:src="@drawable/ic_cloud" />
-                            <LinearLayout style="@style/Settings.Texts">
-                                <TextView style="@style/Settings.Title" android:text="Notes" />
-                                <TextView android:id="@+id/txtSyncStatus" style="@style/Settings.Subtitle" />
-                            </LinearLayout>
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Sync now"
-                                android:textColor="@color/brand_yellow"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <View style="@style/Settings.Divider" />
-
-                        <LinearLayout android:id="@+id/rowDrive" style="@style/Settings.Row">
-                            <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_green" android:src="@drawable/ic_photo" />
-                            <LinearLayout style="@style/Settings.Texts">
-                                <TextView style="@style/Settings.Title" android:text="Photos and recordings" />
-                                <TextView android:id="@+id/txtDriveStatus" style="@style/Settings.Subtitle" />
-                            </LinearLayout>
-                            <ImageView style="@style/Settings.Chevron" />
-                        </LinearLayout>
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <TextView style="@style/Settings.Header" android:text="Profile" />
+                <TextView style="@style/Settings.Header" />
 
                 <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -358,15 +323,61 @@
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </FrameLayout>
+
+            <!-- Each category of the settings is one of these; SettingsPages shows one at a time. -->
+            <LinearLayout
+                android:id="@+id/pageSync"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout android:id="@+id/rowSync" style="@style/Settings.Row">
+                            <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_blue" android:src="@drawable/ic_cloud" />
+                            <LinearLayout style="@style/Settings.Texts">
+                                <TextView style="@style/Settings.Title" android:text="Notes" />
+                                <TextView android:id="@+id/txtSyncStatus" style="@style/Settings.Subtitle" />
+                            </LinearLayout>
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sync now"
+                                android:textColor="@color/brand_yellow"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <View style="@style/Settings.Divider" />
+
+                        <LinearLayout android:id="@+id/rowDrive" style="@style/Settings.Row">
+                            <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_green" android:src="@drawable/ic_photo" />
+                            <LinearLayout style="@style/Settings.Texts">
+                                <TextView style="@style/Settings.Title" android:text="Photos and recordings" />
+                                <TextView android:id="@+id/txtDriveStatus" style="@style/Settings.Subtitle" />
+                            </LinearLayout>
+                            <ImageView style="@style/Settings.Chevron" />
+                        </LinearLayout>
+
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     style="@style/Settings.Footer"
                     android:text="Your notes are stored in the Notes+ cloud and only your account can open them. Photos and recordings stay in your own Google Drive, in a Notes-plus folder." />
             </LinearLayout>
-        </FrameLayout>
 
-            <!-- ======================================================== THE APP (any state) -->
-            <TextView style="@style/Settings.Header" android:text="Notes+" />
+            <LinearLayout
+                android:id="@+id/pageAppearance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -375,16 +386,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <LinearLayout android:id="@+id/rowImportExport" style="@style/Settings.Row">
-                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_blue" android:src="@drawable/ic_sync" />
-                        <LinearLayout style="@style/Settings.Texts">
-                            <TextView style="@style/Settings.Title" android:text="Import or export notes" />
-                            <TextView style="@style/Settings.Subtitle" android:text="From Google Keep, Apple Notes or Markdown; all notes to a zip" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <View style="@style/Settings.Divider" />
-
                     <LinearLayout android:id="@+id/rowTheme" style="@style/Settings.Row">
                         <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_purple" android:src="@drawable/ic_palette" />
                         <LinearLayout style="@style/Settings.Texts">
@@ -392,18 +393,22 @@
                             <TextView android:id="@+id/txtTheme" style="@style/Settings.Subtitle" />
                         </LinearLayout>
                     </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-                    <View style="@style/Settings.Divider" />
+            <LinearLayout
+                android:id="@+id/pageNotes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-                    <LinearLayout android:id="@+id/rowFeedback" style="@style/Settings.Row">
-                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_orange" android:src="@drawable/ic_info" />
-                        <LinearLayout style="@style/Settings.Texts">
-                            <TextView style="@style/Settings.Title" android:text="Send Feedback &amp; Review" />
-                            <TextView style="@style/Settings.Subtitle" android:text="Rate 5 stars or report bugs" />
-                        </LinearLayout>
-                    </LinearLayout>
+            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
-                    <View style="@style/Settings.Divider" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                     <LinearLayout android:id="@+id/rowNoteLock" style="@style/Settings.Row">
                         <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_orange" android:src="@drawable/ic_lock" />
@@ -415,11 +420,45 @@
 
                     <View style="@style/Settings.Divider" />
 
+                    <LinearLayout android:id="@+id/rowImportExport" style="@style/Settings.Row">
+                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_blue" android:src="@drawable/ic_sync" />
+                        <LinearLayout style="@style/Settings.Texts">
+                            <TextView style="@style/Settings.Title" android:text="Import or export notes" />
+                            <TextView style="@style/Settings.Subtitle" android:text="From Google Keep, Apple Notes or Markdown; all notes to a zip" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/pageAbout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
                     <LinearLayout android:id="@+id/rowUpdate" style="@style/Settings.Row">
                         <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_green" android:src="@drawable/ic_update" />
                         <LinearLayout style="@style/Settings.Texts">
                             <TextView style="@style/Settings.Title" android:text="Check for updates" />
                             <TextView android:id="@+id/txtUpdateStatus" style="@style/Settings.Subtitle" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View style="@style/Settings.Divider" />
+
+                    <LinearLayout android:id="@+id/rowFeedback" style="@style/Settings.Row">
+                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_orange" android:src="@drawable/ic_info" />
+                        <LinearLayout style="@style/Settings.Texts">
+                            <TextView style="@style/Settings.Title" android:text="Send Feedback &amp; Review" />
+                            <TextView style="@style/Settings.Subtitle" android:text="Rate 5 stars or report bugs" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -444,6 +483,7 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

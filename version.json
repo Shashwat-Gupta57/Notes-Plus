@@ -1,33 +1,33 @@
 {
-  "versionCode": 51,
-  "versionName": "22.3",
+  "versionCode": 52,
+  "versionName": "22.4",
   "forced": false,
-  "changelog": "Notes+ 22.3: keeps in step with the desktop apps (line numbers in notes linked to a file); nothing else changes here. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.3.apk",
-  "sha256": "c69caf7a02a3954d79ce5b52dd1950c75165e1fcd5e8e6c443ceebb9ec702459",
+  "changelog": "Notes+ 22.4: settings are now in categories, easy to find. Choose which vaults sync, with a switch for each. Backups carry on in the background with a label in the corner. Pictures in notes sync more reliably. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.4.apk",
+  "sha256": "d981062e49d6726275975dcb4352eb69df1b5167ea8cc96b53bbaab8a0cd1978",
   "desktop": {
-    "versionName": "22.3",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.3.exe",
-    "sha256": "d81f2b213f1946fb311f3805951377fc49c4479f8653cef82a3c0d9c3bac0810",
+    "versionName": "22.4",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.4.exe",
+    "sha256": "8e3225e16990f87f35b10b00e8ea8544c2498d56221b674489d215efbb35bed9",
     "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.3.zip",
-    "zipSha256": "6bbfe2f7c6cbce65bca575d0c0d63d7db138da12b18e0b255a7cbaf5cd18b7ec",
-    "changelog": "Notes+ 22.3 for Windows: notes linked to a file show its line numbers, with Go to line (Ctrl+L)."
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.4.zip",
+    "zipSha256": "b3543ec486a3a4795ba4464de67bd1da174750d19090ad3be787cc48f548bef2",
+    "changelog": "Notes+ 22.4 for Windows: settings in a sidebar, a switch for each vault that syncs, \"Do in background\" for syncs and backups, and pictures in notes that sync more reliably."
   },
   "linux": {
-    "versionName": "22.3",
+    "versionName": "22.4",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.3_amd64.deb",
-    "debSha256": "feb2cc5c8b8d4e4ee90520ccf6c125ea7fdbc4b1c10d7ce61ed0b37ff8b9f54c",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.3-x86_64.AppImage",
-    "appImageSha256": "023efeb2cca67fd9be3bb3680f51965ce2d46f50310a71b3e746f87eb21f0110",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.3.tar.gz",
-    "tarGzSha256": "cbb075e59622a240f5d0372e0d3792e9d87ead80dbc34c2d2bbe0ffc03ec8caf",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.4_amd64.deb",
+    "debSha256": "aeb3685aa3b1c4df4e045808bfe4a024b107a246ff96c7b7fbacafb0b70dcf61",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.4-x86_64.AppImage",
+    "appImageSha256": "c62723da58deb5f38ea9c5d66bd92b58bc5ab6178b96958f353d2f1039563e0c",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.4.tar.gz",
+    "tarGzSha256": "f880e59667bc4337d6fd6fea33cf0412b2422d4c560d71a04d042ee393974905",
     "size": "75 MB",
-    "changelog": "Notes+ 22.3 for Linux: notes linked to a file show its line numbers, with Go to line (Ctrl+L)."
+    "changelog": "Notes+ 22.4 for Linux: settings in a sidebar, a switch for each vault that syncs, \"Do in background\" for syncs and backups, and pictures in notes that sync more reliably."
   },
   "web": {
-    "versionName": "22.3",
-    "changelog": "Notes+ on the web 22.3: keeps in step with the desktop apps (line numbers in notes linked to a file); nothing else changes here."
+    "versionName": "22.4",
+    "changelog": "Notes+ on the web 22.4: a switch for each vault that syncs, vault syncs that carry on in the background, and pictures in notes that sync more reliably."
   }
 }

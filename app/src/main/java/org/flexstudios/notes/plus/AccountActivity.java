@@ -28,13 +28,14 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.auth.FirebaseUser;
 
 /**
- * The notes account: sign in (Google or email), verify an email, then a profile screen with
- * sync status, the Drive connection for attachments, username, sign out and delete.
+ * The settings of the app, by category ({@link SettingsPages}), the notes account first: sign in (Google or email), verify an email, then a profile with
+ * username, sign out and delete; sync status and the Drive connection for attachments.
  *
  * All auth goes through {@link Account}; this screen only shows state and asks questions.
  */
 public class AccountActivity extends AppCompatActivity {
 
+    private SettingsPages pages;
     private View panelSignIn, panelVerify, panelAccount;
     private ImportExport importExport;
     private LinearProgressIndicator progress;
@@ -63,7 +64,13 @@ public class AccountActivity extends AppCompatActivity {
         importExport = new ImportExport(this);
         setContentView(R.layout.activity_account);
         Toolbar toolbar = findViewById(R.id.toolbarAccount);
-        toolbar.setNavigationOnClickListener(v -> finish());
+        pages = new SettingsPages(this, toolbar);
+        pages.add(R.id.pageAccount, "Account", "Sign in to sync your notes", R.drawable.ic_person, R.color.tile_orange);
+        pages.add(R.id.pageSync, "Sync", "Notes, photos and recordings", R.drawable.ic_cloud, R.color.tile_blue);
+        pages.add(R.id.pageAppearance, "Appearance", "Theme", R.drawable.ic_palette, R.color.tile_purple);
+        pages.add(R.id.pageNotes, "Notes", "Locked notes, import and export", R.drawable.ic_note_text, R.color.tile_green);
+        pages.add(R.id.pageAbout, "Updates and about", "Updates, feedback, app logs", R.drawable.ic_info, R.color.tile_gray);
+        pages.start(savedInstanceState);
 
         panelSignIn = findViewById(R.id.panelSignIn);
         panelVerify = findViewById(R.id.panelVerify);
@@ -152,6 +159,12 @@ public class AccountActivity extends AppCompatActivity {
         showSyncStatus();
     }
 
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        pages.save(state);
+    }
+
     // ================================================================= state
 
     private void refresh() {
@@ -161,6 +174,9 @@ public class AccountActivity extends AppCompatActivity {
         panelSignIn.setVisibility(user == null ? View.VISIBLE : View.GONE);
         panelVerify.setVisibility(user != null && !verified ? View.VISIBLE : View.GONE);
         panelAccount.setVisibility(verified ? View.VISIBLE : View.GONE);
+        pages.setAvailable(R.id.pageSync, verified);
+        pages.setSubtitle(R.id.pageAccount, user == null ? "Sign in to sync your notes"
+                : verified ? user.getEmail() : "Check your inbox to finish signing in");
         if (user != null && !verified) {
             ((TextView) findViewById(R.id.txtVerify)).setText("We sent a link to " + user.getEmail()
                     + ". Tap it to confirm it's you, then come back here.");

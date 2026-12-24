@@ -120,6 +120,13 @@ public class MainActivity extends AppCompatActivity {
             if (getSupportActionBar() != null) {
                 getSupportActionBar().setSubtitle(Boolean.TRUE.equals(on) && Account.uid() != null ? "Syncing…" : null);
             }
+            String problem = Boolean.TRUE.equals(on) || driveErrorShown ? null : NoteSync.driveError(this);
+            if (problem != null) {
+                driveErrorShown = true; // Once per run; the Account screen keeps saying it.
+                Snackbar.make(findViewById(R.id.recyclerViewNotes), problem + ": pictures and recordings aren't syncing", 10_000)
+                        .setAction("Fix", v -> startActivity(new Intent(this, AccountActivity.class)
+                                .putExtra(SettingsPages.EXTRA_PAGE, R.id.pageSync))).show();
+            }
         });
 
         emptyState = findViewById(R.id.emptyStateNotes);
@@ -970,6 +977,8 @@ public class MainActivity extends AppCompatActivity {
         Reminders.schedule(this);
         invalidateOptionsMenu();
     }
+
+    private static boolean driveErrorShown;
 
     /** Live while the grid is on screen: edits from other phones appear as they happen. */
     @Override

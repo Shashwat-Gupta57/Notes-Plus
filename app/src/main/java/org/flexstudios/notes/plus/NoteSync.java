@@ -73,7 +73,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *       kept beside it as a "conflict" copy. No edit is ever lost.</li>
  *   <li>Pull only overwrites notes with no unpushed edits; a dirty note is left for the push
  *       to resolve.</li>
- *   <li>A note open in an editor ({@link #OPEN}) is neither pushed nor overwritten. Sync
+ *   <li>A note open in an editor ({@link #OPEN}) is pushed with its files, but never overwritten. Sync
  *       waits until the user has finished with it.</li>
  *   <li>Deletes are tombstones ({@code deleted: true}), kept 30 days so every phone hears.</li>
  * </ul>
@@ -101,6 +101,8 @@ final class NoteSync {
     private static final Map<Integer, Remote> NEWER = new ConcurrentHashMap<>();
     /** Open editors to tell when a newer version of their note arrives (run on the main thread). */
     static final Map<Integer, Runnable> WATCHERS = new ConcurrentHashMap<>();
+    /** Open notes that show their files as they come down; run on the main thread. */
+    static final Map<Integer, Runnable> FILE_WATCHERS = new ConcurrentHashMap<>();
 
     /** One sync at a time, worker or live listener. */
     private static final ReentrantLock LOCK = new ReentrantLock();
@@ -757,15 +759,41 @@ final class NoteSync {
 
     // ========================================================== attachments
 
-    /** Uploads files the note uses that Drive doesn't have yet; drops ones it no longer uses. */
+    /** Drive answered and refused this one request (a file that's gone, say): the next may be fine. */
+    private static boolean refused(IOException e) {
+        return e instanceof com.google.api.client.http.HttpResponseException
+                && ((com.google.api.client.http.HttpResponseException) e).getStatusCode() / 100 == 4
+                && ((com.google.api.client.http.HttpResponseException) e).getStatusCode() != 429;
+    }
+
+    /** Drive took or gave a file: whatever was wrong with it isn't any more. */
+    private static void driveWorks(Context context) {
+        if (driveError(context) != null) prefs(context).edit().remove(PREF_DRIVE_ERROR).apply();
+    }
+
+    /** Uploads files the notes use that Drive doesn't have yet; drops ones they no longer use. */
     private static void uploadAttachments(Context context, String uid, DriveStore drive, Runnable onTransfer)
             throws IOException {
-        NoteDao dao = AppDatabase.getInstance(context).noteDao();
-        String root = null;
-        for (NoteEntity note : dao.notesOf(uid)) {
-            if (note.isDeleted() || OPEN.contains(note.getId()) || note.isReceived()) continue;
-            JSONObject manifest = json(note.getMedia());
-            boolean changed = false;
+        for (NoteEntity note : AppDatabase.getInstance(context).noteDao().notesOf(uid)) {
+            if (note.isDeleted() || note.isReceived()) continue;
+            // Open, with a newer version about to be taken in: marked changed now, the old words would win.
+            Remote newer = note.isDirty() ? null : NEWER.get(note.getId());
+            if (newer != null && newer.rev > note.getRev()) continue;
+            try {
+                uploadAttachments(context, note, drive, onTransfer);
+            } catch (IOException e) {
+                // One file Drive won't have doesn't hold back every other note's.
+                if (!refused(e)) throw e;
+                Log.w(TAG, "A note's files wait for the next sync", e);
+            }
+        }
+    }
+
+    private static void uploadAttachments(Context context, NoteEntity note, DriveStore drive, Runnable onTransfer)
+            throws IOException {
+        JSONObject manifest = json(note.getMedia());
+        boolean changed = false;
+        try {
             for (File file : attachments(context, note)) {
                 if (!uses(note, file.getName()) || manifest.has(file.getName())) continue;
                 if (note.getGroupId() != null) {
@@ -784,10 +812,10 @@ final class NoteSync {
                         throw new IOException(e);
                     }
                     changed = true;
+                    driveWorks(context);
                     continue;
                 }
-                if (root == null) root = attachmentsRoot(drive);
-                String folder = drive.folder(note.getUuid(), root);
+                String folder = drive.folder(note.getUuid(), attachmentsRoot(drive));
                 String mime = mimeOf(file.getName());
                 onTransfer.run();
                 String id = drive.putFile(file, file.getName(), mime, folder);
@@ -797,8 +825,10 @@ final class NoteSync {
                     throw new IOException(e);
                 }
                 changed = true;
+                driveWorks(context);
             }
-            for (Iterator<String> it = manifest.keys(); it.hasNext(); ) {
+            // While it's open, a picture taken out may still come back (undo): tidied once it's closed.
+            for (Iterator<String> it = manifest.keys(); !OPEN.contains(note.getId()) && it.hasNext(); ) {
                 String name = it.next();
                 if (uses(note, name)) continue;
                 JSONObject gone = manifest.optJSONObject(name);
@@ -813,7 +843,9 @@ final class NoteSync {
                 it.remove();
                 changed = true;
             }
-            if (changed) dao.setMedia(note.getId(), manifest.toString());
+        } finally {
+            // What made it is remembered even when the next one failed, or it would go up twice.
+            if (changed) AppDatabase.getInstance(context).noteDao().setMedia(note.getId(), manifest.toString());
         }
     }
 
@@ -822,12 +854,13 @@ final class NoteSync {
             throws IOException {
         NoteDao dao = AppDatabase.getInstance(context).noteDao();
         for (NoteEntity note : dao.notesOf(uid)) {
-            if (note.isDeleted() || OPEN.contains(note.getId()) || note.getMedia() == null) continue;
+            if (note.isDeleted() || note.getMedia() == null) continue;
             // Group notes' and received notes' files are encrypted and shared by link: no Drive needed.
             boolean group = note.getGroupId() != null || note.isReceived();
             if (!group && drive == null) continue;
             JSONObject manifest = json(note.getMedia());
             File dir = null;
+            boolean fetched = false;
             for (Iterator<String> it = manifest.keys(); it.hasNext(); ) {
                 String name = it.next();
                 JSONObject entry = manifest.optJSONObject(name);
@@ -836,8 +869,18 @@ final class NoteSync {
                 File target = new File(dir, name);
                 if (target.exists() && target.length() == entry.optLong("size", target.length())) continue;
                 onTransfer.run();
-                fetchOne(context, note, name, entry, target, drive);
+                try {
+                    fetchOne(context, note, name, entry, target, drive);
+                } catch (IOException e) {
+                    if (!refused(e)) throw e;
+                    Log.w(TAG, "One file isn't there; the others still come", e);
+                    continue;
+                }
+                fetched = true;
+                if (!group) driveWorks(context);
             }
+            Runnable open = fetched ? FILE_WATCHERS.get(note.getId()) : null;
+            if (open != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(open);
         }
     }
 

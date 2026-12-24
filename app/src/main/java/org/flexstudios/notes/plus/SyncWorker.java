@@ -13,7 +13,13 @@ import android.os.Build;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -585,8 +591,9 @@ public class SyncWorker extends Worker {
     }
 
     /**
-     * Shows a job's live progress in a dialog the user can hide. Hiding (or leaving the
-     * screen) changes nothing: the job carries on in the background with its notification.
+     * Shows a job's live progress in a dialog the user can send to the background: a label in the
+     * corner of this screen, which opens it again. Leaving the screen changes nothing either: the
+     * job carries on with its notification.
      */
     public static void watch(AppCompatActivity activity, UUID id, String title, Watcher watcher) {
         float density = activity.getResources().getDisplayMetrics().density;
@@ -603,10 +610,17 @@ public class SyncWorker extends Worker {
                 .setTitle(title)
                 .setMessage("Starting…")
                 .setView(box)
-                .setPositiveButton("Run in background", null)
+                .setPositiveButton("Do in background", null)
                 .setNegativeButton("Cancel", (d, w) -> WorkManager.getInstance(activity).cancelWorkById(id))
                 .setCancelable(false)
                 .show();
+
+        TextView label = cornerLabel(activity, title);
+        label.setOnClickListener(v -> {
+            label.setVisibility(View.GONE);
+            dialog.show();
+        });
+        dialog.setOnDismissListener(d -> label.setVisibility(View.VISIBLE));
 
         WorkManager.getInstance(activity).getWorkInfoByIdLiveData(id).observe(activity, info -> {
             if (info == null) return;
@@ -616,15 +630,41 @@ public class SyncWorker extends Worker {
             if (total > 0 && done >= 0) {
                 bar.setIndeterminate(false);
                 bar.setProgressCompat((int) Math.min(100, done * 100 / total), true);
+                label.setText(title + "  ·  " + Math.min(100, done * 100 / total) + "%");
                 dialog.setMessage((stage == null ? "" : stage + "\n")
                         + GallerySettingsActivity.formatBytes(done) + " of " + GallerySettingsActivity.formatBytes(total));
             } else if (stage != null) {
                 dialog.setMessage(stage);
             }
             if (info.getState().isFinished()) {
+                dialog.setOnDismissListener(null);
                 if (dialog.isShowing()) dialog.dismiss();
+                if (label.getParent() != null) ((ViewGroup) label.getParent()).removeView(label);
                 watcher.onFinished(info);
             }
         });
+    }
+
+    /** Bottom right of {@code activity}, hidden until its job goes to the background. */
+    private static TextView cornerLabel(AppCompatActivity activity, String title) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        TextView label = new TextView(activity);
+        label.setText(title);
+        label.setTextColor(activity.getColor(R.color.text_primary));
+        label.setTextSize(14);
+        label.setPadding(Math.round(16 * density), Math.round(14 * density), Math.round(16 * density), Math.round(14 * density));
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(activity.getColor(R.color.app_surface));
+        back.setCornerRadius(12 * density);
+        back.setStroke(Math.round(density), activity.getColor(R.color.divider));
+        label.setBackground(back);
+        label.setElevation(6 * density);
+        label.setVisibility(View.GONE);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        int margin = Math.round(20 * density);
+        at.setMargins(margin, margin, margin, margin);
+        ((ViewGroup) activity.findViewById(android.R.id.content)).addView(label, at);
+        return label;
     }
 }

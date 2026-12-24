@@ -30,6 +30,7 @@ public class ChatSettingsActivity extends VaultActivity {
     private static final long[] AUTO_LOCK_MS = {0, 60_000, 5 * 60_000, 15 * 60_000};
     private static final String[] AUTO_LOCK_LABELS = {"Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes"};
 
+    private SettingsPages pages;
     private ChatStore.Dao dao;
     private ChatStore.Vault vault;
     private boolean writable = true;
@@ -50,7 +51,16 @@ public class ChatSettingsActivity extends VaultActivity {
         setContentView(R.layout.activity_chat_settings);
         dao = AppDatabase.getInstance(this).chatDao();
         Toolbar toolbar = findViewById(R.id.toolbarChatSettings);
-        toolbar.setNavigationOnClickListener(v -> finish());
+        pages = new SettingsPages(this, toolbar);
+        pages.add(R.id.pageVault, "This vault", "ID, name, photo, lock", R.drawable.ic_key, R.color.tile_blue);
+        pages.add(R.id.pageVaults, "Vaults", "Add, rename or delete vaults", R.drawable.ic_folder, R.color.tile_green);
+        pages.add(R.id.pageSecurity, "Security", "Auto-lock, screenshots", R.drawable.ic_timer, R.color.tile_orange);
+        pages.add(R.id.pageAppearance, "Appearance", "Backgrounds", R.drawable.ic_palette, R.color.tile_purple);
+        pages.add(R.id.pageAccount, "Account", "Who you're chatting as", R.drawable.ic_person, R.color.tile_gray);
+        // Shown once it's known that this is the main vault.
+        pages.setAvailable(R.id.pageVaults, false);
+        pages.setAvailable(R.id.pageSecurity, false);
+        pages.start(savedInstanceState);
 
         findViewById(R.id.rowCode).setOnClickListener(v -> showCode());
         findViewById(R.id.rowName).setOnClickListener(v -> {
@@ -97,6 +107,12 @@ public class ChatSettingsActivity extends VaultActivity {
         ChatVaults.Session.leave(session);
     }
 
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        pages.save(state);
+    }
+
     /** Another phone has this vault open: here it can only be looked at. */
     private boolean canEdit() {
         if (writable) return true;
@@ -131,6 +147,8 @@ public class ChatSettingsActivity extends VaultActivity {
                     ChatMedia.loadAvatar(this, photo, v.photo, () -> {});
                 }
                 findViewById(R.id.sectionMain).setVisibility(v.isMain ? View.VISIBLE : View.GONE);
+                pages.setAvailable(R.id.pageVaults, v.isMain);
+                pages.setAvailable(R.id.pageSecurity, v.isMain);
                 if (v.isMain) {
                     showAutoLock();
                     dao.vaultsLive().observe(this, this::showVaults);

@@ -91,7 +91,7 @@ public class ChatHomeActivity extends VaultActivity {
                 .show());
         findViewById(R.id.btnOpenAccount).setOnClickListener(v -> {
             expectExternalActivity();
-            startActivity(new Intent(this, AccountActivity.class));
+            startActivity(new Intent(this, AccountActivity.class).putExtra(SettingsPages.EXTRA_PAGE, R.id.pageAccount));
         });
         ChatSync.schedulePeriodic(this);
         ChatMedia.sweepPlain(this); // Videos decrypted for playing never outlive a visit.

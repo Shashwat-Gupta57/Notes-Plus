@@ -746,7 +746,7 @@ public class ChatActivity extends VaultActivity {
                 .setMessage("Photos, videos and backgrounds are encrypted and stored in your own Google Drive. Connect it in your Notes+ account.")
                 .setPositiveButton("Open account", (d, w) -> {
                     expectExternalActivity();
-                    startActivity(new Intent(this, AccountActivity.class));
+                    startActivity(new Intent(this, AccountActivity.class).putExtra(SettingsPages.EXTRA_PAGE, R.id.pageSync));
                 })
                 .setNegativeButton("Not now", null)
                 .show();

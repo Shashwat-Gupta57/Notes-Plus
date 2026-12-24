@@ -28,6 +28,7 @@
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -37,8 +38,11 @@
             android:orientation="vertical"
             android:paddingBottom="48dp">
 
-            <!-- ============================================================ SECURITY -->
-            <TextView style="@style/Settings.Header" android:text="Security" />
+            <LinearLayout
+                android:id="@+id/pageSecurity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -130,15 +134,13 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-            <!-- ============================================================== VAULTS -->
             <LinearLayout
-                android:id="@+id/sectionVaults"
+                android:id="@+id/pageVaults"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-
-                <TextView style="@style/Settings.Header" android:text="Vaults" />
 
                 <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -166,125 +168,12 @@
                 <TextView style="@style/Settings.Footer" android:text="Each vault opens with its own lock from the same secret gesture." />
             </LinearLayout>
 
-            <!-- ========================================================== APPEARANCE -->
-            <TextView style="@style/Settings.Header" android:text="Appearance" />
+            <LinearLayout
+                android:id="@+id/pageSync"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="14dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp">
-
-                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_purple" android:src="@drawable/ic_wallpaper" />
-                        <LinearLayout style="@style/Settings.Texts">
-                            <TextView style="@style/Settings.Title" android:text="Vault wallpaper" />
-                            <TextView style="@style/Settings.Subtitle" android:text="Behind this vault's gallery" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <HorizontalScrollView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:clipToPadding="false"
-                        android:paddingStart="62dp"
-                        android:paddingEnd="16dp"
-                        android:scrollbars="none">
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-
-                            <Button android:id="@+id/btnVaultBgDefault" style="@style/Settings.Chip" android:text="Default" />
-                            <Button android:id="@+id/btnVaultBgColor" style="@style/Settings.Chip" android:text="Colour" />
-                            <Button android:id="@+id/btnVaultBgImage" style="@style/Settings.Chip" android:text="Image" />
-                            <Button android:id="@+id/btnVaultBgVideo" style="@style/Settings.Chip" android:text="Video" />
-                            <Button android:id="@+id/btnVaultBgUrl" style="@style/Settings.Chip" android:text="Link" />
-                        </LinearLayout>
-                    </HorizontalScrollView>
-
-                    <View style="@style/Settings.Divider" android:layout_marginTop="14dp" android:layout_marginBottom="12dp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp">
-
-                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_teal" android:src="@drawable/ic_lock" />
-                        <LinearLayout style="@style/Settings.Texts">
-                            <TextView style="@style/Settings.Title" android:text="Lock screen wallpaper" />
-                            <TextView style="@style/Settings.Subtitle" android:text="Shared by every vault" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <HorizontalScrollView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:clipToPadding="false"
-                        android:paddingStart="62dp"
-                        android:paddingEnd="16dp"
-                        android:scrollbars="none">
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-
-                            <Button android:id="@+id/btnLockBgDefault" style="@style/Settings.Chip" android:text="Default" />
-                            <Button android:id="@+id/btnLockBgColor" style="@style/Settings.Chip" android:text="Colour" />
-                            <Button android:id="@+id/btnLockBgImage" style="@style/Settings.Chip" android:text="Image" />
-                            <Button android:id="@+id/btnLockBgVideo" style="@style/Settings.Chip" android:text="Video" />
-                            <Button android:id="@+id/btnLockBgUrl" style="@style/Settings.Chip" android:text="Link" />
-                        </LinearLayout>
-                    </HorizontalScrollView>
-
-                    <LinearLayout
-                        android:id="@+id/layoutLockBgOptions"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="vertical"
-                        android:paddingStart="62dp"
-                        android:paddingEnd="16dp">
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/checkLockBgBlur"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:text="Blur the image"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/checkLockBgDim"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:text="Dim it for contrast"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- ======================================================== GOOGLE DRIVE -->
             <TextView style="@style/Settings.Header" android:text="Google Drive" />
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
@@ -485,11 +374,38 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- ========================================================= LOCAL BACKUP -->
-            <TextView android:id="@+id/headerLocalBackup" style="@style/Settings.Header" android:text="Backup file" />
+            <LinearLayout
+                android:id="@+id/sectionVaultSync"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView style="@style/Settings.Header" android:text="Vaults that sync" />
+
+                <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+
+                    <!-- One switch per vault, added by showSyncChoices(). -->
+                    <LinearLayout
+                        android:id="@+id/listVaultSync"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="4dp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView style="@style/Settings.Footer" android:text="This phone's own choice. A vault that's off stays here: it isn't backed up to Drive and nothing is brought down for it. The main vault always syncs." />
+            </LinearLayout>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/pageBackup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardLocalBackup"
                 style="@style/Settings.Card">
 
                 <LinearLayout
@@ -534,12 +450,137 @@
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
-                android:id="@+id/footerLocalBackup"
                 style="@style/Settings.Footer"
                 android:text="Backups keep running with a notification if you leave the app." />
+            </LinearLayout>
 
-            <!-- =============================================================== ABOUT -->
-            <TextView style="@style/Settings.Header" android:text="About" />
+            <LinearLayout
+                android:id="@+id/pageAppearance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
+
+                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_purple" android:src="@drawable/ic_wallpaper" />
+                        <LinearLayout style="@style/Settings.Texts">
+                            <TextView style="@style/Settings.Title" android:text="Vault wallpaper" />
+                            <TextView style="@style/Settings.Subtitle" android:text="Behind this vault's gallery" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="62dp"
+                        android:paddingEnd="16dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/btnVaultBgDefault" style="@style/Settings.Chip" android:text="Default" />
+                            <Button android:id="@+id/btnVaultBgColor" style="@style/Settings.Chip" android:text="Colour" />
+                            <Button android:id="@+id/btnVaultBgImage" style="@style/Settings.Chip" android:text="Image" />
+                            <Button android:id="@+id/btnVaultBgVideo" style="@style/Settings.Chip" android:text="Video" />
+                            <Button android:id="@+id/btnVaultBgUrl" style="@style/Settings.Chip" android:text="Link" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                    <View style="@style/Settings.Divider" android:layout_marginTop="14dp" android:layout_marginBottom="12dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
+
+                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_teal" android:src="@drawable/ic_lock" />
+                        <LinearLayout style="@style/Settings.Texts">
+                            <TextView style="@style/Settings.Title" android:text="Lock screen wallpaper" />
+                            <TextView style="@style/Settings.Subtitle" android:text="Shared by every vault" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="62dp"
+                        android:paddingEnd="16dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/btnLockBgDefault" style="@style/Settings.Chip" android:text="Default" />
+                            <Button android:id="@+id/btnLockBgColor" style="@style/Settings.Chip" android:text="Colour" />
+                            <Button android:id="@+id/btnLockBgImage" style="@style/Settings.Chip" android:text="Image" />
+                            <Button android:id="@+id/btnLockBgVideo" style="@style/Settings.Chip" android:text="Video" />
+                            <Button android:id="@+id/btnLockBgUrl" style="@style/Settings.Chip" android:text="Link" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                    <LinearLayout
+                        android:id="@+id/layoutLockBgOptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="vertical"
+                        android:paddingStart="62dp"
+                        android:paddingEnd="16dp">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/checkLockBgBlur"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="Blur the image"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/checkLockBgDim"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="Dim it for contrast"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/pageAbout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -558,7 +599,7 @@
                     <ImageView style="@style/Settings.Chevron" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

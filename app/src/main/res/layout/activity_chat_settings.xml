@@ -27,6 +27,7 @@
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -36,7 +37,11 @@
             android:orientation="vertical"
             android:paddingBottom="48dp">
 
-            <TextView style="@style/Settings.Header" android:text="This vault" />
+            <LinearLayout
+                android:id="@+id/pageVault"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -78,17 +83,6 @@
 
                     <View style="@style/Settings.Divider" />
 
-                    <LinearLayout android:id="@+id/rowBackground" style="@style/Settings.Row">
-                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_teal" android:src="@drawable/ic_wallpaper" />
-                        <LinearLayout style="@style/Settings.Texts">
-                            <TextView style="@style/Settings.Title" android:text="Chats background" />
-                            <TextView android:id="@+id/txtBackground" style="@style/Settings.Subtitle" />
-                        </LinearLayout>
-                        <ImageView style="@style/Settings.Chevron" />
-                    </LinearLayout>
-
-                    <View style="@style/Settings.Divider" />
-
                     <LinearLayout android:id="@+id/rowLock" style="@style/Settings.Row">
                         <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_purple" android:src="@drawable/ic_lock" />
                         <LinearLayout style="@style/Settings.Texts">
@@ -103,15 +97,13 @@
             <TextView
                 style="@style/Settings.Footer"
                 android:text="People reach this vault with your username plus its ID. Without an ID, messages go to your main vault." />
+            </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/sectionMain"
+                android:id="@+id/pageVaults"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView style="@style/Settings.Header" android:text="Vaults" />
+                android:orientation="vertical">
 
                 <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -139,15 +131,20 @@
                 <TextView
                     style="@style/Settings.Footer"
                     android:text="Each vault opens with its own lock and shows only its own conversations. You can talk to the same person from several vaults." />
+            </LinearLayout>
 
-                <TextView style="@style/Settings.Header" android:text="Security" />
+            <LinearLayout
+                android:id="@+id/pageSecurity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-                <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                         <LinearLayout android:id="@+id/rowAutoLock" style="@style/Settings.Row">
                             <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_orange" android:src="@drawable/ic_timer" />
@@ -158,9 +155,7 @@
                             <ImageView style="@style/Settings.Chevron" />
                         </LinearLayout>
 
-                        <View style="@style/Settings.Divider" />
-
-                        <View style="@style/Settings.Divider" />
+                    <View style="@style/Settings.Divider" />
 
                         <LinearLayout style="@style/Settings.Row">
                             <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_gray" android:src="@drawable/ic_photo" />
@@ -173,8 +168,39 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content" />
                         </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-                        <View style="@style/Settings.Divider" />
+            <LinearLayout
+                android:id="@+id/pageAppearance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout android:id="@+id/rowBackground" style="@style/Settings.Row">
+                        <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_teal" android:src="@drawable/ic_wallpaper" />
+                        <LinearLayout style="@style/Settings.Texts">
+                            <TextView style="@style/Settings.Title" android:text="Chats background" />
+                            <TextView android:id="@+id/txtBackground" style="@style/Settings.Subtitle" />
+                        </LinearLayout>
+                        <ImageView style="@style/Settings.Chevron" />
+                    </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/sectionMain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                    <View style="@style/Settings.Divider" />
 
                         <LinearLayout android:id="@+id/rowLockBackground" style="@style/Settings.Row">
                             <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_purple" android:src="@drawable/ic_wallpaper" />
@@ -184,11 +210,17 @@
                             </LinearLayout>
                             <ImageView style="@style/Settings.Chevron" />
                         </LinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <TextView style="@style/Settings.Header" android:text="Account" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/pageAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView style="@style/Settings.Card">
 
@@ -204,6 +236,7 @@
             <TextView
                 style="@style/Settings.Footer"
                 android:text="Messages are kept on this phone. Online, each conversation keeps only its latest 100 messages." />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

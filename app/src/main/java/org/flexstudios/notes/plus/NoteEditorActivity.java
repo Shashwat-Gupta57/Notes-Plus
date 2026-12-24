@@ -1069,7 +1069,10 @@ public class NoteEditorActivity extends NoteActivity {
             File file = new File(NoteData.dir(NoteEditorActivity.this, note.getId()), name);
             Glide.with(h.image).load(file).centerCrop().into(h.image);
             h.play.setVisibility(NoteData.isVideo(name) ? View.VISIBLE : View.GONE);
-            h.itemView.setOnClickListener(v -> openMedia(file, NoteData.isVideo(name)));
+            h.itemView.setOnClickListener(v -> {
+                if (file.exists()) openMedia(file, NoteData.isVideo(name));
+                else fetchMedia(name);
+            });
             h.itemView.setOnLongClickListener(v -> {
                 if (readOnly) return false;
                 new MaterialAlertDialogBuilder(NoteEditorActivity.this)
@@ -1104,6 +1107,33 @@ public class NoteEditorActivity extends NoteActivity {
     }
 
     /** Full-screen view of one photo or video from the entry. */
+    @Override
+    protected void filesArrived() {
+        if (mediaAdapter != null) mediaAdapter.notifyDataSetChanged();
+    }
+
+    /** A picture that isn't here yet: gets it now, or says why it can't. */
+    private void fetchMedia(String name) {
+        android.content.Context app = getApplicationContext();
+        android.widget.Toast.makeText(app, "Getting this one…", android.widget.Toast.LENGTH_SHORT).show();
+        int id = note.getId();
+        AppDatabase.IO.execute(() -> {
+            String problem;
+            try {
+                problem = NoteSync.fetch(app, id, name) ? null : Account.driveEmail(app) == null
+                        ? "Connect Google Drive in your account to get pictures from your other devices"
+                        : "It hasn't been uploaded yet. Open Notes+ on the device it was added on and check Google Drive in its account";
+            } catch (Exception e) {
+                problem = "Couldn't download it. Check your connection, and Google Drive in your account";
+            }
+            String message = problem;
+            runOnUiThread(() -> {
+                if (message != null) android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show();
+                else if (!isFinishing()) filesArrived();
+            });
+        });
+    }
+
     private void openMedia(File file, boolean video) {
         Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         if (video) {

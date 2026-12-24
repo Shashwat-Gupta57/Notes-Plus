@@ -19,6 +19,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -62,6 +63,7 @@ public class GallerySettingsActivity extends VaultActivity {
     private static final int PICK_BACKUP = 2001;
     private static final int PICK_BACKUP_TO_CHECK = 2002;
 
+    private SettingsPages pages;
     private RecyclerView recyclerViewVaults;
     private VaultSettingsAdapter adapter;
     private AppDatabase database;
@@ -102,6 +104,15 @@ public class GallerySettingsActivity extends VaultActivity {
             toolbar.getNavigationIcon().mutate().setTint(ContextCompat.getColor(this, R.color.text_primary));
         }
 
+        pages = new SettingsPages(this, toolbar);
+        pages.add(R.id.pageSecurity, "Security", "Lock, auto-lock, screenshots", R.drawable.ic_lock, R.color.tile_blue);
+        pages.add(R.id.pageVaults, "Vaults", "Add, rename or delete vaults", R.drawable.ic_folder, R.color.tile_green);
+        pages.add(R.id.pageSync, "Sync", "Google Drive, and which vaults sync", R.drawable.ic_cloud, R.color.tile_teal);
+        pages.add(R.id.pageBackup, "Backup file", "Save, restore, backup lock", R.drawable.ic_save, R.color.tile_orange);
+        pages.add(R.id.pageAppearance, "Appearance", "Vault and lock screen wallpapers", R.drawable.ic_palette, R.color.tile_purple);
+        pages.add(R.id.pageAbout, "About", "Version and updates", R.drawable.ic_info, R.color.tile_gray);
+        pages.start(savedInstanceState);
+
         recyclerViewVaults = findViewById(R.id.recyclerViewVaults);
         recyclerViewVaults.setLayoutManager(new LinearLayoutManager(this));
         adapter = new VaultSettingsAdapter();
@@ -129,6 +140,12 @@ public class GallerySettingsActivity extends VaultActivity {
         super.onResume();
         refreshUpdateStatus();
         refreshBackupPasswordState();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        pages.save(state);
     }
 
     private void refreshBackupPasswordState() {
@@ -1022,11 +1039,10 @@ public class GallerySettingsActivity extends VaultActivity {
             isMainVaultSettings = (currentVault != null && currentVault.isMain());
             runOnUiThread(() -> {
                 // Vaults and backups span every vault, so only the main vault manages them.
-                int adminOnly = isMainVaultSettings ? View.VISIBLE : View.GONE;
-                findViewById(R.id.sectionVaults).setVisibility(adminOnly);
-                findViewById(R.id.headerLocalBackup).setVisibility(adminOnly);
-                findViewById(R.id.cardLocalBackup).setVisibility(adminOnly);
-                findViewById(R.id.footerLocalBackup).setVisibility(adminOnly);
+                pages.setAvailable(R.id.pageVaults, isMainVaultSettings);
+                pages.setAvailable(R.id.pageBackup, isMainVaultSettings);
+                findViewById(R.id.sectionVaultSync).setVisibility(isMainVaultSettings ? View.VISIBLE : View.GONE);
+                if (!isMainVaultSettings) pages.setSubtitle(R.id.pageSync, "Google Drive");
                 TextView optionTitle = findViewById(R.id.optionChangeLockTitle);
                 optionTitle.setText(isMainVaultSettings ? "Change main vault lock" : "Change lock");
                 if (isMainVaultSettings) loadVaults();
@@ -1040,8 +1056,32 @@ public class GallerySettingsActivity extends VaultActivity {
                 vaults.clear();
                 vaults.addAll(entities);
                 adapter.notifyDataSetChanged();
+                showSyncChoices();
             }
         });
+    }
+
+    /** Which vaults sync, a switch each. Turning one asks first, so it moves only once that's answered. */
+    private void showSyncChoices() {
+        LinearLayout list = findViewById(R.id.listVaultSync);
+        list.removeAllViews();
+        for (VaultEntity v : vaults) {
+            boolean synced = !LocalVaults.contains(this, v.getUuid());
+            com.google.android.material.materialswitch.MaterialSwitch toggle =
+                    new com.google.android.material.materialswitch.MaterialSwitch(this);
+            toggle.setText(v.isMain() ? v.getName() + "  ·  always syncs" : v.getName());
+            toggle.setTextSize(15);
+            toggle.setTextColor(getColor(R.color.text_primary));
+            toggle.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+            toggle.setChecked(synced);
+            toggle.setEnabled(!v.isMain());
+            toggle.setOnClickListener(view -> {
+                toggle.setChecked(synced);
+                showLocalOnly(v);
+            });
+            list.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     private void showCreateVaultDialog() {
@@ -1170,10 +1210,6 @@ public class GallerySettingsActivity extends VaultActivity {
         patternInput.setOnPatternListener(pattern -> currentLockValue[0] = pattern);
 
         MaterialAlertDialogBuilder edit = new MaterialAlertDialogBuilder(this);
-        if (!vault.isMain()) {
-            edit.setNeutralButton(LocalVaults.contains(this, vault.getUuid()) ? "Sync this vault…" : "Only on this phone…",
-                    (d, w) -> showLocalOnly(vault));
-        }
         edit.setTitle("Edit Vault Settings")
                 .setView(dialogView)
                 .setPositiveButton("Save", (d, w) -> {
@@ -1275,6 +1311,7 @@ public class GallerySettingsActivity extends VaultActivity {
             if (SecurityHelper.isAutoSyncEnabled(this)) SyncWorker.requestBackup(this);
             runOnUiThread(() -> {
                 adapter.notifyDataSetChanged();
+                showSyncChoices();
                 checkAndUpdateDriveSettings();
                 Toast.makeText(this, only ? "Kept only on this phone" : "It syncs from now on", Toast.LENGTH_SHORT).show();
             });
@@ -1419,7 +1456,7 @@ public class GallerySettingsActivity extends VaultActivity {
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            finish();
+            pages.back();
             return true;
         }
         return super.onOptionsItemSelected(item);

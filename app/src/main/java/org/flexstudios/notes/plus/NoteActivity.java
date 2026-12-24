@@ -177,6 +177,7 @@ abstract class NoteActivity extends AppCompatActivity {
         onNoteLoaded(note);
         if (!readOnly) {
             NoteSync.WATCHERS.put(note.getId(), this::takeNewerIfUnchanged);
+            NoteSync.FILE_WATCHERS.put(note.getId(), this::filesArrived);
             markBaseline();
         }
         if (readOnly) {
@@ -362,6 +363,7 @@ abstract class NoteActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         if (note != null) NoteSync.WATCHERS.remove(note.getId());
+        if (note != null) NoteSync.FILE_WATCHERS.remove(note.getId());
         if (note != null) NoteLock.left(this, note.getUuid());
         if (note != null) NoteSync.OPEN.remove(note.getId());
         if (isFinishing()) {
@@ -369,6 +371,9 @@ abstract class NoteActivity extends AppCompatActivity {
             WRITES.execute(() -> NoteSync.schedule(app));
         }
     }
+
+    /** Files of this note came down while it is open. */
+    protected void filesArrived() {}
 
     /** Inserts a new note into the signed-in account (if any), and marks it open here. */
     private void insert(NoteEntity live, NoteEntity snapshot) {

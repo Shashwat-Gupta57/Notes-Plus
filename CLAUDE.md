@@ -107,6 +107,11 @@ screen) is neither pushed nor overwritten, except that an editor with no changes
 version in place (`NoteSync.takeNewer`); "changed" is measured against what the editor itself
 produced after loading (`NoteActivity.markBaseline`), so opening a note never counts as an edit; sync is queued when an editor closes or the app goes
 to the background, never while typing. Deletes are tombstones, swept after 30 days.
+Files go up and come down for open notes too (only tidying unused ones waits until it's closed; a clean open note with a
+newer version waiting in `NEWER` is skipped, or old words would win). One file Drive refuses (4xx) doesn't stop the others;
+a lost connection or a full Drive does, is kept in `notes_drive_error` until a transfer works, and is shown once per run
+(`NoteFilesTest` on the desktop, against a stand-in Drive: `-Dnotes.drive`). Disconnecting Drive never revokes at Google:
+that would end every device's connection.
 Mind-map links travel as `linkUuid`, because row ids differ per phone.
 
 **Chat** — `ChatSync` (transport), `ChatStore` (Room). Each chat vault has a 4-character ID;
@@ -224,7 +229,7 @@ No `String.join`/`repeat`/`java.util.Base64` in it: Android 7 lacks them.
 options takes it off the grid, search, folders, templates, link suggestions, backlinks, Ctrl+K and widgets.
 Pulling the grid down at the very top and holding 1.2 s (`MainActivity.showHidden`; desktop: scrolling up at
 the top for a moment; web: either) shows only them, until Back, the up arrow, or leaving the app
-(`onUserLeaveHint`). Nothing about it is in the docs.
+(`onUserLeaveHint`). It's described in `docs.html#hidden-notes` and on `private.html`.
 **Their lock** (`HiddenLock`, the same on the desktop, `hiddenlock.js` on the web, kept in step by the same
 `HiddenLockTest` vectors): like the chat space's, the first lock is the main lock at that moment (Android: the gallery's
 main vault, hashed then; desktop: remembered when the gallery is unlocked there; web: none, so it asks), or the
@@ -254,6 +259,13 @@ bin shows only inside the hidden view. **Renew list**: `Due.untickAll`, shown wh
 **Desktop tabs** (`NotesApp.Win.tabs`, `TabBar`): each window holds one or more screen stacks; the bar is at the very bottom, only with
 two or more, and never while a hidden space is open (no switching away from one). Anything walking a window's screens must use
 `Win.all()`, not `stack`. Ctrl+T, Ctrl+Tab, Ctrl+W, middle/Ctrl+click a card; dragging a tab out makes a window or joins another.
+**Settings by category**: the account, gallery and chat settings are each a `SettingsPane` on the desktop (a sidebar, icons only under
+720 px) and a `SettingsPages` on Android (a list whose rows open a page; a sidebar from 600 dp; the pages are the layout's `page…` groups).
+A new setting goes in a category's page. `SettingsPages.EXTRA_PAGE` opens one directly.
+**Jobs in the background**: "Do in background" on a sync, backup or restore leaves a label bottom right (desktop `BackupFlows.Running`, one
+job at a time; web `progressDialog(title, true)`; Android `SyncWorker.watch`). Outside the vault it started from it only says "Finishing up…".
+Leaving the vault mid-job closes its screens at once but the key stays until the job ends (`Vault.working`; web `wipe`): zeroing it sooner
+would send Drive files under a blank key. The web offers it only once the backup's key is settled, since re-keying rewrites every item.
 **Desktop line numbers**: the Editor's are `LineNumbers`; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
 and counted by `RichBody` (a picture is one line). Ctrl+L in both is `LineNumbers.ask`. No other note shows them.
 **Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
@@ -288,7 +300,7 @@ and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 (never the main one). `Snapshot.keepOut` (web `keepOut`, the same `SnapshotSettleTest` cases) leaves them out of what is captured and
 of what a pull brings, and drops their keys from a point's `removed`, so a sync never erases them; uploads, keyring wraps and
 wallpapers skip them too (a .bak doesn't). "Remove it there" adds `VaultMarks` removals for all they hold; syncing again revives them.
-Deleting in such a vault marks nothing. Any new code that applies or captures a point must call `keepOut`.
+Deleting in such a vault marks nothing. Chosen with a switch per vault, "Vaults that sync", in the main vault's settings on all three. Any new code that applies or captures a point must call `keepOut`.
 
 **The vault on the web** (`app/js/vault-*.js`, reached by the same left-swipe gesture; `gallery.js` is its
 entry): the desktop's vault in a tab. First open asks "Google Drive" or "Only in this browser"; with no lock yet
@@ -298,9 +310,9 @@ its backup password or a vault lock and brings its vaults and locks. Stored in I
 with `Portable`/`VaultCrypto`, checked both ways), so they go to and from Drive as they are; lock values encrypted
 under the data key, each vault's wrap of it keyed on its lock. `vault-sync.js` is the desktop's `CloudBackup`
 (settle key, upload, index merged on save, restore point, pull) with its own Google token in memory; it never
-deletes anything on Drive (the apps collect garbage) and never writes an empty keyring. **Where it's described:** GitHub release notes say everything
-plainly; the website's home page only hints ("Private spaces, everywhere") and links to `docs.html#private-sync`,
-which explains sync, deleting, lock sync and the web vault in full but never how a space is opened.
+deletes anything on Drive (the apps collect garbage) and never writes an empty keyring. **Where it's described:** everywhere, plainly,
+how each space opens included: GitHub release notes, the website's `private.html` (a showcase page the home page links to) and
+`docs.html#private`. Only inside the apps do the gallery and the chat never mention each other.
 
 **Ultimate notes** (type `ULTIMATE`, `Ultimate.java` identical on the desktop, model.js `blocks`/`blocksContent` on the
 web, the same `UltimateTest` cases): `data` = `{"blocks":[…]}`, each block the data of the type it borrows plus `id`/`kind`:
@@ -481,7 +493,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 51 / "22.3" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.3.0` Android, `v22.3` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 52 / "22.4" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.4.0` Android, `v22.4` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

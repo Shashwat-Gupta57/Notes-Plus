@@ -1157,6 +1157,32 @@ final class NoteEditorView extends NoteEditor {
         return dot < 0 ? ".jpg" : name.substring(dot).toLowerCase(Locale.US);
     }
 
+    @Override
+    void filesArrived() {
+        if (journal != null) showMedia();
+    }
+
+    /** A picture that isn't here yet: gets it now, or says why it can't. */
+    private void fetchMedia(String name) {
+        Ui.toast("Getting this one…");
+        int id = note.getId();
+        Account.BG.execute(() -> {
+            String problem;
+            try {
+                problem = NoteSync.fetch(id, name) ? null : Account.drive() == null
+                        ? "Connect Google Drive in your account to get pictures from your other devices"
+                        : "It hasn't been uploaded yet. Open Notes+ on the device it was added on and check Google Drive in its account";
+            } catch (Exception e) {
+                problem = e instanceof Drive.AuthException ? "Google Drive needs reconnecting in your account" : "Couldn't download it. Check your connection";
+            }
+            String message = problem;
+            Platform.runLater(() -> {
+                if (message != null) Ui.toast(message);
+                else showMedia();
+            });
+        });
+    }
+
     private void showMedia() {
         mediaStrip.getChildren().clear();
         mediaScroll.setVisible(!journal.media.isEmpty());
@@ -1182,7 +1208,9 @@ final class NoteEditorView extends NoteEditor {
                 });
             }
             tile.setOnMouseClicked(e -> {
-                if (e.getButton() == MouseButton.PRIMARY) MediaViewer.open(file, video);
+                if (e.getButton() != MouseButton.PRIMARY) return;
+                if (Files.exists(file)) MediaViewer.open(file, video);
+                else fetchMedia(name);
             });
             tile.setOnContextMenuRequested(e -> {
                 if (readOnly) return;

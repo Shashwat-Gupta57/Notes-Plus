@@ -112,8 +112,7 @@ final class CloudBackup {
 
     /** Forgets the account here (the backup on Drive stays). */
     static void disconnect() throws IOException {
-        JSONObject a = account();
-        if (a != null) GoogleAuth.revoke(a.optString("refresh"));
+        // Not revoked at Google: that ends every Notes+ connection of the account, the notes' pictures' too.
         Files.deleteIfExists(VaultCrypto.dir().resolve(ACCOUNT_FILE));
         Prefs.put(PREF_LAST, null);
     }
@@ -143,6 +142,11 @@ final class CloudBackup {
             objects = drive.folder(OBJECTS, root);
             snapshots = drive.folder(SNAPSHOTS, root);
         }
+    }
+
+    /** A backup, sync or restore is under way, the quiet one at start included. */
+    static boolean working() {
+        return RUN.isLocked();
     }
 
     private interface Work<T> {

@@ -1,13 +1,9 @@
 package org.flexstudios.notes.plus;
 
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -23,13 +19,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.flexstudios.notes.plus.VaultSettingsView.card;
 import static org.flexstudios.notes.plus.VaultSettingsView.chevron;
 import static org.flexstudios.notes.plus.VaultSettingsView.divider;
 import static org.flexstudios.notes.plus.VaultSettingsView.footer;
-import static org.flexstudios.notes.plus.VaultSettingsView.header;
 import static org.flexstudios.notes.plus.VaultSettingsView.row;
 
 /**
@@ -46,8 +42,7 @@ final class ChatSettingsView extends Screen {
 
     private final int vaultId;
     private final boolean changeLockFirst;
-    private final BorderPane root = new BorderPane();
-    private final VBox column = new VBox();
+    private final SettingsPane root = new SettingsPane(null);
     private ChatStore.Vault vault;
     private boolean writable = true, entered;
     private String holder, chattingAs = "…";
@@ -60,20 +55,6 @@ final class ChatSettingsView extends Screen {
     ChatSettingsView(int vaultId, boolean changeLock) {
         this.vaultId = vaultId;
         this.changeLockFirst = changeLock;
-        root.setStyle("-fx-background-color: " + Theme.ref("gallery_background") + ";");
-        HBox toolbar = new HBox(Ui.iconButton(Icons.ARROW_BACK, "text_primary", "Back (Esc)", NotesApp::back),
-                Ui.label("Settings", 22));
-        toolbar.getStyleClass().add("toolbar");
-        toolbar.setSpacing(8);
-        root.setTop(toolbar);
-        column.setMaxWidth(560);
-        column.setPadding(new Insets(0, 0, 32, 0));
-        StackPane page = new StackPane(column);
-        StackPane.setAlignment(column, Pos.TOP_CENTER);
-        ScrollPane scroll = new ScrollPane(page);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        root.setCenter(scroll);
         if (Account.uid() == null) chattingAs = "Not signed in";
         else ChatStore.load(s -> {
             try {
@@ -135,12 +116,23 @@ final class ChatSettingsView extends Screen {
     private List<ChatStore.Vault> vaults = List.of();
 
     private void build() {
-        column.getChildren().clear();
         if (vault == null) return;
+        List<SettingsPane.Category> all = new ArrayList<>();
+        all.add(new SettingsPane.Category("This vault", Icons.LOCK, "tile_blue", this::thisVault));
+        if (vault.isMain) {
+            all.add(new SettingsPane.Category("Vaults", Icons.FOLDER, "tile_green", this::vaultList));
+            all.add(new SettingsPane.Category("Security", Icons.TIMER, "tile_orange", this::security));
+        }
+        all.add(new SettingsPane.Category("Appearance", Icons.PALETTE, "tile_purple", this::appearance));
+        all.add(new SettingsPane.Category("Account", Icons.PERSON, "tile_gray", this::account));
+        root.show(all);
+    }
+
+    private List<Node> thisVault() {
         ChatUi.Avatar photo = new ChatUi.Avatar(30);
         photo.set(vault.name, "tile_purple", vault.photo);
         Node photoEnd = vault.photo == null ? chevron() : photo;
-        column.getChildren().addAll(header("This vault"), card(
+        return List.of(card(
                 row(Icons.LOCK, "tile_blue", "Vault ID", vault.code + "  ·  click to copy or change", chevron(), this::showCode),
                 row(Icons.NOTE_TEXT, "tile_orange", "Name", vault.name, chevron(), () -> {
                     if (canEdit()) rename(vault);
@@ -150,46 +142,57 @@ final class ChatSettingsView extends Screen {
                         photoEnd, () -> {
                             if (canEdit()) choosePhoto();
                         }),
-                row(Icons.PHOTO, "tile_teal", "Chats background", vault.background == null ? "Default" : "Custom",
-                        chevron(), this::chooseBackground),
                 row(Icons.LOCK, "tile_green", "Change lock", LockInput.label(vault.lockType), chevron(), () -> {
                     if (canEdit()) editLock(vault);
                 })),
                 footer("People reach this vault with your username plus its ID. Without an ID, messages go to your main vault."));
+    }
 
-        if (vault.isMain) {
-            VBox list = new VBox();
-            for (ChatStore.Vault v : vaults) {
-                Node end = v.isMain ? chevron() : Ui.iconButton(Icons.DELETE, 40, 20, "text_secondary", "Delete vault", () -> {
-                    if (canEdit()) confirmDelete(v);
-                });
-                if (!list.getChildren().isEmpty()) list.getChildren().add(divider());
-                list.getChildren().add(row(Icons.LOCK, v.isMain ? "tile_blue" : "tile_gray", v.name + (v.isMain ? "  (main)" : ""),
-                        "ID " + v.code + "  ·  " + LockInput.label(v.lockType), end, () -> {
-                            if (canEdit()) showVaultOptions(v);
-                        }));
-            }
-            column.getChildren().addAll(header("Vaults"), card(list,
-                    row(Icons.ADD, "tile_green", "New vault", "Its own lock, its own conversations", null, () -> {
-                        if (canEdit()) addVault();
-                    })),
-                    footer("Each vault opens with its own lock and shows only its own conversations. "
-                            + "You can talk to the same person from several vaults."));
-            column.getChildren().addAll(header("Security"), card(
-                    row(Icons.TIMER, "tile_orange", "Auto-lock", "Lock after you leave the window", autoLock(), null),
-                    row(Icons.PHOTO, "tile_purple", "Allow screenshots",
-                            "Off: these screens can't be captured, recorded or shared",
-                            VaultSettingsView.toggle(ChatSpace.screenshotsAllowed(), ChatSpace::setScreenshotsAllowed), null),
-                    // One lock screen look for the whole app, on purpose: two would tell anyone there are two.
-                    VaultSettingsView.wallpaperRow("Lock screen background", "What the lock screen shows behind the keypad",
-                            (type, value) -> {
-                                Prefs.put(Vault.KEY_LOCK_BG_TYPE, type);
-                                Prefs.put(Vault.KEY_LOCK_BG_VALUE, value);
-                                Ui.toast("Lock screen updated");
-                            }, "bg_lock"),
-                    VaultSettingsView.lockOptions()));
+    private List<Node> vaultList() {
+        VBox list = new VBox();
+        for (ChatStore.Vault v : vaults) {
+            Node end = v.isMain ? chevron() : Ui.iconButton(Icons.DELETE, 40, 20, "text_secondary", "Delete vault", () -> {
+                if (canEdit()) confirmDelete(v);
+            });
+            if (!list.getChildren().isEmpty()) list.getChildren().add(divider());
+            list.getChildren().add(row(Icons.LOCK, v.isMain ? "tile_blue" : "tile_gray", v.name + (v.isMain ? "  (main)" : ""),
+                    "ID " + v.code + "  ·  " + LockInput.label(v.lockType), end, () -> {
+                        if (canEdit()) showVaultOptions(v);
+                    }));
         }
-        column.getChildren().addAll(header("Account"), card(
+        return List.of(card(list,
+                row(Icons.ADD, "tile_green", "New vault", "Its own lock, its own conversations", null, () -> {
+                    if (canEdit()) addVault();
+                })),
+                footer("Each vault opens with its own lock and shows only its own conversations. "
+                        + "You can talk to the same person from several vaults."));
+    }
+
+    private List<Node> security() {
+        return List.of(card(
+                row(Icons.TIMER, "tile_orange", "Auto-lock", "Lock after you leave the window", autoLock(), null),
+                row(Icons.PHOTO, "tile_purple", "Allow screenshots",
+                        "Off: these screens can't be captured, recorded or shared",
+                        VaultSettingsView.toggle(ChatSpace.screenshotsAllowed(), ChatSpace::setScreenshotsAllowed), null)));
+    }
+
+    private List<Node> appearance() {
+        Node chats = row(Icons.PHOTO, "tile_teal", "Chats background", vault.background == null ? "Default" : "Custom",
+                chevron(), this::chooseBackground);
+        if (!vault.isMain) return List.of(card(chats));
+        // One lock screen look for the whole app, on purpose: two would tell anyone there are two.
+        return List.of(card(chats,
+                VaultSettingsView.wallpaperRow("Lock screen background", "What the lock screen shows behind the keypad",
+                        (type, value) -> {
+                            Prefs.put(Vault.KEY_LOCK_BG_TYPE, type);
+                            Prefs.put(Vault.KEY_LOCK_BG_VALUE, value);
+                            Ui.toast("Lock screen updated");
+                        }, "bg_lock"),
+                VaultSettingsView.lockOptions()));
+    }
+
+    private List<Node> account() {
+        return List.of(card(
                 row(Icons.PERSON, "tile_blue", "Chatting as", chattingAs, chevron(), () -> NotesApp.open(new AccountView()))),
                 footer("Messages are kept on this computer. Online, each conversation keeps only its latest 100 messages."));
     }

@@ -357,7 +357,7 @@ final class Ui {
         private String positive, negative, neutral;
         private Runnable onPositive, onNegative, onNeutral;
         private BooleanExpression positiveDisabled;
-        private Runnable keepOpen;
+        private Runnable keepOpen, onDismiss;
         private double width = 340;
 
         DialogBuilder title(String t) { title = t; return this; }
@@ -384,6 +384,9 @@ final class Ui {
         DialogBuilder positiveDisabled(BooleanExpression when) { positiveDisabled = when; return this; }
         /** The positive button runs this and leaves the dialog up: it dismisses itself once done (a lookup, say). */
         DialogBuilder keepOpen(Runnable action) { keepOpen = action; return this; }
+
+        /** Escape or a click outside runs this instead of the negative button's action. */
+        DialogBuilder onDismiss(Runnable action) { onDismiss = action; return this; }
 
         Modal show() {
             VBox card = new VBox();
@@ -509,7 +512,7 @@ final class Ui {
                 card.getChildren().add(gap(list ? 12 : 24));
             }
 
-            Modal m = present(card, Pos.CENTER, true, onNegative);
+            Modal m = present(card, Pos.CENTER, true, onDismiss != null ? onDismiss : onNegative);
             self[0] = m;
             popIn(m, card);
             return m;
@@ -861,6 +864,19 @@ final class Ui {
         out.setOnFinished(e -> unparent(bar));
         out.play();
         if (done != null) done.accept(byAction);
+    }
+
+    /** Puts {@code node} in the bottom right corner of the current window, above the round buttons there. */
+    static void corner(Node node) {
+        if (node.getParent() == layer) return;
+        unparent(node);
+        StackPane.setAlignment(node, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(node, new Insets(0, 24, 96, 24));
+        layer.getChildren().add(0, node); // Under any dialog.
+    }
+
+    static void uncorner(Node node) {
+        unparent(node);
     }
 
     /** A short message that comes and goes by itself. */

@@ -135,8 +135,8 @@ final class Palette {
             items.add(new Item("Theme", "Theme: " + Theme.MODE_NAMES[i], on ? "In use" : "Colours", Icons.PALETTE, "tile_purple",
                     "appearance dark light colour color", 0, () -> Theme.setMode(mode)));
         }
-        items.add(new Item("Other", "Account", Account.signedIn() ? "Profile, sync, sign out" : "Sign in to sync your notes",
-                Icons.PERSON, "brand_yellow", "sign in profile sync", 0, () -> go(main, () -> NotesApp.open(new AccountView()))));
+        items.add(new Item("Other", "Settings", Account.signedIn() ? "Account, sync, theme, updates" : "Sign in to sync your notes",
+                Icons.PERSON, "brand_yellow", "account sign in out profile sync options preferences", 0, () -> go(main, () -> NotesApp.open(new AccountView()))));
         items.add(new Item("Other", "Import notes…", "From Google Keep, Apple Notes or Markdown", Icons.SAVE, "tile_blue",
                 "keep apple obsidian markdown takeout", 0, ImportExport::chooseImport));
         items.add(new Item("Other", "Export all notes…", "A zip of Markdown", Icons.SAVE, "tile_blue",

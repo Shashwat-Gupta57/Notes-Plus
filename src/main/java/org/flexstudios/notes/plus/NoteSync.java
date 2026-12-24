@@ -45,7 +45,7 @@ import java.util.stream.Stream;
  *       the REST form of the phone's transaction). Otherwise both sides changed: the server's
  *       version replaces the note and ours is kept beside it as a "conflict" copy.</li>
  *   <li>Pull only overwrites notes with no unpushed edits.</li>
- *   <li>A note open in an editor ({@link #OPEN}) is neither pushed nor overwritten.</li>
+ *   <li>A note open in an editor ({@link #OPEN}) is pushed with its files, but never overwritten.</li>
  *   <li>Deletes are tombstones ({@code deleted: true}), kept 30 days so every device hears.</li>
  * </ul>
  *
@@ -380,6 +380,13 @@ final class NoteSync {
                     store.purge(local.getId());
                     return true;
                 }
+                if (remote.rev > local.getRev() && !local.isDirty() && sameContent(local, remote)) {
+                    // Only its files changed (they went up after the words): known here at once, so they come down.
+                    local.setRev(remote.rev);
+                    local.setMedia(remote.media);
+                    store.update(local);
+                    return true;
+                }
                 if (remote.rev > local.getRev() && !sameContent(local, remote)) {
                     NoteEditor ed = NotesApp.findOpenEditor(local.getId());
                     boolean modified = ed != null && ed.isModified();
@@ -696,14 +703,33 @@ final class NoteSync {
                 || (note.getContent() != null && note.getContent().contains(name));
     }
 
-    /** Uploads files the note uses that Drive doesn't have yet; drops ones it no longer uses. */
+    /** Files of this note that are only on this computer: named by it, not on Drive yet. */
+    static boolean filesWaiting(NoteEntity note) {
+        JSONObject manifest = json(note.getMedia());
+        for (Path f : attachments(note)) {
+            String name = f.getFileName().toString();
+            if (uses(note, name) && !manifest.has(name)) return true;
+        }
+        return false;
+    }
+
+    /** Uploads files the notes use that Drive doesn't have yet; drops ones they no longer use. */
     private static void uploadAttachments(String uid, Drive drive) throws IOException {
-        NoteStore store = NoteStore.get();
-        String root = null;
-        for (NoteEntity note : store.notesOf(uid)) {
-            if (note.isDeleted() || OPEN.contains(note.getId()) || note.isReceived()) continue;
-            JSONObject manifest = json(note.getMedia());
-            boolean changed = false;
+        for (NoteEntity note : NoteStore.get().notesOf(uid)) {
+            if (note.isDeleted() || note.isReceived()) continue;
+            try {
+                uploadAttachments(note, drive);
+            } catch (Drive.RefusedException e) {
+                // One file Drive won't have doesn't hold back every other note's.
+                LOG.log(System.Logger.Level.WARNING, "A note's files wait for the next sync", e);
+            }
+        }
+    }
+
+    private static void uploadAttachments(NoteEntity note, Drive drive) throws IOException {
+        JSONObject manifest = json(note.getMedia());
+        boolean changed = false;
+        try {
             for (Path file : attachments(note)) {
                 String name = file.getFileName().toString();
                 if (!uses(note, name) || manifest.has(name)) continue;
@@ -715,17 +741,17 @@ final class NoteSync {
                     meta.id = ChatMedia.upload(drive, tag);
                     manifest.put(name, new JSONObject().put("driveId", meta.id).put("key", meta.key)
                             .put("size", Files.size(file)).put("mime", mimeOf(name)));
-                    changed = true;
-                    continue;
+                } else {
+                    String folder = drive.folder(note.getUuid(), drive.attachmentsRoot());
+                    String mime = mimeOf(name);
+                    String id = drive.putFile(file, name, mime, folder);
+                    manifest.put(name, describe(file, mime).put("driveId", id));
                 }
-                if (root == null) root = drive.attachmentsRoot();
-                String folder = drive.folder(note.getUuid(), root);
-                String mime = mimeOf(name);
-                String id = drive.putFile(file, name, mime, folder);
-                manifest.put(name, describe(file, mime).put("driveId", id));
                 changed = true;
+                Prefs.put(PREF_DRIVE_ERROR, null); // It works (again).
             }
-            for (Iterator<String> it = manifest.keys(); it.hasNext(); ) {
+            // While it's open, a picture taken out may still come back (undo): tidied once it's closed.
+            for (Iterator<String> it = manifest.keys(); !OPEN.contains(note.getId()) && it.hasNext(); ) {
                 String name = it.next();
                 if (uses(note, name)) continue;
                 JSONObject gone = manifest.optJSONObject(name);
@@ -740,7 +766,9 @@ final class NoteSync {
                 it.remove();
                 changed = true;
             }
-            if (changed) store.setMedia(note.getId(), manifest.toString());
+        } finally {
+            // What made it is remembered even when the next one failed, or it would go up twice.
+            if (changed) NoteStore.get().setMedia(note.getId(), manifest.toString());
         }
     }
 
@@ -751,7 +779,7 @@ final class NoteSync {
      */
     private static void downloadAttachments(String uid, Drive drive) throws IOException {
         for (NoteEntity note : NoteStore.get().notesOf(uid)) {
-            if (note.isDeleted() || OPEN.contains(note.getId()) || note.getMedia() == null) continue;
+            if (note.isDeleted() || note.getMedia() == null) continue;
             JSONObject manifest = json(note.getMedia());
             Path dir = null;
             boolean fetched = false;
@@ -763,18 +791,30 @@ final class NoteSync {
                 if (dir == null) dir = NoteData.dir(note.getId());
                 Path target = dir.resolve(name);
                 if (Files.exists(target) && Files.size(target) == entry.optLong("size", Files.size(target))) continue;
-                if (keyed) {
-                    ChatMedia.Meta meta = ChatMedia.Meta.parse(new JSONObject().put("id", entry.optString("driveId"))
-                            .put("key", entry.optString("key")).put("mime", entry.optString("mime")).toString());
-                    if (meta == null) continue;
-                    ChatMedia.decryptTo(groupTag(note.getUuid(), name), meta, target);
-                } else {
-                    drive.download(entry.optString("driveId"), target);
+                try {
+                    if (keyed) {
+                        ChatMedia.Meta meta = ChatMedia.Meta.parse(new JSONObject().put("id", entry.optString("driveId"))
+                                .put("key", entry.optString("key")).put("mime", entry.optString("mime")).toString());
+                        if (meta == null) continue;
+                        ChatMedia.decryptTo(groupTag(note.getUuid(), name), meta, target);
+                    } else {
+                        drive.download(entry.optString("driveId"), target);
+                        Prefs.put(PREF_DRIVE_ERROR, null); // It works (again).
+                    }
+                } catch (Drive.RefusedException e) {
+                    LOG.log(System.Logger.Level.WARNING, "One file isn't there; the others still come", e);
+                    continue;
                 }
                 fetched = true;
             }
-            // The grid shows the pictures as soon as they are here.
-            if (fetched) NoteStore.get().notifyChanged();
+            if (!fetched) continue;
+            // The grid shows the pictures as soon as they are here, and so does the note if it's open.
+            NoteStore.get().notifyChanged();
+            int id = note.getId();
+            Platform.runLater(() -> {
+                NoteEditor open = NotesApp.findOpenEditor(id);
+                if (open != null) open.filesArrived();
+            });
         }
     }
 
@@ -858,8 +898,15 @@ final class NoteSync {
         LOG.log(System.Logger.Level.WARNING, "Drive attachments failed", e);
         String message = e instanceof Drive.AuthException ? "Google Drive needs reconnecting"
                 : e instanceof Drive.QuotaException ? "Google Drive is full" : null;
-        if (message != null) Prefs.put(PREF_DRIVE_ERROR, message);
+        if (message == null) return;
+        Prefs.put(PREF_DRIVE_ERROR, message);
+        if (driveErrorShown) return;
+        driveErrorShown = true; // Once per run; the Account screen and the notes themselves keep saying it.
+        Platform.runLater(() -> Ui.snackbar(message + ": pictures and recordings aren't syncing", Ui.LONG,
+                "Fix", () -> NotesApp.open(new AccountView(AccountView.SYNC)), null));
     }
+
+    private static boolean driveErrorShown;
 
     // ============================================================ tombstones
 

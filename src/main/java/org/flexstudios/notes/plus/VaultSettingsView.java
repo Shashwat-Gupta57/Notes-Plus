@@ -3,12 +3,9 @@ package org.flexstudios.notes.plus;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -23,39 +20,25 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * The vault's settings, the phone's GallerySettingsActivity without its backup half (that
- * comes later on the desktop): change lock, auto-lock, screenshots; the vaults themselves
- * (main vault only); and the vault's and the lock screen's wallpapers.
+ * The vault's settings, the phone's GallerySettingsActivity: change lock, auto-lock, screenshots;
+ * the vaults themselves, which of them sync, Drive and backup files (main vault only); and the
+ * vault's and the lock screen's wallpapers.
  */
 final class VaultSettingsView extends Screen {
 
     private final int vaultId;
-    private final BorderPane root = new BorderPane();
-    private final VBox column = new VBox();
-    private final VBox vaultRows = new VBox();
+    private final SettingsPane root = new SettingsPane(null);
+    private final VBox vaultRows = new VBox(), syncRows = new VBox();
     private VaultStore.Vault vault;
 
     VaultSettingsView(int vaultId) {
         this.vaultId = vaultId;
-        root.setStyle("-fx-background-color: " + Theme.ref("gallery_background") + ";");
-        HBox toolbar = new HBox(Ui.iconButton(Icons.ARROW_BACK, "text_primary", "Back (Esc)", NotesApp::back),
-                Ui.label("Settings", 22));
-        toolbar.getStyleClass().add("toolbar");
-        toolbar.setSpacing(8);
-        root.setTop(toolbar);
-        column.setMaxWidth(560);
-        column.setPadding(new Insets(0, 0, 32, 0));
-        StackPane page = new StackPane(column);
-        StackPane.setAlignment(column, Pos.TOP_CENTER);
-        ScrollPane scroll = new ScrollPane(page);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        root.setCenter(scroll);
         VaultStore.load(s -> s.vault(vaultId), v -> {
             vault = v;
             build();
@@ -68,26 +51,92 @@ final class VaultSettingsView extends Screen {
     }
 
     private void build() {
-        column.getChildren().clear();
         if (vault == null) return;
-        boolean main = vault.main;
+        List<SettingsPane.Category> all = new ArrayList<>();
+        all.add(new SettingsPane.Category("Security", Icons.LOCK, "tile_blue", this::security));
+        if (vault.main) {
+            all.add(new SettingsPane.Category("Vaults", Icons.FOLDER, "tile_green", this::vaults));
+            all.add(new SettingsPane.Category("Sync", Icons.CLOUD, "tile_teal", this::sync));
+            all.add(new SettingsPane.Category("Backup file", Icons.SAVE, "tile_orange", this::backupFile));
+        }
+        all.add(new SettingsPane.Category("Appearance", Icons.PALETTE, "tile_purple", this::appearance));
+        root.show(all);
+    }
 
-        column.getChildren().addAll(header("Security"), card(
-                row(Icons.LOCK, "tile_blue", main ? "Change main vault lock" : "Change lock",
+    private List<Node> security() {
+        return List.of(card(
+                row(Icons.LOCK, "tile_blue", vault.main ? "Change main vault lock" : "Change lock",
                         "PIN, password or pattern for this vault", chevron(), () -> editVault(vault)),
                 row(Icons.INFO, "tile_orange", "Auto-lock", "Lock the vault after you leave it", autoLock(), null),
                 row(Icons.PHOTO, "tile_purple", "Allow screenshots",
                         "Off: these screens can't be captured, recorded or shared", toggle(Vault.screenshotsAllowed(),
                                 Vault::setScreenshotsAllowed), null)));
+    }
 
-        if (main) {
-            column.getChildren().addAll(header("Vaults"), card(vaultRows,
-                    row(Icons.ADD, "tile_green", "New vault", "A separate space with its own lock", null, () -> editVault(null))),
-                    footer("Each vault opens with its own lock from the same secret gesture."));
-            loadVaults();
+    private List<Node> vaults() {
+        loadVaults();
+        return List.of(card(vaultRows,
+                        row(Icons.ADD, "tile_green", "New vault", "A separate space with its own lock", null, () -> editVault(null))),
+                footer("Each vault opens with its own lock from the same secret gesture."));
+    }
+
+    private List<Node> sync() {
+        List<Node> page = new ArrayList<>();
+        if (CloudBackup.connected()) {
+            long last = CloudBackup.lastBackup();
+            String email = CloudBackup.email();
+            page.add(header("Google Drive"));
+            page.add(card(
+                    row(Icons.CLOUD, "tile_teal", "Sync now", "Brings down what the backup has, then backs up what's new here",
+                            chevron(), () -> BackupFlows.driveSync(null, this::build)),
+                    row(Icons.CLOUD, "tile_blue", "Back up now", last == 0 ? "Not backed up from this computer yet"
+                                    : "Last backup " + new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())
+                                    .format(new java.util.Date(last)),
+                            chevron(), () -> BackupFlows.driveBackup(null, this::build)),
+                    row(Icons.SAVE, "tile_green", "Restore from Drive", "Pick a restore point, from here or the phone",
+                            chevron(), () -> BackupFlows.driveRestore(null, this::build)),
+                    row(Icons.PERSON, "tile_gray", "Google account", email == null || email.isEmpty() ? "Connected" : email,
+                            chevron(), () -> BackupFlows.driveAccount(this::build))));
+            page.add(footer("Only new items are uploaded. Drive holds them encrypted, in the same backup as the phone's."));
+        } else {
+            page.add(header("Google Drive"));
+            page.add(card(row(Icons.CLOUD, "tile_blue", "Connect Google Drive", "Back up to Drive and restore from it, with the phone",
+                    chevron(), () -> BackupFlows.driveConnect(this::build))));
+            page.add(footer("Use the Google account the phone's vault backs up to, and both share one backup."));
         }
+        loadVaults();
+        page.add(header("Vaults that sync"));
+        page.add(card(syncRows));
+        page.add(footer("This computer's own choice. A vault that's off stays here: it isn't backed up to Drive and nothing "
+                + "is brought down for it."));
+        if (CloudBackup.connected()) {
+            page.add(header("Options"));
+            page.add(card(
+                    row(Icons.TIMER, "tile_orange", "Sync when unlocked", "At the first unlock each time Notes+ starts",
+                            toggle("true".equals(Prefs.get(CloudBackup.PREF_SYNC_ON_START)),
+                                    on -> Prefs.put(CloudBackup.PREF_SYNC_ON_START, String.valueOf(on))), null),
+                    row(Icons.LOCK, "tile_purple", "Sync vault locks across devices",
+                            "On: a lock changed on any device with this on becomes the lock everywhere. Off: this computer's locks are its own",
+                            toggle(CloudBackup.syncLocks(), on -> Prefs.put(CloudBackup.PREF_SYNC_LOCKS, String.valueOf(on))), null)));
+        }
+        return page;
+    }
 
-        column.getChildren().addAll(header("Appearance"), card(
+    private List<Node> backupFile() {
+        return List.of(card(
+                row(Icons.SAVE, "tile_blue", "Save a backup file", "One encrypted .bak to keep, or to open on another device",
+                        chevron(), BackupFlows::save),
+                row(Icons.CLOUD, "tile_green", "Restore", "From a .bak file, made here or on the phone", chevron(),
+                        () -> BackupFlows.restore(() -> { })),
+                row(Icons.CHECK, "tile_teal", "Check a backup file", "Reads it end to end and confirms it will restore",
+                        chevron(), BackupFlows::check),
+                row(Icons.LOCK, "tile_orange", "Backup lock", BackupFlows.hasPassword()
+                                ? "On: only it opens new backups, on Drive too" : "Off: backups open with your main vault lock",
+                        chevron(), () -> BackupFlows.password(this::build))));
+    }
+
+    private List<Node> appearance() {
+        return List.of(card(
                 wallpaperRow("Vault wallpaper", "Behind this vault's gallery", (type, value) -> {
                     vault.bgType = type;
                     vault.bgValue = value;
@@ -100,53 +149,6 @@ final class VaultSettingsView extends Screen {
                     Ui.toast("Lock screen background updated");
                 }, "bg_lock"),
                 lockOptions()));
-        if (main) {
-            column.getChildren().addAll(header("Backup file"), card(
-                    row(Icons.SAVE, "tile_blue", "Save a backup file", "One encrypted .bak to keep, or to open on another device",
-                            chevron(), BackupFlows::save),
-                    row(Icons.CLOUD, "tile_green", "Restore", "From a .bak file, made here or on the phone", chevron(),
-                            () -> BackupFlows.restore(() -> { })),
-                    row(Icons.CHECK, "tile_teal", "Check a backup file", "Reads it end to end and confirms it will restore",
-                            chevron(), BackupFlows::check),
-                    row(Icons.LOCK, "tile_orange", "Backup lock", BackupFlows.hasPassword()
-                                    ? "On: only it opens new backups" : "Off: backups open with your main vault lock",
-                            chevron(), () -> BackupFlows.password(this::build))));
-            if (CloudBackup.connected()) {
-                long last = CloudBackup.lastBackup();
-                String email = CloudBackup.email();
-                boolean onStart = "true".equals(Prefs.get(CloudBackup.PREF_SYNC_ON_START));
-                column.getChildren().addAll(header("Google Drive"), card(
-                        row(Icons.CLOUD, "tile_teal", "Sync now", "Brings down what the backup has, then backs up what's new here",
-                                chevron(), () -> BackupFlows.driveSync(null, this::build)),
-                        row(Icons.TIMER, "tile_orange", "Sync when unlocked", onStart
-                                        ? "On: at the first unlock each time Notes+ starts" : "Off",
-                                chevron(), () -> {
-                                    Prefs.put(CloudBackup.PREF_SYNC_ON_START, String.valueOf(!onStart));
-                                    build();
-                                }),
-                        row(Icons.LOCK, "tile_purple", "Sync vault locks across devices", CloudBackup.syncLocks()
-                                        ? "On: a lock changed on any device with this on becomes the lock everywhere"
-                                        : "Off: this computer's locks are its own",
-                                chevron(), () -> {
-                                    Prefs.put(CloudBackup.PREF_SYNC_LOCKS, String.valueOf(!CloudBackup.syncLocks()));
-                                    build();
-                                }),
-                        row(Icons.CLOUD, "tile_blue", "Back up now", last == 0 ? "Not backed up from this computer yet"
-                                        : "Last backup " + new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())
-                                        .format(new java.util.Date(last)),
-                                chevron(), () -> BackupFlows.driveBackup(null, this::build)),
-                        row(Icons.SAVE, "tile_green", "Restore from Drive", "Pick a restore point, from here or the phone",
-                                chevron(), () -> BackupFlows.driveRestore(null, this::build)),
-                        row(Icons.PERSON, "tile_gray", "Google account", email == null || email.isEmpty() ? "Connected" : email,
-                                chevron(), () -> BackupFlows.driveAccount(this::build))),
-                        footer("Only new items are uploaded. Drive holds them encrypted, in the same backup as the phone's."));
-            } else {
-                column.getChildren().addAll(header("Google Drive"), card(
-                        row(Icons.CLOUD, "tile_blue", "Connect Google Drive", "Back up to Drive and restore from it, with the phone",
-                                chevron(), () -> BackupFlows.driveConnect(this::build))),
-                        footer("Use the Google account the phone's vault backs up to, and both share one backup."));
-            }
-        }
     }
 
     // ============================================================ security
@@ -218,6 +220,7 @@ final class VaultSettingsView extends Screen {
             @SuppressWarnings("unchecked") List<VaultStore.Vault> all = (List<VaultStore.Vault>) r[0];
             int[] counts = (int[]) r[1];
             vaultRows.getChildren().clear();
+            syncRows.getChildren().clear();
             for (int i = 0; i < all.size(); i++) {
                 VaultStore.Vault v = all.get(i);
                 String sub = LockInput.label(v.lockType) + "  ·  " + counts[i] + (counts[i] == 1 ? " item" : " items")
@@ -225,6 +228,13 @@ final class VaultSettingsView extends Screen {
                 Node end = v.main ? chevron() : Ui.iconButton(Icons.DELETE, 40, 20, "text_secondary", "Delete vault", () -> deleteVault(v));
                 if (!vaultRows.getChildren().isEmpty()) vaultRows.getChildren().add(divider());
                 vaultRows.getChildren().add(row(Icons.LOCK, v.main ? "tile_blue" : "tile_gray", v.name, sub, end, () -> editVault(v)));
+                boolean synced = !LocalVaults.contains(v.uuid);
+                Node sw = v.main ? null : toggle(synced, on -> { });
+                if (sw != null) sw.setMouseTransparent(true); // The row asks first; the switch follows what was chosen.
+                if (!syncRows.getChildren().isEmpty()) syncRows.getChildren().add(divider());
+                syncRows.getChildren().add(row(Icons.LOCK, v.main ? "tile_blue" : "tile_gray", v.name,
+                        v.main ? "The main vault always syncs" : synced ? "Syncs" : "Only on this computer",
+                        sw, v.main ? null : () -> localOnly(v)));
             }
         });
     }
@@ -250,9 +260,6 @@ final class VaultSettingsView extends Screen {
         slot.getChildren().setAll(inputs[start]);
         VBox box = new VBox(12, name, tabs, slot);
         Ui.DialogBuilder dialog = Ui.dialog().title(creating ? "New Secret Vault" : "Edit Vault Settings").content(box).width(460);
-        if (!creating && !v.main) {
-            dialog.neutral(LocalVaults.contains(v.uuid) ? "Sync this vault…" : "Only on this computer…", () -> localOnly(v));
-        }
         dialog.positive(creating ? "Create" : "Save", () -> {
                     LockInput input = inputs[tabs.selected.get()];
                     String value = input.value();

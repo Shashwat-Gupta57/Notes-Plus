@@ -112,7 +112,7 @@ final class ChatUi {
         Ui.dialog().title("Connect Google Drive first")
                 .message("Photos, videos, voice messages and backgrounds are encrypted and stored in your own Google Drive. "
                         + "Connect it in your Notes+ account.")
-                .positive("Open account", () -> NotesApp.open(new AccountView()))
+                .positive("Open account", () -> NotesApp.open(new AccountView(AccountView.SYNC)))
                 .negative("Not now", null).width(440).show();
         return true;
     }

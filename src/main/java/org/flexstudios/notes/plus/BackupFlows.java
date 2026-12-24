@@ -5,6 +5,7 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
@@ -21,8 +22,8 @@ import java.util.function.Consumer;
 /**
  * The backup questions and progress, shared by the vault's settings and the first run: save a
  * .bak, restore one (asking for the lock that opens it), check one, and the backup password.
- * Jobs run on their own thread with a progress dialog and Cancel; the vault doesn't auto-lock
- * while one runs.
+ * Jobs run on their own thread, one at a time, with a progress dialog, Cancel, and "Do in
+ * background", which leaves a label in the corner. The vault doesn't auto-lock behind the dialog.
  */
 final class BackupFlows {
 
@@ -42,69 +43,158 @@ final class BackupFlows {
 
     /** As above; {@code wrongPassword} runs instead when the password didn't open the backup. */
     static void run(String title, Job job, Consumer<Backup.Result> done, Runnable wrongPassword) {
-        ProgressBar bar = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
-        bar.setMaxWidth(Double.MAX_VALUE);
-        bar.getStyleClass().add("linear-busy");
-        Label status = Ui.label("Starting…", 14, "secondary");
-        VBox box = new VBox(12, status, bar);
-        AtomicBoolean cancelled = new AtomicBoolean();
-        Ui.Modal dialog = Ui.dialog().title(title).content(box).width(420)
-                .negative("Cancel", () -> cancelled.set(true)).show();
-        Vault.busy(true);
-        Thread worker = new Thread(() -> {
-            Backup.Result result = null;
-            String error = null;
-            try {
-                result = job.run(new Backup.Progress() {
-                    private long last;
+        if (running != null) {
+            running.show();
+            Ui.toast("One at a time: this one is still running");
+            return;
+        }
+        running = new Running(title, done, wrongPassword);
+        running.start(job);
+    }
 
-                    @Override
-                    public void update(long done, long total, String message) {
-                        long now = System.nanoTime();
-                        if (now - last < 80_000_000L && done < total) return;
-                        last = now;
-                        double p = total > 0 ? (double) done / total : ProgressBar.INDETERMINATE_PROGRESS;
-                        String text = message + (total > 0 ? "  ·  " + ViewerView.bytes(done) + " of " + ViewerView.bytes(total) : "");
-                        Platform.runLater(() -> {
-                            bar.setProgress(p);
-                            status.setText(text);
-                        });
-                    }
+    /** The vault's screens closed: what's left of its job is a label that doesn't say what it is. */
+    static void vaultClosed() {
+        if (running != null) running.background();
+    }
 
-                    @Override
-                    public boolean stopped() {
-                        return cancelled.get();
-                    }
-                });
-            } catch (java.util.concurrent.CancellationException e) {
-                error = "";
-            } catch (Backup.WrongPassword e) {
-                error = "WRONG";
-                lastWhy = e.getMessage() != null && e.getMessage().startsWith("This backup") ? e.getMessage() : null;
-            } catch (Exception e) {
-                System.getLogger("Backup").log(System.Logger.Level.WARNING, title + " failed", e);
-                error = e.getMessage() == null ? "Something went wrong" : e.getMessage();
-            }
-            Backup.Result r = result;
-            String err = error;
-            Platform.runLater(() -> {
-                Vault.busy(false);
-                dialog.dismiss();
-                if ("WRONG".equals(err) && wrongPassword != null) {
-                    wrongPassword.run();
-                    return;
-                }
-                if (err != null) {
-                    String text = "WRONG".equals(err) ? "That password doesn't open this backup" : err;
-                    if (!text.isEmpty()) Ui.dialog().title(title + " failed").message(text).positive("OK", null).show();
-                    done.accept(null);
-                    return;
-                }
-                done.accept(r);
+    private static Running running;
+
+    /** One job: its dialog, or, once sent to the background, its label in the corner. */
+    private static final class Running {
+        private final String title;
+        private final Consumer<Backup.Result> done;
+        private final Runnable wrongPassword;
+        private final int vault = Vault.openId();
+        private final AtomicBoolean cancelled = new AtomicBoolean();
+        private final ProgressBar bar = bar(), smallBar = bar();
+        private final Label status = Ui.label("Starting…", 14, "secondary"), name = new Label();
+        private final VBox label = new VBox(8, name, smallBar);
+        private Ui.Modal dialog;
+
+        Running(String title, Consumer<Backup.Result> done, Runnable wrongPassword) {
+            this.title = title;
+            this.done = done;
+            this.wrongPassword = wrongPassword;
+            label.getStyleClass().add("job-label");
+            label.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+            label.setOnMouseClicked(e -> {
+                if (atHome()) show();
             });
-        }, "notes-backup");
-        worker.setDaemon(true);
-        worker.start();
+        }
+
+        private static ProgressBar bar() {
+            ProgressBar b = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.getStyleClass().add("linear-busy");
+            return b;
+        }
+
+        /** The vault it was started from is the one open: anywhere else, nothing says what it is. */
+        private boolean atHome() {
+            return Vault.openId() == vault;
+        }
+
+        void show() {
+            if (dialog != null) return;
+            Ui.uncorner(label);
+            Vault.busy(true);
+            Ui.DialogBuilder d = Ui.dialog().title(title).content(new VBox(12, status, bar)).width(420)
+                    .negative("Cancel", () -> {
+                        cancelled.set(true);
+                        background(); // Until it has really stopped.
+                    });
+            // The first run has nothing behind its dialog to go back to.
+            if (vault >= 0) d.positive("Do in background", this::background).onDismiss(this::background);
+            dialog = d.show();
+        }
+
+        void background() {
+            if (dialog == null) return;
+            dialog.dismiss();
+            dialog = null;
+            Vault.busy(false);
+            if (vault >= 0) place();
+        }
+
+        private void place() {
+            name.setText(cancelled.get() ? "Stopping…" : atHome() ? title : "Finishing up…");
+            Ui.corner(label);
+        }
+
+        void start(Job job) {
+            Vault.working(true);
+            show();
+            Thread worker = new Thread(() -> {
+                Backup.Result result = null;
+                String error = null;
+                try {
+                    result = job.run(new Backup.Progress() {
+                        private long last;
+
+                        @Override
+                        public void update(long done, long total, String message) {
+                            long now = System.nanoTime();
+                            if (now - last < 80_000_000L && done < total) return;
+                            last = now;
+                            double p = total > 0 ? (double) done / total : ProgressBar.INDETERMINATE_PROGRESS;
+                            String text = message + (total > 0 ? "  ·  " + ViewerView.bytes(done) + " of " + ViewerView.bytes(total) : "");
+                            Platform.runLater(() -> {
+                                if (running != Running.this) return;
+                                bar.setProgress(p);
+                                smallBar.setProgress(p);
+                                status.setText(text);
+                                if (dialog == null && vault >= 0) place(); // Follows the window in use.
+                            });
+                        }
+
+                        @Override
+                        public boolean stopped() {
+                            return cancelled.get();
+                        }
+                    });
+                } catch (java.util.concurrent.CancellationException e) {
+                    error = "";
+                } catch (Backup.WrongPassword e) {
+                    error = "WRONG";
+                    lastWhy = e.getMessage() != null && e.getMessage().startsWith("This backup") ? e.getMessage() : null;
+                } catch (Exception e) {
+                    System.getLogger("Backup").log(System.Logger.Level.WARNING, title + " failed", e);
+                    error = e.getMessage() == null ? "Something went wrong" : e.getMessage();
+                }
+                Backup.Result r = result;
+                String err = error;
+                Platform.runLater(() -> finished(r, err));
+            }, "notes-backup");
+            worker.setDaemon(true);
+            worker.start();
+        }
+
+        private void finished(Backup.Result r, String err) {
+            running = null;
+            if (dialog != null) {
+                dialog.dismiss();
+                dialog = null;
+                Vault.busy(false);
+            }
+            Ui.uncorner(label);
+            Vault.working(false);
+            if (!atHome()) {
+                if (err == null) Ui.toast("Finished");
+                else if (!err.isEmpty()) Ui.toast("Couldn't finish");
+                return;
+            }
+            if ("WRONG".equals(err) && wrongPassword != null) {
+                wrongPassword.run();
+                return;
+            }
+            if (err != null) {
+                String text = "WRONG".equals(err) ? "That password doesn't open this backup" : err;
+                if (!text.isEmpty()) Ui.dialog().title(title + " failed").message(text).positive("OK", null).show();
+                done.accept(null);
+                return;
+            }
+            done.accept(r);
+        }
     }
 
     // ================================================================== save

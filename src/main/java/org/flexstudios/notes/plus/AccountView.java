@@ -7,13 +7,11 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextArea;
 import org.json.JSONObject;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -21,19 +19,25 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
+
+import static org.flexstudios.notes.plus.VaultSettingsView.card;
+import static org.flexstudios.notes.plus.VaultSettingsView.chevron;
 
 /**
  * The notes account: sign in (Google or email), verify an email, then a profile with sync
  * status, the Drive connection for attachments, username, sign out and delete. The phone's
- * AccountActivity, panel for panel.
+ * AccountActivity. Around it, the settings of the whole app, by category.
  *
  * All auth goes through {@link Account}; this screen only shows state and asks questions.
  */
 final class AccountView extends Screen {
 
-    private final BorderPane root = new BorderPane();
-    private final VBox column = new VBox();
+    static final String SYNC = "Sync";
+
+    private final SettingsPane root;
     private final ProgressBar progress = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
     private final Ui.Field email = new Ui.Field("Email", null);
     private final Ui.Field password = new Ui.Field("Password", null, true);
@@ -45,24 +49,17 @@ final class AccountView extends Screen {
     private final Label syncStatus = Ui.label("", 13, "secondary"), driveStatus = Ui.label("", 13, "secondary");
 
     AccountView() {
-        root.setStyle("-fx-background-color: " + Theme.ref("gallery_background") + ";");
-        HBox toolbar = new HBox(Ui.iconButton(Icons.ARROW_BACK, "text_primary", "Back (Esc)", NotesApp::back),
-                Ui.label("Account", 22));
-        toolbar.getStyleClass().add("toolbar");
-        toolbar.setSpacing(8);
+        this(null);
+    }
+
+    /** {@code category}: the one to open on ({@link #SYNC}), or null for the account. */
+    AccountView(String category) {
+        root = new SettingsPane(category);
         progress.getStyleClass().add("linear-busy");
         progress.setMaxWidth(Double.MAX_VALUE);
         progress.setPrefHeight(4);
         progress.setVisible(false);
-        root.setTop(new VBox(toolbar, progress));
-
-        column.setMaxWidth(520);
-        StackPane page = new StackPane(column);
-        StackPane.setAlignment(column, Pos.TOP_CENTER);
-        ScrollPane scroll = new ScrollPane(page);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        root.setCenter(scroll);
+        root.setTop(new VBox(root.getTop(), progress));
 
         email.getStyleClass().add("on-page");
         password.getStyleClass().add("on-page");
@@ -93,32 +90,52 @@ final class AccountView extends Screen {
 
     private void refresh() {
         busy(false);
-        column.getChildren().clear();
-        if (!Account.signedIn()) column.getChildren().add(signInPanel());
-        else if (Account.uid() == null) column.getChildren().add(verifyPanel());
-        else column.getChildren().add(accountPanel());
-        column.getChildren().add(appSection());
+        List<SettingsPane.Category> all = new ArrayList<>();
+        all.add(new SettingsPane.Category("Account", Icons.PERSON, "tile_orange", () -> List.of(
+                !Account.signedIn() ? signInPanel() : Account.uid() == null ? verifyPanel() : accountPanel())));
+        if (Account.uid() != null) all.add(new SettingsPane.Category(SYNC, Icons.CLOUD, "tile_blue", this::syncPage));
+        all.add(new SettingsPane.Category("Appearance", Icons.PALETTE, "tile_purple", this::appearancePage));
+        all.add(new SettingsPane.Category("Notes", Icons.NOTE_TEXT, "tile_green", this::notesPage));
+        all.add(new SettingsPane.Category("Updates and about", Icons.INFO, "tile_gray", this::aboutPage));
+        root.show(all);
     }
 
-    /** Updates and About: in every state, signed in or not. */
-    private Node appSection() {
-        Label updateStatus = Ui.label("You're on " + Updates.VERSION, 13, "secondary");
-        Label lockTime = Ui.label(lockTimeLabel(NoteLock.timeoutMinutes()), 13, "secondary");
+    private List<Node> syncPage() {
+        showSyncStatus();
+        showDriveStatus();
+        return List.of(card(
+                        row(Icons.CLOUD, "tile_blue", "Notes", syncStatus, Ui.label("Sync now", 14, "medium"), () -> {
+                            NoteSync.schedule();
+                            Ui.toast("Syncing…");
+                        }),
+                        row(Icons.PHOTO, "tile_green", "Photos and recordings", driveStatus, chevron(), this::driveOptions)),
+                VaultSettingsView.footer("Your notes are stored in the Notes+ cloud and only your account can open them. "
+                        + "Photos and recordings stay in your own Google Drive, in a Notes-plus folder."));
+    }
+
+    private List<Node> appearancePage() {
         Label theme = Ui.label(themeLabel(), 13, "secondary");
-        VBox app = card(
-                row(Icons.SAVE, "tile_blue", "Import or export notes",
-                        Ui.label("From Google Keep, Apple Notes or Markdown; all notes to a zip", 13, "secondary"), chevron(),
-                        () -> Ui.dialog().title("Import or export notes").items(
-                                java.util.List.of("Import notes… (Google Keep, Apple Notes, Markdown)", "Export all notes (a zip of Markdown)"),
-                                java.util.List.of(ImportExport::chooseImport, ImportExport::chooseExport)).show()),
-                row(Icons.PALETTE, "tile_purple", "Theme", theme, chevron(), () -> chooseTheme(theme)),
+        return List.of(card(row(Icons.PALETTE, "tile_purple", "Theme", theme, chevron(), () -> chooseTheme(theme))));
+    }
+
+    private List<Node> notesPage() {
+        Label lockTime = Ui.label(lockTimeLabel(NoteLock.timeoutMinutes()), 13, "secondary");
+        return List.of(card(
                 row(Icons.LOCK, "tile_orange", "Locked notes", lockTime, chevron(), () -> chooseLockTime(lockTime)),
+                row(Icons.SAVE, "tile_blue", "Import notes", Ui.label("From Google Keep, Apple Notes or Markdown", 13, "secondary"),
+                        chevron(), ImportExport::chooseImport),
+                row(Icons.SAVE, "tile_green", "Export all notes", Ui.label("A zip of Markdown", 13, "secondary"),
+                        chevron(), ImportExport::chooseExport)));
+    }
+
+    private List<Node> aboutPage() {
+        Label updateStatus = Ui.label("You're on " + Updates.VERSION, 13, "secondary");
+        return List.of(card(
                 row(Icons.SAVE, "tile_green", "Check for updates", updateStatus, null, () -> checkForUpdate(updateStatus)),
                 row(Icons.INFO, "tile_orange", "Send Feedback & Review", Ui.label("Rate 5 stars or report bugs", 13, "secondary"), chevron(),
                         this::showFeedbackDialog),
                 row(Icons.INFO, "tile_gray", "About", Ui.label("Version " + Updates.VERSION, 13, "secondary"), null,
-                        AccountView::showAbout));
-        return new VBox(header("Notes+"), app);
+                        AccountView::showAbout)));
     }
 
     private static String themeLabel() {
@@ -277,12 +294,6 @@ final class AccountView extends Screen {
         handle.setAlignment(Pos.CENTER);
         Label username = Ui.label("", 13, "secondary");
 
-        VBox sync = card(
-                row(Icons.CLOUD, "tile_blue", "Notes", syncStatus, Ui.label("Sync now", 14, "medium"), () -> {
-                    NoteSync.schedule();
-                    Ui.toast("Syncing…");
-                }),
-                row(Icons.PHOTO, "tile_green", "Photos and recordings", driveStatus, chevron(), this::driveOptions));
         Label deleteTitle = Ui.label("Delete account", 16);
         deleteTitle.setStyle(deleteTitle.getStyle() + "-fx-text-fill: " + Theme.ref("destructive") + ";");
         VBox profileCard = card(
@@ -290,18 +301,9 @@ final class AccountView extends Screen {
                 row(Icons.ARROW_BACK, "tile_gray", "Sign out", Ui.label(Account.email(), 13, "secondary"), null, this::confirmSignOut),
                 rowWithTitle(Icons.DELETE, "destructive", deleteTitle, Ui.label("Removes everything stored online", 13, "secondary"),
                         null, this::confirmDelete));
-        Label footer = Ui.label("Your notes are stored in the Notes+ cloud and only your account can open them. "
-                + "Photos and recordings stay in your own Google Drive, in a Notes-plus folder.", 13, "secondary");
-        footer.getStyleClass().add("settings-footer");
-        footer.setWrapText(true);
-
-        p.getChildren().addAll(avatar, gap(14), name, gap(2), handle, header("Sync"), sync, header("Profile"), profileCard, footer);
-        VBox.setMargin(sync, new Insets(0, 16, 0, 16));
-        VBox.setMargin(profileCard, new Insets(0, 16, 0, 16));
+        p.getChildren().addAll(avatar, gap(14), name, gap(2), handle, gap(24), profileCard);
         p.setAlignment(Pos.TOP_CENTER);
 
-        showSyncStatus();
-        showDriveStatus();
         loadProfile(pr -> {
             name.setText(pr.displayName == null || pr.displayName.isEmpty()
                     ? (pr.username != null ? pr.username : pr.email) : pr.displayName);
@@ -677,32 +679,6 @@ final class AccountView extends Screen {
         Region r = new Region();
         r.setMinHeight(h);
         return r;
-    }
-
-    private static Label header(String text) {
-        Label l = new Label(text.toUpperCase());
-        l.getStyleClass().add("settings-header");
-        l.setMaxWidth(Double.MAX_VALUE);
-        return l;
-    }
-
-    private static VBox card(Node... rows) {
-        VBox card = new VBox();
-        card.getStyleClass().add("settings-card");
-        for (int i = 0; i < rows.length; i++) {
-            if (i > 0) {
-                Region divider = new Region();
-                divider.getStyleClass().add("settings-divider");
-                VBox.setMargin(divider, new Insets(0, 0, 0, 62));
-                card.getChildren().add(divider);
-            }
-            card.getChildren().add(rows[i]);
-        }
-        return card;
-    }
-
-    private static Node chevron() {
-        return Ui.icon(Icons.CHEVRON_RIGHT, 20, "text_secondary");
     }
 
     private static HBox row(Icons.Icon icon, String color, String title, Label subtitle, Node end, Runnable action) {

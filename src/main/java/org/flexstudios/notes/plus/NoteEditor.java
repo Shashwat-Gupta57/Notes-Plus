@@ -70,6 +70,23 @@ abstract class NoteEditor extends Screen {
         });
     }
 
+    /** "Synced", unless this note's pictures are stuck here because Drive isn't taking them. */
+    private void showSynced() {
+        syncStatus.set("Synced");
+        String problem = NoteSync.driveError();
+        if (problem == null || note == null || note.getId() <= 0) return;
+        int id = note.getId();
+        NoteStore.load(s -> {
+            NoteEntity n = s.byId(id);
+            return n != null && NoteSync.filesWaiting(n);
+        }, stuck -> {
+            if (stuck && "Synced".equals(syncStatus.get())) syncStatus.set("Synced, but not its pictures: " + problem);
+        });
+    }
+
+    /** Files of this note came down while it is open. FX thread. */
+    void filesArrived() {}
+
     void forceClose() {
         readOnly = true;
         inactivityTimer.stop();
@@ -131,9 +148,8 @@ abstract class NoteEditor extends Screen {
             }
         });
         NoteSync.SYNCING.addListener((o, was, is) -> {
-            if (was && !is && "Saved".equals(syncStatus.get())) {
-                syncStatus.set("Synced");
-            }
+            if (!was || is) return;
+            if ("Saved".equals(syncStatus.get()) || syncStatus.get().startsWith("Synced")) showSynced();
         });
         // The view's zoom follows every row as it is laid out (none of it is saved in the note).
         Runnable zoom = () -> {

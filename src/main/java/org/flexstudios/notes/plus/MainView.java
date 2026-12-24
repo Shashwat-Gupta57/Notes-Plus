@@ -368,7 +368,7 @@ final class MainView extends Screen {
 
     /** The account button: signed in, its photo (custom, else Google's); otherwise the person icon. */
     private Button accountButton() {
-        Button b = Ui.iconButton(Icons.PERSON, Account.signedIn() ? "brand_yellow" : "text_primary", "Account",
+        Button b = Ui.iconButton(Icons.PERSON, Account.signedIn() ? "brand_yellow" : "text_primary", "Account and settings",
                 () -> NotesApp.open(new AccountView()));
         if (Account.uid() == null) return b;
         Account.BG.execute(() -> {

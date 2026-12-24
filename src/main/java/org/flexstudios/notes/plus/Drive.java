@@ -29,12 +29,21 @@ final class Drive {
     static final String APP_FOLDER = "Notes-plus";
     static final String ATTACHMENTS = "Attachments";
     private static final String FOLDER_MIME = "application/vnd.google-apps.folder";
-    private static final String API = "https://www.googleapis.com/drive/v3/files";
-    private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+    /** {@code -Dnotes.drive=http://127.0.0.1:port}: a stand-in for Google (tests). */
+    private static final String HOST = System.getProperty("notes.drive", "https://www.googleapis.com");
+    private static final String API = HOST + "/drive/v3/files";
+    private static final String UPLOAD = HOST + "/upload/drive/v3/files";
 
     /** Drive refused for good: the connection needs redoing. */
     static final class AuthException extends IOException {
         AuthException(String m) {
+            super(m);
+        }
+    }
+
+    /** Drive answered, and refused this one request: the next file may be fine. */
+    static final class RefusedException extends IOException {
+        RefusedException(String m) {
             super(m);
         }
     }
@@ -57,6 +66,7 @@ final class Drive {
         try {
             return GoogleAuth.accessToken(refreshToken);
         } catch (Firebase.Error e) {
+            if (!"GOOGLE_RECONNECT".equals(e.code)) throw e; // Google's own trouble, not the connection's.
             throw new AuthException("Google Drive needs reconnecting");
         }
     }
@@ -227,7 +237,8 @@ final class Drive {
         }
         if (status == 401) return new AuthException("Google Drive needs reconnecting");
         if (reason.contains("storageQuotaExceeded") || reason.contains("quotaExceeded")) return new QuotaException("Google Drive is full");
-        return new IOException("Drive: HTTP " + status + " " + reason);
+        String message = "Drive: HTTP " + status + " " + reason;
+        return status == 429 || status >= 500 ? new IOException(message) : new RefusedException(message);
     }
 
     private static JSONObject json(HttpResponse<String> r) {

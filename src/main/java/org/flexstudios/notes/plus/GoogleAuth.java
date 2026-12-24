@@ -186,17 +186,6 @@ final class GoogleAuth {
         return access;
     }
 
-    /** Withdraws the app's access (signing out of Drive for good). Quiet on failure. */
-    static void revoke(String token) {
-        try {
-            Firebase.HTTP.send(HttpRequest.newBuilder(URI.create("https://oauth2.googleapis.com/revoke?token=" + enc(token)))
-                    .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.noBody()).build(),
-                    HttpResponse.BodyHandlers.discarding());
-        } catch (Exception ignored) {
-            // Best effort: the token expires on its own.
-        }
-    }
-
     private static JSONObject token(String form, Client client) throws IOException {
         String body = form + "&client_id=" + enc(client.id()) + (client.secret() == null ? "" : "&client_secret=" + enc(client.secret()));
         try {

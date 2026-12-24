@@ -60,19 +60,22 @@ final class Vault {
     /** A vault was unlocked. */
     static void opened(int vaultId) {
         openId = vaultId;
+        lockAfter = false;
         VaultStore.IO.execute(() -> {
             VaultCrypto.wipeShareDir();
             VaultVideo.sweep();
-            VaultCrypto.removeIncompleteWrites();
+            if (!CloudBackup.working() && !working) VaultCrypto.removeIncompleteWrites(); // A sync's own download may be one.
         });
         Capture.protect(!screenshotsAllowed());
         CloudBackup.syncAfterUnlock(); // When this computer syncs its vaults at every start.
     }
 
-    /** Back to the notes: the vault closes and its key leaves memory. */
+    /** Back to the notes: the vault closes and its key leaves memory (once no backup job needs it). */
     static void close() {
         openId = -1;
-        VaultCrypto.lock();
+        BackupFlows.vaultClosed();
+        if (working) lockAfter = true;
+        else VaultCrypto.lock();
         Thumbs.clear();
         VaultStore.IO.execute(() -> {
             VaultCrypto.wipeShareDir();
@@ -86,9 +89,19 @@ final class Vault {
         expectingExternal = true;
     }
 
+    private static volatile boolean working;
+    private static boolean lockAfter;
+
+    /** A backup job needs the key: closing the vault shuts its screens at once, and its key goes when the job ends. */
+    static void working(boolean on) {
+        working = on;
+        if (!on && lockAfter) VaultCrypto.lock();
+        lockAfter = false;
+    }
+
     private static int busy;
 
-    /** A long job (a backup) is running: auto-lock waits for it. */
+    /** A long job is in front (its dialog, or a sign-in in the browser): auto-lock waits for it. */
     static void busy(boolean on) {
         busy = Math.max(0, busy + (on ? 1 : -1));
     }

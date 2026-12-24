@@ -6,7 +6,7 @@
 
     <groupId>org.flexstudios.notes.plus</groupId>
     <artifactId>Notes-Plus-Desktop</artifactId>
-    <version>22.3</version>
+    <version>22.4</version>
     <name>Notes+</name>
 
     <properties>
@@ -99,6 +99,12 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- Never the notes of whoever runs the tests. -->
+                        <notes.home>${project.build.directory}/test-home</notes.home>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
             <!-- mvn javafx:run -->
             <plugin>

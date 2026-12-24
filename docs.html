@@ -1,40 +1,37 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Documentation — Notes+ Cross-Platform Knowledge Base</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Notes+ works: the documentation</title>
   <meta name="description" content="Notes+ documentation: install on Windows, Android, web, macOS and Linux; every setting on every platform; sync, sharing, releases, FAQ, and how Notes+ runs on Backend Zero.">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121930" media="(prefers-color-scheme: dark)">
   <meta name="author" content="Shashwat Gupta / Flex Studios">
-
-  <!-- Open Graph -->
-  <meta property="og:title" content="Notes+ Documentation & Knowledge Base">
-  <meta property="og:description" content="In-depth guides to typography, encrypted vaults, multi-device sync, and shortcuts.">
+  <meta property="og:title" content="How Notes+ works: the documentation">
+  <meta property="og:description" content="Notes+ documentation: install on Windows, Android, web, macOS and Linux; every setting on every platform; sync, sharing, releases, FAQ, and how Notes+ runs on Backend Zero.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://notes.talken.in/docs.html">
-  <meta property="og:image" content="res/notes_icon.png">
-
-  <!-- Icons -->
+  <meta property="og:image" content="https://notes.talken.in/res/product/card.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="res/notes_icon.png">
   <link rel="apple-touch-icon" href="res/apple-touch-icon.png">
-
-  <!-- Zero-Flash Theme Bootstrapper -->
+  <link rel="preload" href="res/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    try {
-      const saved = localStorage.getItem('np_site_theme');
-      const theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (e) {}
+    (function (d) {
+      d.classList.add('js');
+      var t = null;
+      try { t = localStorage.getItem('np_site_theme'); } catch (e) {}
+      d.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })(document.documentElement);
   </script>
-
-  <link rel="stylesheet" href="css/masterpiece.css">
+  <link rel="stylesheet" href="css/site.css">
   <style>
     .docs-page-layout {
       display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 40px;
-      padding: 120px 0 80px;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: clamp(40px, 7vw, 120px);
+      padding: 150px var(--edge) 80px;
       position: relative;
     }
     .docs-sidebar {
@@ -48,11 +45,10 @@
       gap: 24px;
     }
     .docs-nav-group-title {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      font-weight: 700;
-      color: var(--text-muted);
+      font-size: 1.0625rem;
+      font-weight: 500;
+      padding: 0 12px;
+      color: var(--text-primary);
       margin-bottom: 8px;
     }
     .docs-nav-list {
@@ -67,19 +63,20 @@
       display: block;
       padding: 8px 12px;
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 1rem;
+      line-height: 1.3;
       color: var(--text-secondary);
       text-decoration: none;
-      transition: all var(--transition-fast);
+      transition: color .2s, background-color .2s;
     }
     .docs-nav-link:hover {
       color: var(--text-primary);
       background: var(--bg-pill);
     }
     .docs-nav-link.active {
-      color: var(--indigo-500);
-      background: rgba(99, 102, 241, 0.1);
-      font-weight: 600;
+      color: var(--on-nib);
+      background: var(--nib);
+      font-weight: 500;
     }
     .docs-article {
       max-width: 840px;
@@ -90,32 +87,32 @@
       border-bottom: 1px solid var(--border-subtle);
     }
     .docs-section-block {
-      margin-bottom: 56px;
+      margin-bottom: 96px;
       scroll-margin-top: 120px;
     }
     .docs-section-block h2 {
-      font-size: 1.8rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 16px;
+      font-size: clamp(2.1rem, 3.6vw, 3rem);
+      font-weight: 500;
+      margin-bottom: 22px;
       color: var(--text-primary);
     }
     .docs-section-block h3 {
-      font-size: 1.3rem;
-      font-weight: 700;
-      margin: 24px 0 12px;
+      font-size: 1.6rem;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: -.015em;
+      margin: 38px 0 12px;
       color: var(--text-primary);
     }
     .docs-section-block h3[id] { scroll-margin-top: 110px; }
     .docs-section-block h4 {
-      font-size: 1.05rem;
-      font-weight: 600;
+      font-size: 1.1875rem;
+      font-weight: 500;
       margin: 20px 0 8px;
       color: var(--text-primary);
     }
     .docs-section-block p {
-      font-size: 1rem;
-      line-height: 1.7;
+      line-height: 1.6;
       color: var(--text-secondary);
       margin-bottom: 16px;
     }
@@ -129,21 +126,21 @@
       margin-bottom: 8px;
     }
     .docs-code-box {
-      background: var(--bg-surface-solid);
+      background: var(--wash);
       border: 1px solid var(--border-medium);
       border-radius: 12px;
       padding: 16px 20px;
-      font-family: 'JetBrains Mono', monospace, Consolas;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 0.88rem;
-      color: #38bdf8;
+      color: var(--text-primary);
       overflow-x: auto;
       margin: 16px 0;
     }
     .docs-alert {
       padding: 16px 20px;
       border-radius: 12px;
-      background: rgba(99, 102, 241, 0.08);
-      border-left: 4px solid var(--indigo-500);
+      background: var(--wash);
+      border-left: 6px solid var(--nib);
       margin: 20px 0;
       font-size: 0.92rem;
       color: var(--text-secondary);
@@ -155,7 +152,7 @@
       width: 100%;
       border-collapse: collapse;
       margin: 20px 0;
-      font-size: 0.9rem;
+      font-size: 1.0625rem;
     }
     .docs-table th, .docs-table td {
       padding: 12px 16px;
@@ -164,7 +161,7 @@
     }
     .docs-table th {
       color: var(--text-primary);
-      font-weight: 700;
+      font-weight: 500;
       background: var(--bg-pill);
     }
     .docs-table td {
@@ -173,13 +170,11 @@
     kbd {
       display: inline-block;
       padding: 2px 6px;
-      font-size: 0.8rem;
-      font-family: inherit;
+      font: 500 .9em Jost, sans-serif;
       background: var(--bg-pill);
       border: 1px solid var(--border-medium);
       border-radius: 6px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
-      color: var(--text-primary);
+            color: var(--text-primary);
     }
     .docs-article { min-width: 0; }
     @media (max-width: 900px) {
@@ -203,9 +198,7 @@
         padding: 8px;
         margin: 0 -6px;
         border-radius: 16px;
-        background: var(--nav-bg);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
+        background: var(--paper);
         border: 1px solid var(--border-subtle);
       }
       .docs-sidebar::-webkit-scrollbar { display: none; }
@@ -217,8 +210,7 @@
       /* Wide tables scroll inside themselves instead of widening the page. */
       .docs-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: 0.85rem; }
       .docs-table th, .docs-table td { min-width: 110px; }
-      .docs-hero .hero-title { font-size: 2rem !important; }
-      .docs-section-block { scroll-margin-top: 140px; }
+            .docs-section-block { scroll-margin-top: 140px; }
       .docs-section-block h2 { font-size: 1.45rem; }
       .docs-article code { overflow-wrap: anywhere; }
     }
@@ -226,27 +218,22 @@
       margin: 18px 0 22px;
       padding: 16px 18px;
       border-radius: 14px;
-      border: 1px solid var(--border-accent);
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(34, 211, 238, 0.06));
+      background: var(--wash);
       color: var(--text-secondary);
     }
     .docs-tagline strong { color: var(--text-primary); }
-    .docs-tagline a { color: var(--indigo-500); font-weight: 600; }
+    .docs-tagline a { font-weight: 500; }
     .docs-pill {
-      display: inline-block; padding: 1px 8px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700;
-      background: rgba(245, 158, 11, 0.15); color: var(--amber-500); border: 1px solid rgba(245, 158, 11, 0.35);
+      display: inline-block; padding: 1px 8px; border-radius: 9999px; font-size: .9rem; font-weight: 500;
+      background: var(--nib); color: var(--on-nib);
     }
     .docs-faq {
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      background: var(--bg-card);
-      margin-bottom: 10px;
-      padding: 0 16px;
+      border-top: 1px solid var(--border-subtle);
     }
     .docs-faq summary {
       cursor: pointer;
-      padding: 14px 0;
-      font-weight: 650;
+      padding: 18px 0;
+      font-weight: 500;
       color: var(--text-primary);
       list-style: none;
     }
@@ -255,58 +242,41 @@
       content: '+'; float: right; color: var(--text-muted); font-weight: 400; font-size: 1.2em; line-height: 1;
       transition: transform 0.35s var(--ease-spring), color 0.2s;
     }
-    .docs-faq.is-open summary::after { transform: rotate(45deg); color: var(--indigo-500); }
-    .docs-faq { transition: border-color 0.25s, background-color 0.25s; }
-    .docs-faq.is-open { border-color: var(--border-accent); }
-    .docs-faq .faq-body { overflow: hidden; }
+    .docs-faq.is-open summary::after { transform: rotate(45deg); color: var(--text-primary); }
+            .docs-faq .faq-body { overflow: hidden; }
     .docs-faq p { margin: 0 0 14px; }
     .docs-section-block ol { padding-left: 1.3em; }
-    .docs-section-block a { color: var(--indigo-500); }
+    .docs-section-block a { color: var(--text-primary); text-decoration-color: var(--nib); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+    .docs-section-block a:hover { background: var(--nib); color: var(--on-nib); }
+    .docs-article code { font: .88em ui-monospace, 'Cascadia Mono', Consolas, monospace; background: var(--wash); padding: .1em .35em; border-radius: 5px; }
+    .docs-code-box code { background: none; padding: 0; }
+    .docs-article strong { font-weight: 500; color: var(--text-primary); }
+    .docs-article p, .docs-article li { max-width: 42em; }
+    .docs-hero h1 { font-size: clamp(3rem, 6.6vw, 6rem); margin-bottom: 24px; }
+    .docs-hero p { font-size: 1.375rem; }
   </style>
 </head>
 <body>
-  <!-- Ambient Atmospheric Glow -->
-  <div class="ambient-glow" aria-hidden="true"></div>
-  <div class="paths-backdrop" aria-hidden="true" data-paths="flow" data-paths-mirror data-paths-color="#6366f1,#8b5cf6,#22d3ee" data-paths-opacity="0.32"></div>
-
-  <!-- Smoothed Floating Top Navbar -->
-  <div class="navbar-wrap">
-    <nav class="navbar" aria-label="Main Navigation">
-      <a href="index.html" class="nav-brand" aria-label="Notes+ Home">
-        <div class="brand-icon-wrap">
-          <img src="res/notes_icon.png" alt="Notes+ Logo" width="26" height="26">
-        </div>
-        <span>Notes<span class="brand-plus">+</span></span>
-      </a>
-
-      <div class="nav-links">
-        <a href="index.html" class="nav-link">Home</a>
-        <a href="index.html#studio" class="nav-link">Studio</a>
-        <a href="index.html#features" class="nav-link">Features</a>
-        <a href="index.html#vaults" class="nav-link">Vaults</a>
-        <a href="docs.html" class="nav-link active">Docs</a>
-        <a href="download.html" class="nav-link">Downloads</a>
-        <a href="index.html#feedback" class="nav-link">Feedback</a>
-      </div>
-
-      <div class="nav-actions">
-        <button class="btn-theme-toggle" data-action="toggle-theme" aria-label="Toggle Light/Dark Theme" title="Toggle Theme (T)">
-          <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-          </svg>
-          <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-          </svg>
-        </button>
-
-        <a href="app/" class="btn-tactile btn-primary" style="padding: 8px 18px; font-size: 0.88rem;">
-          Launch Web App
-        </a>
-      </div>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <nav aria-label="Main" id="nav">
+      <a href="index.html#kinds">Notes</a>
+      <a href="index.html#private">Privacy</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+      <a href="download.html">Download</a>
+      <a href="index.html#feedback">Feedback</a>
     </nav>
-  </div>
+    <button class="round" type="button" data-theme-toggle aria-label="Change between light and dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor"/></svg>
+    </button>
+    <button class="round menu" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9c5-2 11 2 16 0M4 16c5-2 11 2 16 0"/></svg>
+    </button>
+    <a class="btn small" href="app/">Open in your browser</a>
+  </header>
 
-  <main class="container">
+  <main id="main">
     <div class="docs-page-layout">
       <!-- Sticky Sidebar Navigation -->
       <aside class="docs-sidebar" aria-label="Documentation Index">
@@ -344,16 +314,8 @@
       <!-- Documentation Articles -->
       <article class="docs-article">
         <header class="docs-hero">
-          <div class="hero-pill-badge" style="margin-bottom: 14px;">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span>Notes+ v22.3 Canonical Docs</span>
-          </div>
-          <h1 class="hero-title" style="font-size: 2.6rem; margin-bottom: 14px;">
-            Notes+ Documentation
-          </h1>
-          <p class="hero-subtitle" style="font-size: 1.05rem; margin: 0;">
-            How to install Notes+ on every platform, find every setting, and get the most from it, plus answers to common questions and how it all runs on Backend Zero.
-          </p>
+          <h1>How it all works</h1>
+          <p class="soft">Installing Notes+, everything it can do, where each setting is, and what happens to what you write.</p>
         </header>
 
         <!-- 1. Overview -->
@@ -387,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-22.3.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.3</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -746,77 +708,17 @@
     </div>
   </main>
 
-  <!-- Modern Floating Dock (Room to Breathe & High-Value Destinations) -->
-  <div class="floating-dock-wrap">
-    <div class="floating-dock" role="toolbar" aria-label="Quick Actions Dock">
-      <a href="index.html" class="dock-item dock-logo" data-tooltip="Notes+ home" aria-label="Notes+ home" data-ascii data-ascii-inline data-ascii-src="res/notes_icon.png" data-ascii-tint="#1e6fff" data-ascii-tint-opacity="30" data-ascii-cell="3" data-ascii-size="54" data-ascii-scale="0.96"></a>
-      <a href="app/" class="dock-item dock-item-primary" data-tooltip="Launch Web App (PWA)">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
-        </svg>
-      </a>
-
-      <a href="download.html" class="dock-item" data-tooltip="Downloads Hub">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-        </svg>
-      </a>
-
-      <a href="docs.html" class="dock-item" data-tooltip="Documentation">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.7 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.7 18c-1.746 0-3.332.477-4.5 1.253"/>
-        </svg>
-      </a>
-
-      <a href="index.html#feedback" class="dock-item" data-tooltip="Reviews & Feedback">
-        <svg fill="currentColor" viewBox="0 0 24 24">
-          <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-        </svg>
-      </a>
-
-      <a href="https://github.com/Shashwat-Gupta57/Notes-Plus" target="_blank" rel="noopener noreferrer" class="dock-item" data-tooltip="GitHub Source">
-        <svg fill="currentColor" viewBox="0 0 24 24">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-        </svg>
-      </a>
-
-      <div class="dock-separator"></div>
-
-      <button class="dock-item" data-action="toggle-theme" data-tooltip="Toggle Theme (T)" aria-label="Toggle Theme">
-        <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-        </svg>
-        <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-        </svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Footer -->
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-content">
-        <div class="footer-copy">
-          <p>© 2026 Shashwat Gupta • Flex Studios. Open source under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE" style="text-decoration: underline;">GPL-3.0</a>.</p>
-          <p style="font-size: 0.8rem; margin-top: 4px; color: var(--text-muted);">
-            No ad trackers. Notes+ v22.3 Canonical Docs.
-          </p>
-        </div>
-
-        <div class="footer-links">
-          <a href="privacy.html">Privacy</a>
-          <a href="docs.html">Docs</a>
-          <a href="download.html">Downloads</a>
-          <a href="app/">PWA Web App</a>
-        </div>
-      </div>
-    </div>
+  <footer class="foot">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <a href="download.html">Download</a>
+    <a href="docs.html">Docs</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="https://github.com/Shashwat-Gupta57/Notes-Plus">Source code</a>
+    <a href="app/">Web app</a>
+    <p>Made by Shashwat Gupta at Flex Studios. Free software under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE">GPL-3.0</a>.</p>
   </footer>
 
-  <script src="js/masterpiece.js"></script>
-  <script src="js/paths.js" defer></script>
-  <script src="js/ascii.js" defer></script>
+  <script src="js/site.js"></script>
   <script>
     // FAQ answers slide open and closed instead of jumping.
     (function () {

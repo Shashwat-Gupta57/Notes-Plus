@@ -8,6 +8,8 @@
 // (the admin panel uses it for its own access log).
 
 (function () {
+  if (/^(localhost|127\.)/.test(location.hostname)) return; // Someone working on the site, not a visitor.
+
   const DB_URL = 'https://notes-plus-88985-default-rtdb.asia-southeast1.firebasedatabase.app';
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD, UTC
   const quiet = document.currentScript && document.currentScript.hasAttribute('data-quiet');

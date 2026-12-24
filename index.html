@@ -1,677 +1,245 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Notes+ — Notes without limits. Synced across your universe.</title>
-  <meta name="description" content="Notes+ is the high-performance cross-platform workspace for Windows, Android, and Web. Rich typography, mind maps, sketches, real-time sync, and dual zero-knowledge encrypted vaults.">
-  <meta name="theme-color" content="#09090b">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes+: notes, lists, maps, sketches and voice in one app</title>
+  <meta name="description" content="Not every thought is a paragraph. Notes+ keeps words, lists, days, mind maps, sketches and recordings together on Android, Windows, Linux and the web. Free and open source.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121930" media="(prefers-color-scheme: dark)">
   <meta name="author" content="Shashwat Gupta / Flex Studios">
-
-  <!-- Open Graph -->
-  <meta property="og:title" content="Notes+ — Notes without limits. Synced across your universe.">
-  <meta property="og:description" content="Rich typography, mind maps, sketches, real-time sync, and dual zero-knowledge encrypted vaults on Windows, Android, and Web.">
+  <meta property="og:title" content="Notes+: notes, lists, maps, sketches and voice in one app">
+  <meta property="og:description" content="Not every thought is a paragraph. Notes+ keeps words, lists, days, mind maps, sketches and recordings together on Android, Windows, Linux and the web. Free and open source.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://notes.talken.in">
-  <meta property="og:image" content="res/notes_icon.png">
-
-  <!-- Icons -->
+  <meta property="og:url" content="https://notes.talken.in/">
+  <meta property="og:image" content="https://notes.talken.in/res/product/card.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="res/notes_icon.png">
   <link rel="apple-touch-icon" href="res/apple-touch-icon.png">
-
-  <!-- Zero-Flash Theme Bootstrapper -->
+  <link rel="preload" href="res/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    try {
-      const saved = localStorage.getItem('np_site_theme');
-      const theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (e) {}
+    (function (d) {
+      d.classList.add('js');
+      var t = null;
+      try { t = localStorage.getItem('np_site_theme'); } catch (e) {}
+      d.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })(document.documentElement);
   </script>
-
-  <!-- Masterpiece Stylesheet -->
-  <link rel="stylesheet" href="css/masterpiece.css">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/home.css">
+  <noscript><style>.stage li p { grid-template-rows: 1fr; opacity: 1; }</style></noscript>
 </head>
 <body>
-  <!-- Ambient Atmospheric Glow -->
-  <div class="ambient-glow" aria-hidden="true"></div>
-
-  <!-- Smoothed-Out Floating Top Navbar -->
-  <div class="navbar-wrap">
-    <nav class="navbar" aria-label="Main Navigation">
-      <a href="index.html" class="nav-brand" aria-label="Notes+ Home">
-        <div class="brand-icon-wrap">
-          <img src="res/notes_icon.png" alt="Notes+ Logo" width="26" height="26">
-        </div>
-        <span>Notes<span class="brand-plus">+</span></span>
-      </a>
-
-      <div class="nav-links">
-        <a href="#hero" class="nav-link active">Home</a>
-        <a href="#studio" class="nav-link">Studio</a>
-        <a href="#features" class="nav-link">Features</a>
-        <a href="#vaults" class="nav-link">Vaults</a>
-        <a href="#docs" class="nav-link">Docs</a>
-        <a href="download.html" class="nav-link">Downloads</a>
-        <a href="#feedback" class="nav-link">Feedback</a>
-      </div>
-
-      <div class="nav-actions">
-        <!-- Tactile Theme Toggle Button -->
-        <button class="btn-theme-toggle" data-action="toggle-theme" aria-label="Toggle Light/Dark Theme" title="Toggle Theme (or press T)">
-          <!-- Moon Icon (shown in light mode) -->
-          <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-          </svg>
-          <!-- Sun Icon (shown in dark mode) -->
-          <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-          </svg>
-        </button>
-
-        <a href="app/" class="btn-tactile btn-primary" style="padding: 8px 18px; font-size: 0.88rem;">
-          Launch Web App
-        </a>
-      </div>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="#main" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <nav aria-label="Main" id="nav">
+      <a href="#kinds">Notes</a>
+      <a href="#private">Privacy</a>
+      <a href="docs.html">Docs</a>
+      <a href="download.html">Download</a>
+      <a href="#feedback">Feedback</a>
     </nav>
-  </div>
-
-  <!-- Hero Section -->
-  <header class="hero-section" id="hero" data-paths="flow" data-paths-mirror data-paths-opacity="0.8">
-    <div class="container">
-      <div class="hero-pill-badge">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Notes+ v20.1 Live • Cross-Platform Ecosystem</span>
-      </div>
-
-      <h1 class="hero-title" data-rise>
-        Notes without limits.<br>
-        <span class="gradient-text">Synced across your universe.</span>
-      </h1>
-
-      <p class="hero-subtitle">
-        Text that looks the way it reads, checklists, journals, infinite mind maps, sketches and
-        recordings, synced across Android, Windows and the web. Backend Zero: free, open source, no servers. Behind a discrete gesture:
-        dual zero-knowledge encrypted vaults for your private media and covert messaging.
-      </p>
-
-      <div class="hero-ctas">
-        <a href="https://releases.talken.in/desktop/Notes-Plus-Setup-20.1.exe" class="btn-tactile btn-primary" data-desktop-link>
-          <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
-          <span>Download for Windows (v20.1)</span>
-        </a>
-
-        <a href="https://releases.talken.in/android/Notes-Plus-20.1.apk" class="btn-tactile btn-secondary" data-version-link>
-          <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4116 13.8533 8.0805 12 8.0805s-3.5902.3311-5.1367.8692L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/></svg>
-          <span>Android APK (v20.1)</span>
-        </a>
-
-        <a href="app/" class="btn-tactile btn-secondary">
-          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
-          <span>Open Web App (PWA)</span>
-        </a>
-      </div>
-
-      <!-- Interactive 3D Perspective Device Showcase -->
-      <div class="showcase-wrapper">
-        <div class="showcase-nav">
-          <button class="showcase-tab active" data-target="windows">
-            <span>💻 Windows Desktop</span>
-          </button>
-          <button class="showcase-tab" data-target="android">
-            <span>📱 Android Mobile</span>
-          </button>
-          <button class="showcase-tab" data-target="mindmap">
-            <span>🧠 Infinite Mind Map</span>
-          </button>
-          <button class="showcase-tab" data-target="vault">
-            <span>🔒 Encrypted Vault</span>
-          </button>
-        </div>
-
-        <div class="showcase-card">
-          <div class="showcase-window-header">
-            <div class="window-dots">
-              <span class="window-dot dot-red"></span>
-              <span class="window-dot dot-yellow"></span>
-              <span class="window-dot dot-green"></span>
-            </div>
-            <span class="window-title">Notes+ v20.1 • Production Canvas</span>
-            <div style="width: 48px;"></div>
-          </div>
-          <div class="showcase-screen">
-            <img src="res/shots/16-windows-notes.webp" alt="Notes+ Windows Desktop" class="active" data-screen="windows">
-            <img src="res/shots/01-notes-grid.png" alt="Notes+ Android" data-screen="android">
-            <img src="res/shots/15-windows-mind-map.webp" alt="Notes+ Mind Map" data-screen="mindmap">
-            <img src="res/shots/07-gallery.png" alt="Notes+ Secret Vault" data-screen="vault">
-            <div class="showcase-glare" aria-hidden="true"></div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <button class="round" type="button" data-theme-toggle aria-label="Change between light and dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor"/></svg>
+    </button>
+    <button class="round menu" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9c5-2 11 2 16 0M4 16c5-2 11 2 16 0"/></svg>
+    </button>
+    <a class="btn small" href="app/">Open in your browser</a>
   </header>
 
-  <!-- Interactive Bento Grid: The Six Dimensions -->
-  <section class="bento-section" id="studio" data-particles data-particles-quantity="1000" data-particles-depth="0.8" data-particles-opacity="0.55">
-    <div class="container">
-      <div class="section-header">
-        <span class="section-tag">Engineered for Builders</span>
-        <h2 class="section-title">A Symphony of Tactile Precision</h2>
-        <p class="section-lead">
-          Every component has physical weight, kinetic feedback, and purpose.
-          Experience fluid note crafting, visual ideation, and hardened security.
-        </p>
+  <main id="main">
+    <section class="hero">
+      <canvas class="rules" aria-hidden="true"></canvas>
+      <svg class="ink" aria-hidden="true"><path/></svg>
+      <h1><span>Not every thought</span> <span>is a paragraph<i class="end">.</i></span></h1>
+      <p class="say">Some are lists, some are maps, some are a drawing or thirty seconds of talking. Notes+ keeps them all together, on your phone, your computer and the web.</p>
+      <div class="go">
+        <a class="btn" id="main-get" href="download.html">Get Notes+</a>
+        <a class="btn plain" href="app/">Open in your browser</a>
       </div>
+      <div class="show">
+        <div class="lift" data-drift="-.03"><span class="shot desk"><img class="l" src="res/product/desk-home-light.webp" alt="Notes+ on a computer: a grid of notes, lists, a journal day, a sketch, a mind map and recordings" width="2000" height="1250" loading="lazy"><img class="d" src="res/product/desk-home-dark.webp" alt="Notes+ on a computer: a grid of notes, lists, a journal day, a sketch, a mind map and recordings" width="2000" height="1250" loading="lazy"></span></div>
+        <div class="lift phone-wrap" data-drift="-.13"><span class="shot phone"><img class="l" src="res/product/phone-home-light.webp" alt="The same notes on a phone" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-home-dark.webp" alt="The same notes on a phone" width="640" height="1313" loading="lazy"></span></div>
+      </div>
+    </section>
 
-      <div class="bento-grid">
-        <!-- Bento 1 (Large 2-Col): Live Interactive Typography Studio -->
-        <div class="bento-card col-span-2">
-          <span class="bento-badge">Interactive Note Studio</span>
-          <h3 class="bento-title">Notes That Look the Way They Read</h3>
-          <p class="bento-desc">
-            Bold is bold, a heading is big, a list has its bullets, and no symbol is ever on screen.
-            Play with weight, spacing and colour below; in the apps it's all one format bar, saved as plain Markdown.
-          </p>
-
-          <div class="studio-widget">
-            <div class="studio-toolbar">
-              <div class="tool-group">
-                <button class="tool-btn active" id="btnStudioBold" title="Bold">B</button>
-                <button class="tool-btn" id="btnStudioItalic" title="Italic"><i>I</i></button>
-                <button class="tool-btn" id="btnStudioUnderline" title="Underline"><u>U</u></button>
-              </div>
-
-              <div class="slider-group">
-                <span>Kerning</span>
-                <input type="range" id="studioKerning" min="0" max="6" value="1" step="0.5">
-              </div>
-
-              <div class="slider-group">
-                <span>Leading</span>
-                <input type="range" id="studioLeading" min="1.2" max="2.4" value="1.6" step="0.1">
-              </div>
-
-              <div class="color-swatches">
-                <span class="color-swatch active" style="background: #f8fafc;" data-color="#f8fafc" title="Default Ink"></span>
-                <span class="color-swatch" style="background: var(--indigo-500);" data-color="#6366f1" title="Electric Indigo"></span>
-                <span class="color-swatch" style="background: var(--emerald-400);" data-color="#34d399" title="Cyber Emerald"></span>
-                <span class="color-swatch" style="background: var(--cyan-400);" data-color="#22d3ee" title="Cyan Flare"></span>
-                <span class="color-swatch" style="background: var(--amber-400);" data-color="#fbbf24" title="Amber Gold"></span>
-                <span class="color-swatch" style="background: var(--rose-500);" data-color="#f43f5e" title="Rose Coral"></span>
-              </div>
-            </div>
-
-            <div class="studio-preview-box" id="studioPreview" contenteditable="true">
-              Notes+ transforms raw thoughts into crystalline clarity. Type your ideas freely, organize complex structures, and feel every keystroke with kinetic weight.
-            </div>
-          </div>
-        </div>
-
-        <!-- Bento 2: Dual Zero-Knowledge Vaults -->
-        <div class="bento-card" id="vaults">
-          <span class="bento-badge" style="color: var(--purple-500); border-color: rgba(139, 92, 246, 0.3);">Hardened Security</span>
-          <h3 class="bento-title">Dual Secret Vaults</h3>
-          <p class="bento-desc">
-            Behind an innocuous gesture lies an impenetrable media safe (AES-256-GCM) and covert chat with separate keys and auto-lock timeouts.
-          </p>
-          <div class="vault-graphic">
-            <svg class="vault-safe-icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-            </svg>
-          </div>
-        </div>
-
-        <!-- Bento 3: Real-Time Multi-Device Sync -->
-        <div class="bento-card" id="features">
-          <span class="bento-badge" style="color: var(--emerald-400); border-color: rgba(52, 211, 153, 0.3);">Distributed Parity</span>
-          <h3 class="bento-title">Instant Live Sync</h3>
-          <p class="bento-desc">
-            Edit on Windows, review on Android, view on Web. Offline-first local SQLite and Room persistence seamlessly synchronizes.
-          </p>
-          <div class="sync-graphic">
-            <div class="sync-node">
-              <svg fill="currentColor" viewBox="0 0 24 24"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
-              <span>PC</span>
-            </div>
-            <div class="sync-line"></div>
-            <div class="sync-node">
-              <svg fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4116 13.8533 8.0805 12 8.0805s-3.5902.3311-5.1367.8692L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/></svg>
-              <span>Mobile</span>
-            </div>
-            <div class="sync-line"></div>
-            <div class="sync-node">
-              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
-              <span>Cloud</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bento 4: Infinite Mind Maps & Sketches -->
-        <div class="bento-card">
-          <span class="bento-badge" style="color: var(--cyan-400); border-color: rgba(34, 211, 238, 0.3);">Non-Linear Ideation</span>
-          <h3 class="bento-title">Mind Maps & Ink Sketches</h3>
-          <p class="bento-desc">
-            Break free from rigid paragraphs. Connect nodes across an infinite visual canvas or sketch vector diagrams with pressure-sensitive ink.
-          </p>
-          <div style="border-radius: 14px; overflow: hidden; margin-top: auto; border: 1px solid var(--border-subtle);">
-            <img src="res/shots/03-mind-map.png" alt="Mind Map" style="width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover;">
-          </div>
-        </div>
-
-        <!-- Bento 5: Full PWA Everywhere -->
-        <div class="bento-card">
-          <span class="bento-badge" style="color: var(--amber-400); border-color: rgba(251, 191, 36, 0.3);">Zero Friction</span>
-          <h3 class="bento-title">Installable Web PWA</h3>
-          <p class="bento-desc">
-            Install Notes+ directly to your home screen or dock in any browser. Operates with service worker offline caching and zero download bloat.
-          </p>
-          <div style="display: flex; align-items: center; justify-content: center; padding: 24px 0; margin-top: auto;">
-            <a href="app/" class="btn-tactile btn-secondary" style="width: 100%;">Open notes.talken.in/app</a>
+    <section class="kinds" id="kinds" aria-label="Kinds of note">
+      <div class="stage">
+        <ol>
+          <li class="on">
+            <button type="button">Words</button>
+            <p><span>Headings look like headings and bold looks bold, right as you type. Underneath it’s plain Markdown, so your notes are never stuck here.</span></p>
+          </li>
+          <li>
+            <button type="button">Lists</button>
+            <p><span>Tick things off, give an item a day and a time, and get a reminder. Renew the list and it’s ready for next Saturday.</span></p>
+          </li>
+          <li>
+            <button type="button">Days</button>
+            <p><span>A date, a mood, a few pictures and whatever happened. It doesn’t mind if you skip a week.</span></p>
+          </li>
+          <li>
+            <button type="button">Maps</button>
+            <p><span>Start with one idea and pull the others out of it. Colour the branches, fold them away, link one to another note.</span></p>
+          </li>
+          <li>
+            <button type="button">Sketches</button>
+            <p><span>Pen, marker, eraser, eight inks. For when it’s quicker to draw it than to explain it.</span></p>
+          </li>
+          <li>
+            <button type="button">Voice</button>
+            <p><span>Press record and say it. Recordings sit together under one title, each with a name you’ll recognise later.</span></p>
+          </li>
+        </ol>
+        <canvas id="line" aria-hidden="true"></canvas>
+        <div class="shot phone">
+          <div class="reel">
+            <span class="shot "><img class="l" src="res/product/phone-words-light.webp" alt="A text note called Books for the winter, with headings, a list and a quote" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-words-dark.webp" alt="A text note called Books for the winter, with headings, a list and a quote" width="640" height="1313" loading="lazy"></span>
+            <span class="shot "><img class="l" src="res/product/phone-list-light.webp" alt="A checklist called Saturday market with two of seven items ticked" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-list-dark.webp" alt="A checklist called Saturday market with two of seven items ticked" width="640" height="1313" loading="lazy"></span>
+            <span class="shot "><img class="l" src="res/product/phone-day-light.webp" alt="A journal day with a mood, a picture of the sea and a few lines" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-day-dark.webp" alt="A journal day with a mood, a picture of the sea and a few lines" width="640" height="1313" loading="lazy"></span>
+            <span class="shot "><img class="l" src="res/product/phone-map-light.webp" alt="A mind map about Lisbon with coloured branches" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-map-dark.webp" alt="A mind map about Lisbon with coloured branches" width="640" height="1313" loading="lazy"></span>
+            <span class="shot "><img class="l" src="res/product/phone-sketch-light.webp" alt="A drawing of a chair and a plant by a window" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-sketch-dark.webp" alt="A drawing of a chair and a plant by a window" width="640" height="1313" loading="lazy"></span>
+            <span class="shot "><img class="l" src="res/product/phone-voice-light.webp" alt="Three named voice recordings with their waveforms" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-voice-dark.webp" alt="Three named voice recordings with their waveforms" width="640" height="1313" loading="lazy"></span>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Interactive 5-Star Feedback Station -->
-  <section class="feedback-section" id="feedback" data-particles data-particles-quantity="600" data-particles-depth="0.6" data-particles-opacity="0.45" data-particles-color="#a5f3fc,#0e7490">
-    <div class="container">
-      <div class="section-header">
-        <span class="section-tag">Direct Line</span>
-        <h2 class="section-title">Shape the Future of Notes+</h2>
-        <p class="section-lead">
-          Have an idea or spotted a bug? Send your 5-star review or feature request directly to the engineering team in real time.
-        </p>
+    <section class="whole" id="ultimate">
+      <svg class="ink" aria-hidden="true"><path/></svg>
+      <div class="shot-col">
+        <span class="shot desk"><img class="l" src="res/product/desk-ultimate-light.webp" alt="A note called The new flat, holding words, a picture, a checklist, a mind map and a recording on one page" width="2000" height="1844" loading="lazy"><img class="d" src="res/product/desk-ultimate-dark.webp" alt="A note called The new flat, holding words, a picture, a checklist, a mind map and a recording on one page" width="2000" height="1844" loading="lazy"></span>
       </div>
+      <div class="words">
+        <h2>Or all of it on one page</h2>
+        <p class="soft">Moving house isn’t a list or a map. It’s both, and a picture, and what the landlord said about the boiler.</p>
+        <p class="soft">In an Ultimate note, type <kbd>/</kbd> and drop in whatever comes next.</p>
+        <a class="link" href="docs.html#ultimate">How Ultimate notes work</a>
+      </div>
+    </section>
 
-      <div class="feedback-card-container">
-        <!-- Interactive Star Selector -->
-        <div class="star-rating-row">
-          <span class="rating-star active" data-val="1">★</span>
-          <span class="rating-star active" data-val="2">★</span>
-          <span class="rating-star active" data-val="3">★</span>
-          <span class="rating-star active" data-val="4">★</span>
-          <span class="rating-star active" data-val="5">★</span>
+    <section class="both" id="sync">
+      <h2>Tick it here, it’s ticked there</h2>
+      <p>Try it on either one. Sign in and your notes keep in step on Android, Windows, Linux and the web. Don’t, and they stay on your device.</p>
+      <div class="pair">
+        <svg class="ink" aria-hidden="true"><path class="way"/><path class="run"/></svg>
+        <div class="pad" role="group" aria-label="A list on a computer">
+          <h3>Saturday market</h3>
+          <label><input type="checkbox" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Bread, the seeded one</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Coffee beans</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Lemons</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Candles for Thursday</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Something for the neighbours</span></label>
+          <small aria-live="polite">1 of 5 done</small>
         </div>
-
-        <!-- Category Pills -->
-        <div class="feedback-category-pills">
-          <span class="cat-pill active">Feature Suggestion</span>
-          <span class="cat-pill">Bug Report</span>
-          <span class="cat-pill">General Praise</span>
-          <span class="cat-pill">UI & Polish</span>
-        </div>
-
-        <div class="feedback-form-group">
-          <input type="email" id="feedbackEmail" class="feedback-input" placeholder="Your email or username (optional, for reply)">
-        </div>
-
-        <div class="feedback-form-group">
-          <textarea id="feedbackMessage" class="feedback-textarea" placeholder="Tell us what you love or what we should build next..."></textarea>
-        </div>
-
-        <button class="btn-tactile btn-primary" id="btnSubmitFeedback" style="width: 100%; padding: 14px;">
-          Submit Feedback
-        </button>
-
-        <div id="feedbackStatus"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- What's new in this release -->
-  <section class="docs-section" id="new">
-    <div class="container">
-      <div class="section-header">
-        <span class="section-tag">New in 22</span>
-        <h2 class="section-title">A bin, tabs and lists to use again</h2>
-        <p class="section-lead">
-          Deleted notes wait in a bin for as long as you choose, a finished list is ready again in one press, and on Windows and Linux several notes open side by side as tabs.
-        </p>
-      </div>
-
-      <div class="docs-grid">
-        <a href="docs.html#bin" class="docs-card">
-          <div class="docs-card-icon" style="color: #FF6B6B;">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-1 12a2 2 0 01-2 2H8a2 2 0 01-2-2L5 7m5 4v6m4-6v6M4 7h16M9 7V4h6v3"/></svg>
-          </div>
-          <h3 class="docs-card-title">The bin</h3>
-          <p class="docs-card-desc">Deleted notes wait 30 days before they go for good, or 2 weeks, 90 days or 6 months. Put them back, or empty it, from any device.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#tabs" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--purple-500);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18v14H3zM3 16h18M9 16v4M15 16v4"/></svg>
-          </div>
-          <h3 class="docs-card-title">Tabs</h3>
-          <p class="docs-card-desc">On Windows and Linux, keep several notes open in one window. Drag a tab out and it becomes a window of its own.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#renew" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5 15a7.5 7.5 0 0013 2.5M19 9A7.5 7.5 0 006 6.5"/></svg>
-          </div>
-          <h3 class="docs-card-title">Use a list again</h3>
-          <p class="docs-card-desc">One press on Renew list unticks everything, ready for next time.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#ultimate" class="docs-card">
-          <div class="docs-card-icon" style="color: #5E5CE6;">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M4 10h7m-7 5h7m-7 5h16M15 11a2 2 0 104 0 2 2 0 00-4 0z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Ultimate notes</h3>
-          <p class="docs-card-desc">Type / to drop a checklist, mind map, voice note, day or picture right into your words. Put a mind map under a to-do, or a checklist inside an idea.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#pictures" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M9 10l3 3 3-3"/></svg>
-          </div>
-          <h3 class="docs-card-title">Resize and place pictures</h3>
-          <p class="docs-card-desc">Drag a picture's corners to make it smaller or larger, put it left, centre or right, and move it anywhere in your note. On every device.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#sync" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/></svg>
-          </div>
-          <h3 class="docs-card-title">Undo, Redo &amp; Sync now</h3>
-          <p class="docs-card-desc">Undo and Redo in text, journal and list notes on every device. A note's ⋮ menu syncs it straight away, and shows Synced once it's up.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#private-sync" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--purple-500);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Private spaces, everywhere</h3>
-          <p class="docs-card-desc">They open on the web too and keep every device in step, and now you choose what stays on one device only.</p>
-          <span class="docs-card-link">Learn more →</span>
-        </a>
-        <a href="docs.html#due" class="docs-card">
-          <div class="docs-card-icon">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Reminders & repeats</h3>
-          <p class="docs-card-desc">Give list items a day, a time and a repeat, and get a reminder when they're due. Repeating items come back unticked.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#search" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Search every note</h3>
-          <p class="docs-card-desc">Every word, in any order, across all your notes, with the matches highlighted and filters for kind, colour, folder, pictures and dates.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#links" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--purple-500);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-          </div>
-          <h3 class="docs-card-title">Links between notes</h3>
-          <p class="docs-card-desc">Type [[ to link a note, open it with a tap, and see what links back to it. Renames follow everywhere.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#templates" class="docs-card">
-          <div class="docs-card-icon">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Templates & Ctrl+K</h3>
-          <p class="docs-card-desc">Save any note as a template and start new ones from it. On Windows and the web, Ctrl+K goes to any note or action.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#import" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-          </div>
-          <h3 class="docs-card-title">Import & export</h3>
-          <p class="docs-card-desc">Bring your notes over from Google Keep, Apple Notes, Obsidian or any Markdown folder, and export everything as Markdown.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#mindmaps" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--purple-500);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
-          </div>
-          <h3 class="docs-card-title">Richer mind maps</h3>
-          <p class="docs-card-desc">Colour an idea apart from its branch in calm, readable colours, select ideas together on Windows to move or change them at once, and open pictures full screen.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#widgets" class="docs-card">
-          <div class="docs-card-icon">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Home-screen widgets</h3>
-          <p class="docs-card-desc">On Android, tick a checklist straight from your home screen, or start a note, list, journal or recording in one tap.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-        <a href="docs.html#install" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--amber-400, #fbbf24);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Notes+ for Linux</h3>
-          <p class="docs-card-desc">The desktop app on Linux: a .deb for Ubuntu, Debian and Mint, and an AppImage for every other distribution.</p>
-          <span class="docs-card-link">How to install →</span>
-        </a>
-        <a href="docs.html#offline" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
-          </div>
-          <h3 class="docs-card-title">Works offline</h3>
-          <p class="docs-card-desc">Notes+ on the web opens, edits and searches with no connection, and syncs on its own when you’re back.</p>
-          <span class="docs-card-link">How it works →</span>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Interactive Docs Hub Section -->
-  <section class="docs-section" id="docs" data-paths="waves" data-paths-color="#6366f1,#8b5cf6" data-paths-count="28" data-paths-opacity="0.75">
-    <div class="container">
-      <div class="section-header">
-        <span class="section-tag">Knowledge Base & Guides</span>
-        <h2 class="section-title">Architectural Clarity & Developer Docs</h2>
-        <p class="section-lead">
-          Explore the cryptographic protocols, visual formatting engine, and offline-first distributed sync that power Notes+.
-        </p>
-      </div>
-
-      <div class="docs-grid">
-        <a href="docs.html#using" class="docs-card">
-          <div class="docs-card-icon">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Formatting</h3>
-          <p class="docs-card-desc">
-            The edit-as-it-looks editor, the format bar, typing shortcuts like # and **, and keyboard shortcuts.
-          </p>
-          <span class="docs-card-link">Read the guide →</span>
-        </a>
-
-        <a href="docs.html#private" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--purple-500);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Dual Encrypted Vaults</h3>
-          <p class="docs-card-desc">
-            AES-256-GCM encryption on the device, a lock only you know, and encrypted backups.
-          </p>
-          <span class="docs-card-link">Read Security Architecture →</span>
-        </a>
-
-        <a href="docs.html#sync" class="docs-card">
-          <div class="docs-card-icon" style="color: var(--emerald-400);">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
-          </div>
-          <h3 class="docs-card-title">Distributed Offline Sync</h3>
-          <p class="docs-card-desc">
-            Local SQLite/Room persistence, atomic increment counters, and cross-platform conflict resolution rules.
-          </p>
-          <span class="docs-card-link">Read Sync Specifications →</span>
-        </a>
-      </div>
-
-      <div style="text-align: center; margin-top: 32px;">
-        <a href="docs.html" class="btn-tactile btn-secondary" style="display: inline-flex; align-items: center; gap: 8px;">
-          <span>Explore Full Documentation & Shortcuts</span>
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Downloads Hub -->
-  <section class="downloads-section" id="downloads" data-paths="ribbon" data-paths-color="#34d399,#22d3ee" data-paths-opacity="0.7">
-    <div class="container">
-      <div class="section-header">
-        <span class="section-tag">Official Releases</span>
-        <h2 class="section-title">Get Notes+ v20.1</h2>
-        <p class="section-lead">
-          Verified, cryptographic builds distributed via high-speed Cloudflare R2 infrastructure.
-        </p>
-      </div>
-
-      <div class="download-cards-grid">
-        <!-- Windows Card -->
-        <div class="dl-card" id="download-windows">
-          <div class="dl-icon">
-            <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
-          </div>
-          <h3 class="dl-title">Windows Desktop</h3>
-          <p class="dl-meta">v20.1 • 64-bit Windows 10/11 • 77 MB</p>
-          <div class="dl-hash-box">
-            <span>SHA-256: 25380bda01...</span>
-            <button class="dl-copy-btn" data-copy-hash="25380bda01d7787855db7e205cb8783985918383ba4ce2974fcf6c75a8153e28">Copy</button>
-          </div>
-          <div class="dl-actions">
-            <a href="https://releases.talken.in/desktop/Notes-Plus-Setup-20.1.exe" class="btn-tactile btn-primary">Download Setup (.exe)</a>
-            <a href="https://releases.talken.in/desktop/Notes-Plus-Windows-20.1.zip" class="btn-tactile btn-secondary">Portable (.zip)</a>
-          </div>
-        </div>
-
-        <!-- Android Card -->
-        <div class="dl-card" id="download-android">
-          <div class="dl-icon" style="color: var(--emerald-400);">
-            <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4116 13.8533 8.0805 12 8.0805s-3.5902.3311-5.1367.8692L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/></svg>
-          </div>
-          <h3 class="dl-title">Android Mobile</h3>
-          <p class="dl-meta">v20.1 (Build 46) • Android 7.0+ • 13.7 MB</p>
-          <div class="dl-hash-box">
-            <span>SHA-256: 979d1a41e1...</span>
-            <button class="dl-copy-btn" data-copy-hash="979d1a41e19e8ade10c8167d1dfaa59a2fdb6250b95381d6325a6260a0055c4c">Copy</button>
-          </div>
-          <div class="dl-actions">
-            <a href="https://releases.talken.in/android/Notes-Plus-20.1.apk" class="btn-tactile btn-primary">Download APK</a>
-          </div>
-        </div>
-
-        <!-- Linux Card -->
-        <div class="dl-card" id="download-linux">
-          <div class="dl-icon" style="color: var(--amber-400, #fbbf24);">
-            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          </div>
-          <h3 class="dl-title">Linux Desktop</h3>
-          <p class="dl-meta">v20.1 • 64-bit, any distribution • 75 MB</p>
-          <div class="dl-hash-box">
-            <span>SHA-256 (.deb): 583840201b...</span>
-            <button class="dl-copy-btn" data-copy-hash="583840201ba66ce2d76dbf0fac4e348849ea4cfb1c5b566e1b1258063febf21b">Copy</button>
-          </div>
-          <div class="dl-actions">
-            <a href="https://releases.talken.in/linux/notes-plus_20.1_amd64.deb" class="btn-tactile btn-primary">Download .deb</a>
-            <a href="https://releases.talken.in/linux/Notes-Plus-20.1-x86_64.AppImage" class="btn-tactile btn-secondary">AppImage</a>
-          </div>
-        </div>
-
-        <!-- Web PWA Card -->
-        <div class="dl-card">
-          <div class="dl-icon" style="color: var(--cyan-400);">
-            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
-          </div>
-          <h3 class="dl-title">Web & PWA</h3>
-          <p class="dl-meta">Instant Access • Chrome, Safari, Edge, Firefox</p>
-          <div class="dl-hash-box">
-            <span>Zero installation • Works 100% offline</span>
-          </div>
-          <div class="dl-actions">
-            <a href="app/" class="btn-tactile btn-primary">Launch Web App</a>
-          </div>
+        <div class="pad tall" role="group" aria-label="The same list on a phone">
+          <h3>Saturday market</h3>
+          <label><input type="checkbox" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Bread, the seeded one</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Coffee beans</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Lemons</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Candles for Thursday</span></label>
+          <label><input type="checkbox"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7"/><path pathLength="1" d="M7 15l6 6L26 2"/></svg><span>Something for the neighbours</span></label>
+          <small aria-live="polite">1 of 5 done</small>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Animated Floating Dock (Room to Breathe & High-Value Destinations) -->
-  <div class="floating-dock-wrap">
-    <div class="floating-dock" role="toolbar" aria-label="Quick Actions Dock">
-      <a href="index.html" class="dock-item dock-logo" data-tooltip="Notes+ home" aria-label="Notes+ home" data-ascii data-ascii-inline data-ascii-src="res/notes_icon.png" data-ascii-tint="#1e6fff" data-ascii-tint-opacity="30" data-ascii-cell="3" data-ascii-size="54" data-ascii-scale="0.96"></a>
-      <a href="app/" class="dock-item dock-item-primary" data-tooltip="Launch Web App (PWA)">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
-        </svg>
-      </a>
-
-      <a href="download.html" class="dock-item" data-tooltip="Downloads Hub">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-        </svg>
-      </a>
-
-      <a href="docs.html" class="dock-item" data-tooltip="Documentation">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.7 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.7 18c-1.746 0-3.332.477-4.5 1.253"/>
-        </svg>
-      </a>
-
-      <a href="#feedback" class="dock-item" data-tooltip="Reviews & Feedback">
-        <svg fill="currentColor" viewBox="0 0 24 24">
-          <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-        </svg>
-      </a>
-
-      <a href="https://github.com/Shashwat-Gupta57/Notes-Plus" target="_blank" rel="noopener noreferrer" class="dock-item" data-tooltip="GitHub Source">
-        <svg fill="currentColor" viewBox="0 0 24 24">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-        </svg>
-      </a>
-
-      <div class="dock-separator"></div>
-
-      <button class="dock-item" data-action="toggle-theme" data-tooltip="Toggle Theme (T)" aria-label="Toggle Theme">
-        <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-        </svg>
-        <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-        </svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Modern Masterpiece Footer -->
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-content">
-        <div class="footer-copy">
-          <p>© 2026 Shashwat Gupta • Flex Studios. Open source under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE" style="text-decoration: underline;">GPL-3.0</a>.</p>
-          <p style="font-size: 0.8rem; margin-top: 4px; color: var(--text-muted);">
-            No ad trackers. Notes+ v20.1 Production.
-          </p>
-        </div>
-
-        <div class="footer-links">
-          <a href="privacy.html">Privacy</a>
-          <a href="docs.html">Docs</a>
-          <a href="download.html">Downloads</a>
-          <a href="app/">PWA Web App</a>
-          <a href="https://releases.talken.in/version.json">Manifest</a>
-        </div>
+    <section class="more" id="more">
+      <h2>The parts you’ll be glad of later</h2>
+      <div>
+      <a href="docs.html#search"><strong>Search every word</strong><span>Any words, in any order, across every note, with the matches marked.</span></a>
+      <a href="docs.html#links"><strong>Link one note to another</strong><span>Type two square brackets and a title. Rename the note later and the links follow.</span></a>
+      <a href="docs.html#sync"><strong>Share a note</strong><span>Edit one together, send a copy people can only read, or make a web link.</span></a>
+      <a href="docs.html#due"><strong>Reminders that repeat</strong><span>Every day, weekdays, Mondays and Thursdays, the 9th of each month.</span></a>
+      <a href="docs.html#templates"><strong>Templates</strong><span>Save a note once, start from it whenever you like.</span></a>
+      <a href="docs.html#bin"><strong>A bin with patience</strong><span>Deleted notes wait 30 days, or as long as you decide.</span></a>
+      <a href="docs.html#widgets"><strong>Lists on your home screen</strong><span>Tick them off on Android without opening the app.</span></a>
+      <a href="docs.html#import"><strong>Bring your old notes</strong><span>From Google Keep, Apple Notes, Obsidian or a folder of Markdown. Take them out again the same way.</span></a>
+      <a href="docs.html#offline"><strong>No connection needed</strong><span>Everything opens, edits and searches offline, then catches up by itself.</span></a>
       </div>
-    </div>
+    </section>
+
+    <section class="quiet night" id="private">
+      <canvas class="rules" aria-hidden="true"></canvas>
+      <canvas id="knot" aria-hidden="true"></canvas>
+      <h2>Some of it is nobody’s business</h2>
+      <p class="soft">Lock a note with its own PIN, password or pattern, and it’s encrypted before it’s saved. There are private spaces too. We’d rather not say much about those here.</p>
+      <div class="go"><a class="btn" href="docs.html#private-sync">Read about private spaces</a></div>
+    </section>
+
+    <section class="free" id="free">
+      <h2>Free, all of it</h2>
+      <div>
+        <p><strong>There’s nothing to buy.</strong> No trial, no ads, no plan with the good parts in it.</p>
+        <p><strong>You can read all of it.</strong> Notes+ is open source under the GPL-3.0. <a class="link" href="https://github.com/Shashwat-Gupta57/Notes-Plus">See the code</a></p>
+        <p><strong>Your pictures live in your own Google Drive.</strong> That’s why there’s no storage to sell you.</p>
+      </div>
+    </section>
+
+    <section class="get" id="download">
+      <svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg>
+      <div>
+        <h2>Write something down</h2>
+        <div class="row" data-os="windows">
+          <div><strong>Windows</strong><span>Windows 10 and 11, 64-bit</span></div>
+          <a class="btn small plain" href="https://github.com/Shashwat-Gupta57/Notes-Plus/releases/latest" data-href="desktop.url" data-desktop-link aria-label="Download for Windows">Download</a>
+        </div>
+        <div class="row" data-os="android">
+          <div><strong>Android</strong><span>Android 7 and later</span></div>
+          <a class="btn small plain" href="https://github.com/Shashwat-Gupta57/Notes-Plus/releases/latest" data-href="apkUrl" data-version-link aria-label="Download for Android">Download</a>
+        </div>
+        <div class="row" data-os="linux">
+          <div><strong>Linux</strong><span>A .deb here; AppImage on the downloads page</span></div>
+          <a class="btn small plain" href="https://github.com/Shashwat-Gupta57/Notes-Plus/releases/latest" data-href="linux.deb" aria-label="Download for Linux">Download</a>
+        </div>
+        <div class="row" data-os="web">
+          <div><strong>Mac, iPhone, iPad and everything else</strong><span>In the browser, or installed from it</span></div>
+          <a class="btn small plain" href="app/" aria-label="Open Notes+ in the browser">Open</a>
+        </div>
+        <a class="link" href="download.html">Every file, with checksums</a>
+      </div>
+    </section>
+
+    <section class="tell" id="feedback">
+      <h2>Tell us what’s missing</h2>
+      <form novalidate>
+        <fieldset class="stars">
+          <legend>How is it so far?</legend>
+          <label><input type="radio" name="rating" value="1" aria-label="1 star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.100 9.500l6.200-.8Z"/></svg></label>
+          <label><input type="radio" name="rating" value="2" aria-label="2 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.100 9.500l6.200-.8Z"/></svg></label>
+          <label><input type="radio" name="rating" value="3" aria-label="3 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.100 9.500l6.200-.8Z"/></svg></label>
+          <label><input type="radio" name="rating" value="4" aria-label="4 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.100 9.500l6.200-.8Z"/></svg></label>
+          <label><input type="radio" name="rating" value="5" checked aria-label="5 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.100 9.500l6.200-.8Z"/></svg></label>
+        </fieldset>
+        <fieldset class="about">
+          <legend>What’s it about?</legend>
+          <label><input type="radio" name="type" value="Feature Suggestion" checked>An idea</label>
+          <label><input type="radio" name="type" value="Bug Report">Something broken</label>
+          <label><input type="radio" name="type" value="UI &amp; Polish">How it looks</label>
+          <label><input type="radio" name="type" value="General Praise">Just saying hello</label>
+        </fieldset>
+        <label class="field">Your words<textarea name="message" maxlength="5000" required></textarea></label>
+        <label class="field">Email, if you’d like an answer<input type="email" name="email" maxlength="200" autocomplete="email"></label>
+        <button class="btn" type="submit">Send</button>
+        <output aria-live="polite"></output>
+      </form>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <a href="download.html">Download</a>
+    <a href="docs.html">Docs</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="https://github.com/Shashwat-Gupta57/Notes-Plus">Source code</a>
+    <a href="app/">Web app</a>
+    <p>Made by Shashwat Gupta at Flex Studios. Free software under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE">GPL-3.0</a>.</p>
   </footer>
 
-  <!-- Scripts -->
-  <script src="js/masterpiece.js"></script>
-  <script src="js/paths.js" defer></script>
-  <script src="js/particles.js" defer></script>
-  <script src="js/ascii.js" defer></script>
-  <script src="js/version.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/home.js"></script>
   <script src="js/telemetry.js"></script>
 </body>
 </html>

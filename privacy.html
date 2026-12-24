@@ -1,135 +1,92 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy Policy — Notes+</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes+ privacy policy</title>
   <meta name="description" content="What Notes+ keeps on your device, what goes online when you choose an account or sync, and what never leaves.">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121930" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="Shashwat Gupta / Flex Studios">
+  <meta property="og:title" content="Notes+ privacy policy">
+  <meta property="og:description" content="What Notes+ keeps on your device, what goes online when you choose an account or sync, and what never leaves.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://notes.talken.in/privacy.html">
+  <meta property="og:image" content="https://notes.talken.in/res/product/card.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="res/notes_icon.png">
   <link rel="apple-touch-icon" href="res/apple-touch-icon.png">
-
+  <link rel="preload" href="res/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    try {
-      const saved = localStorage.getItem('np_site_theme');
-      const theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (e) {}
+    (function (d) {
+      d.classList.add('js');
+      var t = null;
+      try { t = localStorage.getItem('np_site_theme'); } catch (e) {}
+      d.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })(document.documentElement);
   </script>
-
-  <link rel="stylesheet" href="css/masterpiece.css">
-  <style>
-    .prose-container {
-      max-width: 820px;
-      margin: 120px auto 80px;
-      padding: 0 24px;
-    }
-    .privacy-card {
-      background: var(--bg-card);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--border-medium);
-      border-radius: 24px;
-      padding: 36px;
-      margin-bottom: 28px;
-      box-shadow: var(--shadow-card), var(--inner-highlight);
-    }
-    .privacy-card h2 {
-      font-size: 1.45rem;
-      margin-bottom: 14px;
-      color: var(--text-primary);
-    }
-    .privacy-card p {
-      color: var(--text-secondary);
-      font-size: 1rem;
-      line-height: 1.7;
-      margin-bottom: 12px;
-    }
-    .privacy-card p:last-child {
-      margin-bottom: 0;
-    }
-  </style>
+  <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-  <div class="ambient-glow" aria-hidden="true"></div>
-
-  <!-- Navbar -->
-  <div class="navbar-wrap">
-    <nav class="navbar" aria-label="Main Navigation">
-      <a href="index.html" class="nav-brand" aria-label="Notes+ Home">
-        <div class="brand-icon-wrap">
-          <img src="res/notes_icon.png" alt="Notes+ Logo" width="26" height="26">
-        </div>
-        <span>Notes<span class="brand-plus">+</span></span>
-      </a>
-
-      <div class="nav-links">
-        <a href="index.html#hero" class="nav-link">Home</a>
-        <a href="index.html#studio" class="nav-link">Studio</a>
-        <a href="index.html#features" class="nav-link">Features</a>
-        <a href="index.html#vaults" class="nav-link">Vaults</a>
-        <a href="index.html#downloads" class="nav-link">Downloads</a>
-      </div>
-
-      <div class="nav-actions">
-        <button class="btn-theme-toggle" data-action="toggle-theme" aria-label="Toggle Theme">
-          <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-          <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-        </button>
-        <a href="app/" class="btn-tactile btn-primary" style="padding: 8px 18px; font-size: 0.88rem;">Launch Web App</a>
-      </div>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <nav aria-label="Main" id="nav">
+      <a href="index.html#kinds">Notes</a>
+      <a href="index.html#private">Privacy</a>
+      <a href="docs.html">Docs</a>
+      <a href="download.html">Download</a>
+      <a href="index.html#feedback">Feedback</a>
     </nav>
-  </div>
+    <button class="round" type="button" data-theme-toggle aria-label="Change between light and dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor"/></svg>
+    </button>
+    <button class="round menu" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9c5-2 11 2 16 0M4 16c5-2 11 2 16 0"/></svg>
+    </button>
+    <a class="btn small" href="app/">Open in your browser</a>
+  </header>
 
-  <div class="prose-container">
-    <div style="text-align: center; margin-bottom: 40px; padding: 64px 0;" data-paths="waves" data-paths-color="#c4b5fd,#6366f1,#22d3ee" data-paths-count="24">
-      <span class="section-tag">Zero-Knowledge Guarantee</span>
-      <h1 class="section-title">Privacy Policy</h1>
-      <p class="section-lead">The fine print, written in plain human words.</p>
-    </div>
-
-    <div class="privacy-card">
+  <main class="page" id="main">
+    <header class="page-head">
+      <h1>What happens to what you write</h1>
+      <p>The privacy policy, in ordinary words.</p>
+    </header>
+    <div class="prose">
+      <section>
       <h2>1. Without an account, nothing ever leaves your device</h2>
       <p>You can use every note type, canvas mode, and local encrypted vault without signing in. Your notes, sketches, recordings, and settings remain isolated on your local storage. The only network request made is checking for new releases.</p>
-    </div>
-
-    <div class="privacy-card">
+      </section>
+      <section>
       <h2>2. What happens when you create an account</h2>
       <p>If you choose to sign in to sync across devices, your notes synchronize via Firebase Realtime Database with strict authentication rules. Only your authenticated UID can read or write your notes. Your encrypted vault contents remain locked with client-side derived AES-256 keys that never touch our servers.</p>
-    </div>
-
-    <div class="privacy-card">
+      </section>
+      <section>
       <h2>3. Complete account and data deletion</h2>
       <p>You can permanently delete your account at any time in Account Settings. Doing so instantly purges your database records, username handle reservation, attachments, and authentication profile across all locations.</p>
-    </div>
-
-    <div class="privacy-card">
+      </section>
+      <section>
       <h2>4. No ad networks or tracking cookies</h2>
       <p>Notes+ does not run advertising trackers, Facebook SDKs, Google Analytics beacons, or marketing cookies, and nothing about you is sold or shared with advertisers.</p>
-    </div>
-
-    <div class="privacy-card">
+      </section>
+      <section>
       <h2>5. Website visit logs</h2>
       <p>When you open this website or Notes+ on the web, we log the visit to keep the service running and to spot abuse: your IP address and the approximate place and network it belongs to (looked up through ipapi.co), your operating system, browser, device type, screen size, language and time zone, the page and the site that sent you, how long the page stayed open, and a random visitor ID kept in your browser's storage so repeat visits can be told apart. Download clicks are logged the same way. These logs never include your notes, are readable only by the Notes+ administrator, and are deleted periodically. Clearing your browser's site data resets the visitor ID.</p>
+      </section>
     </div>
-  </div>
+  </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-content">
-        <div class="footer-copy">
-          <p>© 2026 Shashwat Gupta • Flex Studios. Open source under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE" style="text-decoration: underline;">GPL-3.0</a>.</p>
-        </div>
-        <div class="footer-links">
-          <a href="index.html">Home</a>
-          <a href="index.html#downloads">Downloads</a>
-          <a href="app/">PWA Web App</a>
-        </div>
-      </div>
-    </div>
+  <footer class="foot">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <a href="download.html">Download</a>
+    <a href="docs.html">Docs</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="https://github.com/Shashwat-Gupta57/Notes-Plus">Source code</a>
+    <a href="app/">Web app</a>
+    <p>Made by Shashwat Gupta at Flex Studios. Free software under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE">GPL-3.0</a>.</p>
   </footer>
 
-  <script src="js/masterpiece.js"></script>
-  <script src="js/paths.js" defer></script>
+  <script src="js/site.js"></script>
   <script src="js/telemetry.js"></script>
 </body>
 </html>

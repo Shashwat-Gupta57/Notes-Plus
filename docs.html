@@ -262,7 +262,7 @@
     <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
     <nav aria-label="Main" id="nav">
       <a href="index.html#kinds">Notes</a>
-      <a href="index.html#private">Privacy</a>
+      <a href="private.html">Private spaces</a>
       <a href="docs.html" aria-current="page">Docs</a>
       <a href="download.html">Download</a>
       <a href="index.html#feedback">Feedback</a>
@@ -532,20 +532,68 @@
         <section class="docs-section-block" id="private">
           <h2>6. Private spaces</h2>
           <p>
-            Notes+ also has private, encrypted spaces that open only with a gesture and a lock you choose. They are
-            deliberately not explained step by step here: the less a page says about them, the better they hide.
-            What matters for your safety:
+            Behind the notes are three private spaces: a vault for photos and videos, a chat, and hidden notes. Nothing on
+            the screen points to them. <a href="private.html">The private spaces page</a> shows them and lets you try the way in;
+            this is the full guide.
           </p>
+
+          <h3 id="private-open">Opening them</h3>
           <ul>
-            <li>Files in them are encrypted on the device with <strong>AES-256-GCM</strong> under a key kept in the phone's secure hardware store; they never go to the Notes+ database.</li>
+            <li><strong>Photos and videos:</strong> press on your notes, sweep <strong>right to left</strong>, and keep holding for <strong>two seconds</strong>. The lock screen appears (Android gives a short buzz). The same on Android, Windows, Linux and the web, with a finger or the mouse.</li>
+            <li><strong>Chat:</strong> the same, sweeping <strong>left to right</strong>. On Android, Windows and Linux.</li>
+            <li><strong>Hidden notes:</strong> with your notes at the very top, pull them <strong>down</strong> and hold for a little over a second. With a mouse, press and drag down and hold, or keep scrolling up at the top for a moment.</li>
+            <li><strong>The lock:</strong> a PIN (4+ digits), a password or a pattern (4+ dots). The lock screen has a page for each; swipe between them, or use ← and → on a computer. The photo vault's first visit asks you to choose its lock.</li>
+            <li><strong>Separate locks:</strong> the chat and hidden notes start with the lock the main photo vault had when you first opened them (or ask for one), and each offers a lock of its own. After that, changing one never changes another.</li>
+            <li><strong>Several vaults, one lock screen:</strong> whichever vault's lock you enter is the one that opens. The lock screen never says how many there are.</li>
+            <li><strong>Closing:</strong> they lock when you leave, or after a delay you choose in their settings. On Android their screens can't be captured in a screenshot unless you turn on <em>Allow screenshots</em>.</li>
+            <li><strong>One note on its own:</strong> <em>Lock</em> in a note's options encrypts just that note with its own PIN, password or pattern. It stays in the list, showing only its title.</li>
+          </ul>
+
+          <h3>What keeps them safe</h3>
+          <ul>
+            <li>Photos and videos in the vault are encrypted on the device with <strong>AES-256-GCM</strong>. On Android the key is guarded by the phone's own key store. They never go to the Notes+ database.</li>
             <li>Their backups (a file you save, or your own Google Drive) are encrypted before they leave the device.</li>
-            <li>Wrong attempts lock the screen for longer and longer, up to an hour.</li>
+            <li>Five wrong tries lock the screen for 30 seconds, doubling each time, up to an hour.</li>
+            <li><strong>Knowing the way in isn't enough.</strong> Anyone who reads this can find the lock screen on a phone that's already unlocked. Choose a lock you don't use elsewhere.</li>
+            <li><strong>There is no reset</strong> for any of these locks.</li>
+          </ul>
+
+          <h3 id="private-chat">Chat</h3>
+          <ul>
+            <li><strong>Before you start:</strong> sign in to a Notes+ account and choose a username. People reach you by it; there's no phone number.</li>
+            <li><strong>Vault IDs:</strong> each chat vault has its own lock and a four-character ID. Someone who writes to your username alone reaches your main chat vault; with an ID they reach that one. You can change an ID (messages to the old one still arrive), and move a conversation to another vault.</li>
+            <li><strong>No notifications, ever.</strong> New messages wait until you look.</li>
+            <li><strong>Under each message:</strong> a clock while it waits, one tick when sent, two when received, two yellow ones when seen.</li>
+            <li><strong>Photos, videos and voice messages</strong> are encrypted with a key of their own, kept in the sender's Google Drive, and opened with the key that travels in the message. They need Google Drive connected in your account.</li>
+            <li><strong>View once:</strong> no preview, no screenshots on Android; once everyone it was sent to has opened it, the file is deleted from the sender's Drive.</li>
+            <li><strong>Groups</strong> of up to 20 people. The owner can add and remove people.</li>
+            <li><strong>Nicknames</strong> are yours alone. A chat's background is shared by everyone in it.</li>
+            <li><strong>One device writes at a time.</strong> Open the same chat vault on a second device and it can read, but not write, until the first one leaves.</li>
+            <li><strong>Kept online:</strong> the newest 100 messages of each conversation. Your devices keep what they've already received.</li>
+            <li><strong>Not end-to-end encrypted:</strong> the words of a message (and the keys to its files) are protected by the database's access rules, so the database owner could technically read them.</li>
+          </ul>
+
+          <h3 id="hidden-notes">Hidden notes</h3>
+          <ul>
+            <li><strong>Hide a note</strong> from its options. It leaves the list, search, folders, templates, link suggestions and widgets, on every device you're signed in on.</li>
+            <li><strong>See them</strong> by pulling the notes down, as above. They leave again when you go back or leave the app. <em>Unhide</em> is in each note's options there.</li>
+            <li><strong>Their lock</strong> goes with your account, so changing it on one device changes it on the others.</li>
+            <li><strong>Hidden isn't encrypted.</strong> A hidden note is stored and synced like any other note. For one that must stay unreadable, use Lock on it as well.</li>
+            <li><strong>Reminders</strong> never come from a hidden list, and its bin is only shown with the hidden notes.</li>
+          </ul>
+
+          <h3 id="private-photos">The photo vault</h3>
+          <ul>
+            <li><strong>Browse:</strong> photos and videos by day, favourites, albums, and a full-screen viewer. Pinch (or Ctrl + scroll) for bigger or smaller pictures; press and drag to select many.</li>
+            <li><strong>Add</strong> from your phone's gallery or files. On Android, Notes+ then asks the phone to delete the originals; if it can't, it tells you.</li>
+            <li><strong>Take out:</strong> puts photos back where you can see them outside the vault, and removes them from it.</li>
+            <li><strong>More vaults:</strong> in the main vault's settings. Each has a name, a lock and a wallpaper. Only the main vault's settings list the others.</li>
           </ul>
 
           <h3 id="private-sync">Photos and videos: sync, deleting, locks and the web (19.9)</h3>
           <p>
             The private space for photos and videos works the same on Android, Windows, Linux and, from 19.9, the web.
-            This part explains exactly how it keeps your devices in step. (How to open it stays off this page on purpose.)
+            This part explains exactly how it keeps your devices in step.
           </p>
 
           <h4>Where it can live</h4>
@@ -554,7 +602,7 @@
             <li><strong>In sync through your own Google Drive.</strong> Every device you connect shares the same vaults: what you add on one appears on the others at their next sync. Drive only ever holds encrypted files. Notes+ has no server of its own that could see them.</li>
           </ul>
 
-          <h4>On the web (new in 19.9)</h4>
+          <h4 id="private-web">On the web (new in 19.9)</h4>
           <ul>
             <li><strong>The first time</strong> it opens in a browser, it asks one question: <em>Keep it in sync with Google Drive</em>, or <em>Only in this browser</em>.</li>
             <li><strong>Only in this browser</strong> (or a Google account with no backup yet): you set a lock straight away, a PIN (4+ digits), a password (6+ characters) or a pattern (4+ dots), entered twice. It can't be skipped. There is no way in without it, and no way to recover it.</li>
@@ -568,7 +616,7 @@
             <li><strong>Size:</strong> a browser holds a video in memory while it encrypts or plays it, so very large videos (several GB) are better added from the phone or computer. Safari may limit how much a site can store.</li>
           </ul>
 
-          <h4>Keeping a vault on one device (new in 22.2)</h4>
+          <h4 id="private-local">Keeping a vault on one device (new in 22.2)</h4>
           <ul>
             <li><strong>Any vault but the main one</strong> can be kept out of the backup and sync: in the main vault's settings, choose the vault, then <em>Only on this phone / computer / in this browser</em>. It's that device's own choice, and the list says which vaults it's on for.</li>
             <li><strong>What stays here:</strong> its photos and videos, its albums, its name, its wallpaper and its lock. None of it goes to Drive, and nothing for that vault is brought here. Its lock no longer opens the Drive backup.</li>
@@ -591,7 +639,7 @@
             Restore points are kept by device: the 3 newest, plus one a day for 30 days.
           </p>
 
-          <h4>Deleting now sticks (19.9)</h4>
+          <h4 id="private-deleting">Deleting now sticks (19.9)</h4>
           <p>
             Before 19.9, a sync only ever added: a photo deleted on one device came back from the backup at the next sync, on every device.
             From 19.9:
@@ -600,17 +648,24 @@
             <li>Deleting a photo, a video, an album or a whole vault <strong>marks</strong> it on that device. The mark is sent with the next backups and kept until <strong>three</strong> backups have carried it, so the deletion is sure to reach Drive.</li>
             <li>Each restore point remembers what was deleted, and when, for <strong>60 days</strong>. Any device that syncs deletes those items too, and never downloads them again.</li>
             <li>Deleting an album keeps its photos (they just leave the album). A deleted vault goes from other devices once it's empty there.</li>
-            <li><strong>Changed your mind?</strong> Older restore points still hold the item for <strong>30 days</strong>. <em>Restore from Drive</em> → pick a restore point from before the delete. What it brings back is marked as restored, and the next syncs bring it back everywhere.</li>
+            <li id="private-restore"><strong>Changed your mind?</strong> Older restore points still hold the item for <strong>30 days</strong>. <em>Restore from Drive</em> → pick a restore point from before the delete. What it brings back is marked as restored, and the next syncs bring it back everywhere.</li>
             <li><strong>Every device you sync with needs Notes+ 19.9 or later.</strong> An older version that backs up writes a restore point without the list of deletions, and deleted items can come back.</li>
           </ul>
 
-          <h4>Sync vault locks across devices (19.9)</h4>
+          <h4 id="private-locks">Sync vault locks across devices (19.9)</h4>
           <p>A switch in the vault's Google Drive settings, on each device. It's off unless you turn it on.</p>
           <ul>
             <li><strong>Off:</strong> each device keeps its own locks. Changing a lock on your phone changes it only there. A device that gets a vault for the first time takes the lock it had in the backup.</li>
             <li><strong>On:</strong> changing a vault's lock on this device sends it with the next sync, and a newer lock changed on another device (with this switch on) replaces this device's at the next sync. The most recent change always wins.</li>
             <li>If the incoming lock is one another vault on this device already uses, it is skipped: two vaults never share a lock.</li>
-            <li>A lock is never stored in the clear anywhere. Restore points and the keyring that carry it are encrypted, and each device keeps only a sealed copy.</li>
+            <li>A lock never leaves a device in the clear: the restore points and the keyring that carry it are encrypted. On Android, the photo vaults' locks are kept in the app's own private storage, which other apps can't read, but which isn't itself encrypted by Notes+.</li>
+          </ul>
+
+          <h4 id="private-backup">Backup files</h4>
+          <ul>
+            <li><strong>Save a backup file</strong> (Android, Windows, Linux) puts every vault in one encrypted <code>.bak</code> file to keep where you like. It's read back and checked before it's reported as saved.</li>
+            <li><strong>Check a backup file</strong> runs the same check on any <code>.bak</code>; <strong>Restore</strong> adds what's missing here.</li>
+            <li>It opens with your backup password if you set one, or otherwise with a vault's lock. A 4-digit PIN can be guessed by someone patient who has the file, so a long backup password is the safer choice.</li>
           </ul>
 
           <h4>Good to know</h4>
@@ -711,6 +766,7 @@
   <footer class="foot">
     <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
     <a href="download.html">Download</a>
+    <a href="private.html">Private spaces</a>
     <a href="docs.html">Docs</a>
     <a href="privacy.html">Privacy policy</a>
     <a href="https://github.com/Shashwat-Gupta57/Notes-Plus">Source code</a>

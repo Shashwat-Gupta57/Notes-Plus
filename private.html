@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private spaces in Notes+: a photo vault, a chat and hidden notes</title>
+  <meta name="description" content="Notes+ looks like a notes app. Behind it are an encrypted photo vault, a chat that never rings and notes that aren’t on the list. See how each one opens, and try it.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121930" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="Shashwat Gupta / Flex Studios">
+  <meta property="og:title" content="Private spaces in Notes+: a photo vault, a chat and hidden notes">
+  <meta property="og:description" content="Notes+ looks like a notes app. Behind it are an encrypted photo vault, a chat that never rings and notes that aren’t on the list. See how each one opens, and try it.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://notes.talken.in/private.html">
+  <meta property="og:image" content="https://notes.talken.in/res/product/card-private.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="res/notes_icon.png">
+  <link rel="apple-touch-icon" href="res/apple-touch-icon.png">
+  <link rel="preload" href="res/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (function (d) {
+      d.classList.add('js');
+      var t = null;
+      try { t = localStorage.getItem('np_site_theme'); } catch (e) {}
+      d.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })(document.documentElement);
+  </script>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/private.css">
+  <noscript><style>.stage li p { grid-template-rows: 1fr; opacity: 1; }</style></noscript>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <nav aria-label="Main" id="nav">
+      <a href="index.html#kinds">Notes</a>
+      <a href="private.html" aria-current="page">Private spaces</a>
+      <a href="docs.html">Docs</a>
+      <a href="download.html">Download</a>
+      <a href="index.html#feedback">Feedback</a>
+    </nav>
+    <button class="round" type="button" data-theme-toggle aria-label="Change between light and dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor"/></svg>
+    </button>
+    <button class="round menu" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9c5-2 11 2 16 0M4 16c5-2 11 2 16 0"/></svg>
+    </button>
+    <a class="btn small" href="app/">Open in your browser</a>
+  </header>
+
+  <main id="main">
+    <section class="hero door">
+      <canvas class="rules" aria-hidden="true"></canvas>
+      <svg class="ink" aria-hidden="true"><path/></svg>
+      <div>
+        <h1><span>It looks</span> <span>like a</span> <span>notes app<i class="end">.</i></span></h1>
+        <p class="say">That’s the point. Behind the same screen are a photo vault, a chat, and notes that aren’t on the list. Three small movements open them. Try one on the phone, or watch it done.</p>
+        <ul class="ways">
+          <li><button type="button" data-go="photos"><svg class="left" viewBox="0 0 46 30" aria-hidden="true"><path d="M42 15H5M16 5L5 15l11 10"/></svg><span>Sweep left and hold for photos</span></button></li>
+          <li><button type="button" data-go="chat"><svg class="right" viewBox="0 0 46 30" aria-hidden="true"><path d="M4 15h37M30 5l11 10-11 10"/></svg><span>Sweep right and hold for chat</span></button></li>
+          <li><button type="button" data-go="hidden"><svg class="down" viewBox="0 0 46 30" aria-hidden="true"><path d="M23 2v25M12 17l11 10 11-10"/></svg><span>Pull down and hold for hidden notes</span></button></li>
+        </ul>
+      </div>
+      <div class="try">
+        <div class="shot phone" role="group" aria-label="A phone to try it on">
+          <div class="scr face"><span class="shot "><img class="l" src="res/product/phone-home-light.webp" alt="Notes+ on a phone, showing ordinary notes" width="640" height="1313" loading="lazy"><img class="d" src="res/product/phone-home-dark.webp" alt="Notes+ on a phone, showing ordinary notes" width="640" height="1313" loading="lazy"></span></div>
+          <div class="scr lock" data-is="lock" inert><button class="shut" type="button" aria-label="Back to the notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7A5 5 0 0 0 7 7v2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2ZM9 7a3 3 0 0 1 6 0v2H9Zm3 10a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg>
+            <strong>Enter your lock</strong><canvas aria-hidden="true"></canvas><small aria-live="polite"></small></div>
+          <div class="scr pinned" data-is="photos" inert><button class="shut" type="button" aria-label="Back to the notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="shot "><img class="l" src="res/product/vault-phone-main-light.webp" alt="The photo vault: pictures grouped by day" width="640" height="1313" loading="lazy"><img class="d" src="res/product/vault-phone-main-dark.webp" alt="The photo vault: pictures grouped by day" width="640" height="1313" loading="lazy"></span></div>
+          <div class="scr kept" data-is="chat" inert><button class="shut" type="button" aria-label="Back to the notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h3>Chats</h3>
+            <div class="slip" style=""><b>Meera</b>Did she guess?</div><div class="slip" style=""><b>Sunday, 6 people</b>Arjun: I’ve got the candles</div><div class="slip" style=""><b>Work, the other one</b>Voice message, 0:41</div></div>
+          <div class="scr kept" data-is="hidden" inert><button class="shut" type="button" aria-label="Back to the notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h3>Hidden</h3>
+            <div class="slip" style="--slip:#fff3c4;--t:-1.4deg"><b>Ring size</b>14. Don’t ask her again, she’s suspicious.</div><div class="slip" style="--slip:#dfeaff;--t:1.1deg"><b>Before I resign</b>Tell Arjun first. Then the letter. Then cake.</div><div class="slip" style="--slip:#e2f4e4;--t:.8deg"><b>For Dr Rao</b>Since March, mostly at night. Ask about the tablets.</div><div class="slip" style="--slip:#ffe3df;--t:-1deg"><b>Song, unfinished</b>It’s bad now. It won’t be by June.</div></div>
+        </div>
+        <output aria-live="polite">Press on the notes, sweep left, and keep holding.</output>
+      </div>
+      <canvas id="finger" aria-hidden="true"></canvas>
+    </section>
+
+    <section class="kinds doors night" id="vaults" aria-label="One lock screen, many vaults">
+      <div class="stage">
+        <canvas class="rules" aria-hidden="true"></canvas>
+        <div>
+          <h2>One lock screen, many doors</h2>
+          <ol>
+            <li class="on">
+              <button type="button">The first lock</button>
+              <p><span>It opens your main vault. This is the only one that knows about the others.</span></p>
+            </li>
+            <li>
+              <button type="button">A different one</button>
+              <p><span>It opens a different vault. Nani’s surprise party doesn’t turn up next to the holiday photos.</span></p>
+            </li>
+            <li>
+              <button type="button">And another</button>
+              <p><span>A PIN, a password or a pattern for each, and as many vaults as you like. The lock screen never says how many there are.</span></p>
+            </li>
+            <li>
+              <button type="button">The wrong one</button>
+              <p><span>Five wrong tries and it stops listening for 30 seconds. Then a minute, then two, all the way up to an hour.</span></p>
+            </li>
+          </ol>
+        </div>
+        <canvas id="pins" aria-hidden="true"></canvas>
+        <div class="phone shot">
+          <div class="scr base"><span class="shot "><img class="l" src="res/product/vault-phone-lock-light.webp" alt="The lock screen, with nine dots" width="640" height="1313" loading="lazy"><img class="d" src="res/product/vault-phone-lock-dark.webp" alt="The lock screen, with nine dots" width="640" height="1313" loading="lazy"></span><p class="wait">Try again in 30 s</p></div>
+          <div class="scr" data-at="0"><span class="shot "><img class="l" src="res/product/vault-phone-main-light.webp" alt="Main Vault, 20 items" width="640" height="1313" loading="lazy"><img class="d" src="res/product/vault-phone-main-dark.webp" alt="Main Vault, 20 items" width="640" height="1313" loading="lazy"></span></div>
+          <div class="scr" data-at="1"><span class="shot "><img class="l" src="res/product/vault-phone-nani-light.webp" alt="A vault called Nani’s 80th, with cakes, bunting and presents" width="640" height="1313" loading="lazy"><img class="d" src="res/product/vault-phone-nani-dark.webp" alt="A vault called Nani’s 80th, with cakes, bunting and presents" width="640" height="1313" loading="lazy"></span></div>
+          <div class="scr" data-at="2"><span class="shot "><img class="l" src="res/product/vault-phone-papers-light.webp" alt="A vault called Papers, with documents and a key" width="640" height="1313" loading="lazy"><img class="d" src="res/product/vault-phone-papers-dark.webp" alt="A vault called Papers, with documents and a key" width="640" height="1313" loading="lazy"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="whole" id="gallery">
+      <svg class="ink" aria-hidden="true"><path/></svg>
+      <div class="shot-col">
+        <span class="shot desk"><img class="l" src="res/product/vault-desk-main-light.webp" alt="The photo vault on a computer: pictures grouped by day" width="2000" height="1250" loading="lazy"><img class="d" src="res/product/vault-desk-main-dark.webp" alt="The photo vault on a computer: pictures grouped by day" width="2000" height="1250" loading="lazy"></span>
+      </div>
+      <div class="words">
+        <h2>A gallery, not a locked folder</h2>
+        <p class="soft">Photos and videos by day, albums, favourites, a full-screen viewer. Pinch to fit more in, drag across to pick out twenty at once.</p>
+        <p class="soft">On your phone, videos play straight from their encrypted file. No unlocked copy is ever left lying around.</p>
+        <a class="link" href="docs.html#private-photos">Everything the gallery does</a>
+      </div>
+    </section>
+
+    <section class="sees" id="encrypted">
+      <div class="top-words">
+        <h2>You see a cat. Google sees this.</h2>
+        <p class="soft">Backups go to your own Google Drive, and they’re encrypted before they leave. Drag the line.</p>
+      </div>
+      <div class="split">
+        <canvas aria-hidden="true"></canvas>
+        <input type="range" min="0" max="100" value="100" aria-label="How much of the picture is shown encrypted">
+      </div>
+      <div class="after">
+        <p><strong>Every file is sealed on its own</strong> with AES-256-GCM. On Android, the key that guards them is kept by the phone’s own key store, where even Notes+ can’t read it out.</p>
+        <p><strong>Your lock never travels as it is.</strong> It wraps the backup’s key, after 210,000 rounds of making a guess expensive. For the strongest backup, give it a long password of its own.</p>
+      </div>
+    </section>
+
+    <section class="quietly" id="chat">
+      <div class="phone talk" role="group" aria-label="A conversation to try">
+        <header><i aria-hidden="true">M</i><b>Meera<small>@meera, K7PD</small></b></header>
+        <div class="said" tabindex="0" role="log" aria-label="Messages">
+          <div class="bub">Did she guess?</div>
+          <div class="bub me">Not a thing. She thinks we’re going for dosas<svg class="tick" data-is="3" viewBox="0 0 22 14" role="img" aria-label="Seen"><path pathLength="1" d="M2 8l4 4L14 3"/><path pathLength="1" d="M9 11l1.500 1L20 3"/></svg></div>
+          <div class="bub voice"><svg viewBox="0 0 150 30" role="img" aria-label="A voice message"><path d="M4 13V17 M11 10V20 M18 6V24 M25 9V21 M32 3V27 M39 7V23 M46 12V18 M53 8V22 M60 2V28 M67 5V25 M74 10V20 M81 7V23 M88 4V26 M95 9V21 M102 12V18 M109 6V24 M116 3V27 M123 8V22 M130 11V19 M137 9V21 M144 13V17"/></svg>0:14</div>
+          <button class="bub peek" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3.500L9 5h6l1.500 2H20v12H4Z"/><circle cx="12" cy="12.800" r="3.400"/></svg><span>Photo, tap to view once</span></button>
+        </div>
+        <form autocomplete="off"><input name="text" maxlength="200" placeholder="Message" aria-label="Message"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+        <button class="once" type="button" inert aria-label="Close the photo"><svg viewBox="0 0 330 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 7C60 2 120 12 180 6s100-2 146 2"/></svg><img src="res/product/vault-gift.webp" alt="A present with a yellow ribbon" width="800" height="1000" loading="lazy"></button>
+      </div>
+      <div class="words">
+        <h2>A chat that never rings</h2>
+        <p><strong>No notifications, ever.</strong> Nothing on the lock screen, no badge, no sound. You look when you want to look. Go on, write something: it stays on this page.</p>
+        <p><strong>Some things are for one look.</strong> A photo or video sent to view once has no preview, can’t be captured on Android, and is deleted once it’s been opened.</p>
+        <p><strong>What’s encrypted, exactly.</strong> Photos, videos and voice messages are sealed with a key of their own before they leave. The words you type are kept private by your account, but they aren’t end-to-end encrypted.</p>
+        <p>On Android, Windows and Linux. People reach you by your username, so nobody needs your number.</p>
+      </div>
+    </section>
+
+    <section class="under" id="hidden">
+      <div class="bed night">
+        <div>
+          <h2>Some notes aren’t on the list</h2>
+          <p class="soft">Choose Hide on any note and it’s gone: from the list, from search, from folders, links and widgets, on every device you use.</p>
+          <p class="soft" style="margin-top:18px">Pull the notes down from the top, hold, and enter the lock. They’re all there. Leave, and they aren’t.</p>
+        </div>
+        <div class="slips">
+          <div class="slip" style="--slip:#fff3c4;--t:-1.4deg"><b>Ring size</b>14. Don’t ask her again, she’s suspicious.</div>
+          <div class="slip" style="--slip:#dfeaff;--t:1.1deg"><b>Before I resign</b>Tell Arjun first. Then the letter. Then cake.</div>
+          <div class="slip" style="--slip:#e2f4e4;--t:.8deg"><b>For Dr Rao</b>Since March, mostly at night. Ask about the tablets.</div>
+          <div class="slip" style="--slip:#ffe3df;--t:-1deg"><b>Song, unfinished</b>It’s bad now. It won’t be by June.</div>
+        </div>
+        <div class="sheet" aria-hidden="true">
+          <svg class="edge" viewBox="0 0 1200 26" preserveAspectRatio="none"><path d="M-10 14C140 2 260 24 420 13S700 4 840 15s260 4 370-4"/></svg>
+          <strong>Notes</strong>
+          <div class="slips">
+            <div class="slip" style=""><b>Saturday market</b>Bread, coffee beans, lemons, candles for Thursday</div>
+            <div class="slip" style=""><b>Books for the winter</b>Three at a time, one of them always short.</div>
+            <div class="slip" style="--slip:#fff3c4;"><b>Meera’s dal</b>Toast the cumin first. Don’t rush the onions.</div>
+            <div class="slip" style="--slip:#e2f4e4;"><b>Before we go</b>Water the plants, keys to Arjun, passports</div>
+            <div class="slip" style=""><b>Lisbon in April</b>Alfama, the tiles museum, the night train</div>
+            <div class="slip" style="--slip:#dfeaff;"><b>The long way home</b>Missed the bus and didn’t mind. Walked back along the water.</div>
+            <div class="slip" style=""><b>Paint for the hall</b>The blue that looks grey until the evening</div>
+            <div class="slip" style=""><b>Boxes</b>From the bookshop, before the first night</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="more all" id="every-part">
+      <h2>And every other part of it</h2>
+      <div>
+      <a href="docs.html#private-open"><strong>A lock of its own for one note</strong><span>Not hidden, just shut. The note is encrypted with its own PIN, password or pattern before it’s saved.</span></a>
+      <a href="docs.html#private-sync"><strong>The same vault on every device</strong><span>Through your own Google Drive. Only what’s new is sent, so 300 MB added to 5 GB moves 300 MB.</span></a>
+      <a href="docs.html#private-local"><strong>Or a vault that never leaves</strong><span>Keep any vault but the main one on just this phone, computer or browser.</span></a>
+      <a href="docs.html#private-deleting"><strong>Deleted means deleted</strong><span>Delete a photo here and it goes from your other devices and your backup’s next restore point too.</span></a>
+      <a href="docs.html#private-restore"><strong>Thirty days of second thoughts</strong><span>Older restore points are kept, so a mistake last Tuesday can be undone.</span></a>
+      <a href="docs.html#private-locks"><strong>Change a lock once</strong><span>If you like, a new lock follows you to your other devices. If you don’t, each keeps its own.</span></a>
+      <a href="docs.html#private-backup"><strong>A backup you can hold</strong><span>One encrypted file, checked from end to end before it’s called saved.</span></a>
+      <a href="docs.html#private-backup"><strong>A password only for backups</strong><span>Set one, and nothing else opens your backup on a new device.</span></a>
+      <a href="docs.html#private-open"><strong>Nothing for a screenshot</strong><span>On Android the private screens stay out of recent apps, and can’t be captured unless you allow it.</span></a>
+      <a href="docs.html#private-open"><strong>It locks behind you</strong><span>The moment you leave, or a minute later, whichever you choose.</span></a>
+      <a href="docs.html#private-chat"><strong>An address for each side of you</strong><span>Every chat vault has its own four-character ID, its own lock and its own photo.</span></a>
+      <a href="docs.html#private-chat"><strong>Groups, voice, pictures</strong><span>Up to 20 people. Shared chat backgrounds, and nicknames only you can see.</span></a>
+      <a href="docs.html#private-web"><strong>The vault in a browser tab</strong><span>The photo vault opens at notes.talken.in too, encrypted there as well, and shuts when you leave the tab.</span></a>
+      </div>
+    </section>
+
+    <section class="free plain-words night" id="plainly">
+      <h2>The way in is no secret. The lock is.</h2>
+      <div>
+        <p><strong>Anyone can read this page.</strong> So anyone holding your unlocked phone could find the lock screen. Getting past it is the part that needs you.</p>
+        <p><strong>There is no reset.</strong> Forget a lock and we can’t open it for you, because we never had it. Another of your devices that still opens it can.</p>
+        <p><strong>Not synced means only here.</strong> Without Google Drive or a backup file, removing the app removes what’s in the vault.</p>
+        <p><strong>All of it is open source.</strong> You don’t have to take our word for any of this. <a class="link" href="https://github.com/Shashwat-Gupta57/Notes-Plus">Read the code</a></p>
+      </div>
+    </section>
+
+    <section class="get end" id="get">
+      <svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg>
+      <div>
+        <h2>Now it’s your secret too</h2>
+        <div class="go"><a class="btn" href="download.html">Get Notes+</a><a class="btn plain" href="docs.html#private">Read the full guide</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a class="brand" href="index.html" aria-label="Notes+ home"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><path class="ring" pathLength="1" d="M343 412A178 178 0 1 0 169 412Q256 455 343 412"/><g class="nib"><path class="barrel" pathLength="1" d="M181 398 205 280Q206 276 212 276H300Q306 276 307 280L331 398"/><path class="point" d="M256 172 223 278H289Z"/></g></svg><span>Notes+</span></a>
+    <a href="download.html">Download</a>
+    <a href="private.html">Private spaces</a>
+    <a href="docs.html">Docs</a>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="https://github.com/Shashwat-Gupta57/Notes-Plus">Source code</a>
+    <a href="app/">Web app</a>
+    <p>Made by Shashwat Gupta at Flex Studios. Free software under the <a href="https://github.com/Shashwat-Gupta57/Notes-Plus/blob/master/LICENSE">GPL-3.0</a>.</p>
+  </footer>
+
+  <script src="js/site.js"></script>
+  <script src="js/ink.js"></script>
+  <script src="js/private.js"></script>
+  <script src="js/telemetry.js"></script>
+</body>
+</html>

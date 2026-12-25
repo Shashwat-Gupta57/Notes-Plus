@@ -1,33 +1,33 @@
 {
-  "versionCode": 54,
-  "versionName": "22.8",
+  "versionCode": 55,
+  "versionName": "22.9",
   "forced": false,
-  "changelog": "Notes+ 22.8: share photos and videos from your gallery straight into a vault. Choose Notes+ vault in the share menu, enter that vault's lock, and pick an album. The vault's Google Drive sync also finishes sooner. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.8.apk",
-  "sha256": "fa81262a3fb234e8ff7a07a4cbbf048c639c8720f6c61dd6d7d7ddf82a37b255",
+  "changelog": "Notes+ 22.9: the vault's Google Drive sync no longer slows down when your Drive holds two folders with the same name, and always notices what your computer added. The sync log names slow steps. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.9.apk",
+  "sha256": "8ee39d47885fe1b06b5ad0eab88facda2524cd7f51254d0bf89e0afcf73b40b6",
   "desktop": {
-    "versionName": "22.7",
-    "url": "https://releases.talken.in/desktop/22.7/Notes-Plus-Setup-22.7.exe",
-    "sha256": "f4e938c7cced0a700e41286249c7e95622a69b2c84a5b4caef36d0a5f5da0044",
+    "versionName": "22.9",
+    "url": "https://releases.talken.in/desktop/22.9/Notes-Plus-Setup-22.9.exe",
+    "sha256": "404084801e8680def6d10eec28ad48d9603ac43b613b9a382971f9e68d79854b",
     "size": "72 MB",
-    "zip": "https://releases.talken.in/desktop/22.7/Notes-Plus-Windows-22.7.zip",
-    "zipSha256": "6dfbdbae0ec27418fe9721503771759c59f234acdfe768143b89794149819ca2",
-    "changelog": "Notes+ 22.7 for Windows: opens sooner, and finishes syncing after you close it: a small popup and an icon by the clock show what is left, then it closes by itself. Turn on Keep Notes+ ready in Settings, Startup, to open it almost at once."
+    "zip": "https://releases.talken.in/desktop/22.9/Notes-Plus-Windows-22.9.zip",
+    "zipSha256": "207b9d86d7920801e4a60db9762d735601acda53eec869d0a0f2e4c6d6d845ed",
+    "changelog": "Notes+ 22.9 for Windows: the photo vault's Google Drive sync is much faster, and says what is backed up, what is waiting and why it stopped, with a sync log. Photos not backed up yet have a small cloud. Restore points are a short list."
   },
   "linux": {
-    "versionName": "22.7",
+    "versionName": "22.9",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/22.7/notes-plus_22.7_amd64.deb",
-    "debSha256": "c520af09a0d2b4d1d3e8d20f777b564948317eaa359e6f480d1d19109290bcec",
-    "appImage": "https://releases.talken.in/linux/22.7/Notes-Plus-22.7-x86_64.AppImage",
-    "appImageSha256": "112e28dbdc57d3312d548f1daf023306c9ccaa8af39be87c20d34729f38c9015",
-    "tarGz": "https://releases.talken.in/linux/22.7/Notes-Plus-Linux-22.7.tar.gz",
-    "tarGzSha256": "8550334ea5cfd7ae90b26bc8edf4c87f8f9d440c00c20b21147ae3779ff5bff8",
+    "deb": "https://releases.talken.in/linux/22.9/notes-plus_22.9_amd64.deb",
+    "debSha256": "9ab6f21cde2133aa2c3d95031e5ab98b37e58a55eb604e0e1e53213c4fdaa0bf",
+    "appImage": "https://releases.talken.in/linux/22.9/Notes-Plus-22.9-x86_64.AppImage",
+    "appImageSha256": "a81127533663aa7c0031b31456155061f0853ef1af268b44d4d43f896ad9c957",
+    "tarGz": "https://releases.talken.in/linux/22.9/Notes-Plus-Linux-22.9.tar.gz",
+    "tarGzSha256": "1b1f29e77667de536f303c3f7c30f09bd2c447fea862e69067a120cd3e928621",
     "size": "68 MB",
-    "changelog": "Notes+ 22.7 for Linux: opens sooner, and finishes syncing after you close it: a small popup and an icon by the clock show what is left, then it closes by itself. Turn on Keep Notes+ ready in Settings, Startup, to open it almost at once."
+    "changelog": "Notes+ 22.9 for Linux: the photo vault's Google Drive sync is much faster, and says what is backed up, what is waiting and why it stopped, with a sync log. Photos not backed up yet have a small cloud. Restore points are a short list."
   },
   "web": {
-    "versionName": "22.7",
-    "changelog": "Notes+ on the web 22.7: in step with the apps. No changes to how it works."
+    "versionName": "22.9",
+    "changelog": "Notes+ on the web 22.9: in step with the apps. No changes to how it works."
   }
 }

@@ -373,6 +373,18 @@ final class BackupFlows {
 
     /** Lists the restore points on Drive, then restores the one picked. */
     static void driveRestore(String password, Runnable after) {
+        if (password == null) {
+            // What this computer already knows, at once; Drive is asked only when that's nothing.
+            VaultStore.load(CloudBackup::known, k -> {
+                if (k != null && !k.points().isEmpty()) pickRestorePoint(k.points(), after);
+                else askForRestorePoints(null, after);
+            });
+            return;
+        }
+        askForRestorePoints(password, after);
+    }
+
+    private static void askForRestorePoints(String password, Runnable after) {
         java.util.concurrent.atomic.AtomicReference<java.util.List<CloudBackup.Summary>> found = new java.util.concurrent.atomic.AtomicReference<>();
         run("Restore from Google Drive", p -> {
             found.set(CloudBackup.restorePoints(password, p));
@@ -385,16 +397,72 @@ final class BackupFlows {
                         .positive("OK", null).show();
                 return;
             }
-            SimpleDateFormat when = new SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault());
-            java.util.List<String> labels = new java.util.ArrayList<>();
-            java.util.List<Runnable> actions = new java.util.ArrayList<>();
-            for (CloudBackup.Summary x : points) {
-                labels.add(when.format(new Date(x.createdAt)) + "  ·  " + (x.device == null ? "Unknown device" : x.device)
-                        + "  ·  " + x.itemCount + (x.itemCount == 1 ? " item" : " items") + (x.pinned ? "  ·  kept" : ""));
-                actions.add(() -> confirmDriveRestore(x, after));
-            }
-            Ui.dialog().title("Pick a restore point").items(labels, actions).negative("Cancel", null).width(520).show();
+            pickRestorePoint(points, after);
         }, () -> askKey(password != null, key -> driveRestore(key, after), () -> { }));
+    }
+
+    /** The latest three, then "Older", by month, as on the phone. */
+    private static void pickRestorePoint(java.util.List<CloudBackup.Summary> points, Runnable after) {
+        int latest = points.size() <= 4 ? points.size() : 3;
+        java.util.Map<String, java.util.List<CloudBackup.Summary>> months = new java.util.LinkedHashMap<>();
+        SimpleDateFormat month = new SimpleDateFormat("LLLL yyyy", Locale.getDefault());
+        for (CloudBackup.Summary x : points.subList(latest, points.size())) {
+            months.computeIfAbsent(month.format(new Date(x.createdAt)), k -> new java.util.ArrayList<>()).add(x);
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        java.util.List<Runnable> actions = new java.util.ArrayList<>();
+        addPoints(points.subList(0, latest), labels, actions, after);
+        if (!months.isEmpty()) {
+            labels.add("Older…  (" + (points.size() - latest) + ")");
+            actions.add(() -> {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                java.util.List<Runnable> opens = new java.util.ArrayList<>();
+                months.forEach((name, in) -> {
+                    names.add(name + "  (" + in.size() + ")");
+                    opens.add(() -> {
+                        java.util.List<String> l = new java.util.ArrayList<>();
+                        java.util.List<Runnable> a = new java.util.ArrayList<>();
+                        addPoints(in, l, a, after);
+                        Ui.dialog().title(name).items(l, a).negative("Cancel", null).width(520).show();
+                    });
+                });
+                Ui.dialog().title("Older restore points").items(names, opens).negative("Cancel", null).width(520).show();
+            });
+        }
+        Ui.dialog().title("Pick a restore point").items(labels, actions).negative("Cancel", null).width(520).show();
+    }
+
+    private static void addPoints(java.util.List<CloudBackup.Summary> points, java.util.List<String> labels,
+                                  java.util.List<Runnable> actions, Runnable after) {
+        SimpleDateFormat when = new SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault());
+        for (CloudBackup.Summary x : points) {
+            labels.add(when.format(new Date(x.createdAt)) + "  ·  " + (x.device == null ? "Unknown device" : x.device)
+                    + "  ·  " + x.itemCount + (x.itemCount == 1 ? " item" : " items") + (x.pinned ? "  ·  kept" : ""));
+            actions.add(() -> confirmDriveRestore(x, after));
+        }
+    }
+
+    /** What each sync did, newest first, to read here or copy for whoever helps. */
+    static void syncLog() {
+        VaultStore.load(s -> SyncLog.read(), log -> {
+            java.util.List<String> lines = new java.util.ArrayList<>(log.lines().toList());
+            java.util.Collections.reverse(lines);
+            String text = "Notes+ " + Updates.VERSION + ", " + System.getProperty("os.name") + "\n\n"
+                    + String.join("\n", lines.subList(0, Math.min(600, lines.size())));
+            javafx.scene.control.TextArea area = new javafx.scene.control.TextArea(lines.isEmpty() ? "Nothing has synced since this log began." : text);
+            area.setEditable(false);
+            area.setStyle("-fx-control-inner-background: " + Theme.ref("app_background") + "; -fx-text-fill: " + Theme.ref("text_primary") + ";");
+            area.setWrapText(true);
+            area.setPrefSize(600, 380);
+            Ui.DialogBuilder d = Ui.dialog().title("Sync log").content(area).width(660).negative("Close", null);
+            if (!lines.isEmpty()) d.positive("Copy", () -> {
+                javafx.scene.input.ClipboardContent c = new javafx.scene.input.ClipboardContent();
+                c.putString(text);
+                javafx.scene.input.Clipboard.getSystemClipboard().setContent(c);
+                Ui.toast("Sync log copied");
+            });
+            d.show();
+        });
     }
 
     private static void confirmDriveRestore(CloudBackup.Summary point, Runnable after) {

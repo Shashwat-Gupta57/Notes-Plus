@@ -380,6 +380,44 @@ final class Snapshot {
         return d;
     }
 
+    /**
+     * Holds exactly what {@code other} does, whatever the order: another restore point would add nothing.
+     * One another device made carries that device's wallpapers, lock screen and vault names, which no sync
+     * brings over: those don't count then, or two devices would each save the same vault after the other.
+     */
+    boolean sameContentAs(Snapshot other) {
+        if (other == null) return false;
+        // Through JSON, as the other one was: it turns an empty text into none.
+        Snapshot mine = fromJson(toJson());
+        if (java.util.Objects.equals(installId, other.installId)) return mine.lines().equals(other.lines());
+        Snapshot theirs = fromJson(other.toJson());
+        mine.dropOwnLooks();
+        theirs.dropOwnLooks();
+        return mine.lines().equals(theirs.lines());
+    }
+
+    private void dropOwnLooks() {
+        lockSettings = new JSONObject();
+        for (VaultRecord v : vaults) {
+            v.name = v.bgType = v.bgValue = null;
+            v.sortOrder = 0;
+        }
+        for (AlbumRecord a : albums) a.coverFileName = null; // The desktop has none.
+    }
+
+    /** Everything but which restore point this is, one sorted line per record. */
+    private List<String> lines() {
+        JSONObject d = toJson();
+        List<String> lines = new ArrayList<>();
+        for (String part : new String[] {"vaults", "albums", "media"}) {
+            for (Object o : d.getJSONArray(part)) lines.add(part + o);
+        }
+        removed.forEach((k, at) -> lines.add("removed" + k + "=" + at));
+        for (String k : lockSettings.keySet()) lines.add("lock" + k + "=" + lockSettings.opt(k));
+        java.util.Collections.sort(lines);
+        return lines;
+    }
+
     static Snapshot fromJson(JSONObject d) {
         Snapshot s = new Snapshot();
         s.id = d.optString("id", newId());

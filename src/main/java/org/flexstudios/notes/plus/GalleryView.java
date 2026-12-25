@@ -169,8 +169,26 @@ final class GalleryView extends Screen {
         return root;
     }
 
+    /** What the backup holds, as far as this computer knows; null when this vault isn't backed up from here. */
+    private Set<String> stored;
+    /** A long upload tells of every item: the grid follows at most this often. */
+    private final javafx.animation.PauseTransition marksSoon = new javafx.animation.PauseTransition(Duration.seconds(1.5));
+    private final Runnable marksChanged = () -> {
+        if (marksSoon.getStatus() != javafx.animation.Animation.Status.RUNNING) marksSoon.playFromStart();
+    };
+
+    private Set<String> storedOnDrive(VaultStore s) {
+        for (VaultStore.Vault v : s.vaults()) if (v.id == vaultId && LocalVaults.contains(v.uuid)) return null;
+        return CloudBackup.storedNames();
+    }
+
     @Override
     void onResume() {
+        CloudBackup.onStored = marksChanged;
+        marksSoon.setOnFinished(e -> VaultStore.load(this::storedOnDrive, now -> {
+            if (java.util.Objects.equals(now, stored)) return;
+            if (grid.isVisible() && NotesApp.current() == this) loadGallery(false);
+        }));
         applyBackground();
         // The viewer or settings may have deleted, favourited or moved items.
         if (grid.isVisible()) loadGallery(false);
@@ -180,6 +198,7 @@ final class GalleryView extends Screen {
 
     @Override
     void onPause() {
+        if (CloudBackup.onStored == marksChanged) CloudBackup.onStored = null;
         if (backdrop != null) backdrop.stop();
     }
 
@@ -258,8 +277,13 @@ final class GalleryView extends Screen {
         Integer album = filterAlbum;
         boolean favs = filterFavourites;
         Set<String> hidden = new HashSet<>(pendingDelete);
-        VaultStore.load(s -> favs ? s.favouriteRows(vaultId) : album != null ? s.albumRows(vaultId, album) : s.galleryRows(vaultId),
+        Set<String>[] known = new Set[1];
+        VaultStore.load(s -> {
+                    known[0] = storedOnDrive(s);
+                    return favs ? s.favouriteRows(vaultId) : album != null ? s.albumRows(vaultId, album) : s.galleryRows(vaultId);
+                },
                 rows -> {
+                    stored = known[0];
                     if (generation != loadGeneration || rows == null) return;
                     List<VaultStore.Item> visible = new ArrayList<>();
                     for (VaultStore.Item r : rows) if (!hidden.contains(r.fileName())) visible.add(r);
@@ -395,6 +419,15 @@ final class GalleryView extends Screen {
                 StackPane.setAlignment(heart, Pos.BOTTOM_LEFT);
                 StackPane.setMargin(heart, new Insets(6));
                 content.getChildren().add(heart);
+            }
+            if (stored != null && !stored.contains(item.fileName())) {
+                StackPane waiting = new StackPane(Ui.icon(Icons.CLOUD_UP, 14, "white"));
+                waiting.getStyleClass().add("duration-badge");
+                waiting.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+                waiting.setAccessibleText("Not backed up yet");
+                StackPane.setAlignment(waiting, Pos.TOP_RIGHT);
+                StackPane.setMargin(waiting, new Insets(5));
+                content.getChildren().add(waiting);
             }
             if (item.video()) {
                 long ms = item.durationMs() > 0 ? item.durationMs() : Thumbs.peekDuration(item.fileName());

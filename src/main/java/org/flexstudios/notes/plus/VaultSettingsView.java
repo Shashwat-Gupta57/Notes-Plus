@@ -83,18 +83,19 @@ final class VaultSettingsView extends Screen {
     private List<Node> sync() {
         List<Node> page = new ArrayList<>();
         if (CloudBackup.connected()) {
-            long last = CloudBackup.lastBackup();
             String email = CloudBackup.email();
             page.add(header("Google Drive"));
+            page.add(card(syncStatus()));
+            page.add(header("Sync"));
             page.add(card(
                     row(Icons.CLOUD, "tile_teal", "Sync now", "Brings down what the backup has, then backs up what's new here",
                             chevron(), () -> BackupFlows.driveSync(null, this::build)),
-                    row(Icons.CLOUD, "tile_blue", "Back up now", last == 0 ? "Not backed up from this computer yet"
-                                    : "Last backup " + new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())
-                                    .format(new java.util.Date(last)),
+                    row(Icons.CLOUD_UP, "tile_blue", "Back up now", "Only sends what's new here",
                             chevron(), () -> BackupFlows.driveBackup(null, this::build)),
                     row(Icons.SAVE, "tile_green", "Restore from Drive", "Pick a restore point, from here or the phone",
                             chevron(), () -> BackupFlows.driveRestore(null, this::build)),
+                    row(Icons.CLOCK, "tile_gray", "Sync log", "What each sync did, how long it took, and why it stopped",
+                            chevron(), BackupFlows::syncLog),
                     row(Icons.PERSON, "tile_gray", "Google account", email == null || email.isEmpty() ? "Connected" : email,
                             chevron(), () -> BackupFlows.driveAccount(this::build))));
             page.add(footer("Only new items are uploaded. Drive holds them encrypted, in the same backup as the phone's."));
@@ -120,6 +121,64 @@ final class VaultSettingsView extends Screen {
                             toggle(CloudBackup.syncLocks(), on -> Prefs.put(CloudBackup.PREF_SYNC_LOCKS, String.valueOf(on))), null)));
         }
         return page;
+    }
+
+    /** When it last worked, what is up and what waits, a sync under way, and what is wrong with the way out. */
+    private Node syncStatus() {
+        long last = CloudBackup.lastBackup();
+        String problem = CloudBackup.problem();
+        String when = last == 0 ? "Not backed up from this computer yet" : (problem != null ? "Not backed up since " : "Last backup: ") + when(last);
+        Label figures = Ui.label("Looking…", 13, "secondary");
+        figures.setWrapText(true);
+        HBox head = row(Icons.CLOUD, problem == null ? "tile_teal" : "destructive", when, "", null, null);
+        ((VBox) head.getChildren().get(1)).getChildren().set(1, figures);
+        VBox box = new VBox(head);
+        if (problem != null) {
+            Label why = Ui.label(problem, 14);
+            why.setWrapText(true);
+            why.setStyle(why.getStyle() + "-fx-text-fill: " + Theme.ref("destructive") + ";");
+            HBox.setHgrow(why, Priority.ALWAYS);
+            why.setMaxWidth(Double.MAX_VALUE);
+            HBox fix = new HBox(12, why, CloudBackup.needsReconnecting()
+                    ? Ui.textButton("Reconnect", () -> BackupFlows.driveConnect(this::build))
+                    : Ui.textButton("Try again", () -> BackupFlows.driveSync(null, this::build)));
+            fix.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            fix.setPadding(new Insets(0, 12, 10, 62));
+            box.getChildren().add(fix);
+        }
+        Runnable count = () -> VaultStore.load(CloudBackup::known, k -> figures.setText(k == null ? "Sync once to see what's backed up."
+                : "Backed up: " + items(k.items()) + " · " + ViewerView.bytes(k.bytes()) + "\n"
+                + (k.waiting() == 0 ? "Everything on this computer is backed up."
+                : "Waiting to go up: " + items(k.waiting()) + " · " + ViewerView.bytes(k.waitingBytes()))));
+        count.run();
+        // Follows a sync started anywhere (at unlock, on leaving the vault) for as long as this is shown.
+        boolean[] was = {false};
+        javafx.animation.Timeline follow = new javafx.animation.Timeline();
+        follow.getKeyFrames().add(new javafx.animation.KeyFrame(Duration.millis(500), e -> {
+            if (box.getScene() == null) {
+                follow.stop();
+                return;
+            }
+            String doing = CloudBackup.doing();
+            if (doing != null) figures.setText(doing);
+            else if (was[0]) build(); // It ended: when, and what is left, anew.
+            was[0] = doing != null;
+        }));
+        follow.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        follow.play();
+        return box;
+    }
+
+    private static String items(int n) {
+        return n + (n == 1 ? " item" : " items");
+    }
+
+    private static String when(long at) {
+        java.util.Calendar now = java.util.Calendar.getInstance(), then = java.util.Calendar.getInstance();
+        then.setTimeInMillis(at);
+        boolean today = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR)
+                && now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR);
+        return (today ? "today, " : "") + new java.text.SimpleDateFormat(today ? "HH:mm" : "d MMM, HH:mm", java.util.Locale.getDefault()).format(then.getTime());
     }
 
     private List<Node> backupFile() {

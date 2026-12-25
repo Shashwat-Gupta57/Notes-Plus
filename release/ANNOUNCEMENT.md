@@ -10,6 +10,7 @@ Works with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
 - **Long files** type as smoothly as short ones.
 - **Saving keeps your place**, and asks first if something else changed the file meanwhile.
 - **Ctrl+B, I and U** put Markdown marks only in `.md` files now.
+- **Menus and dialogs:** the right-click menu in notes and files is readable in dark mode, with icons and shortcuts. Dialogs are tighter, with smaller corners.
 
 ### From 22.5
 - **Opens faster:** about a fifth less waiting from click to window, measured on Windows. What Java used to prepare at every start now comes ready with the app, and it uses nothing while Notes+ is closed.

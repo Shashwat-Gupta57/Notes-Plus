@@ -1022,7 +1022,7 @@ final class MainView extends Screen {
             Label how = Ui.label("No templates yet. Open a note, list, journal or mind map and choose "
                     + "\"Save as template…\" from its ⋮ menu (or right-click its card).", 13, "secondary");
             how.setWrapText(true);
-            how.setPadding(new Insets(0, 24, 12, 24));
+            how.setPadding(new Insets(0, 18, 12, 18));
             content.getChildren().add(how);
         } else {
             for (NoteEntity t : templates) {

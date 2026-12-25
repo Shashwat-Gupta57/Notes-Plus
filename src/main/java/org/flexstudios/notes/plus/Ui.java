@@ -407,21 +407,21 @@ final class Ui {
                 Label t = new Label(title);
                 t.getStyleClass().add("dialog-title");
                 t.setWrapText(true);
-                t.setPadding(new Insets(24, 24, list ? 12 : 16, 24));
+                t.setPadding(new Insets(18, 18, list ? 8 : 10, 18));
                 card.getChildren().add(t);
             } else {
-                card.getChildren().add(gap(list ? 8 : 24));
+                card.getChildren().add(gap(list ? 6 : 18));
             }
             if (message != null) {
                 Label m = new Label(message);
                 m.getStyleClass().add("dialog-message");
                 m.setWrapText(true);
-                m.setPadding(new Insets(0, 24, content != null || list ? 16 : 0, 24));
+                m.setPadding(new Insets(0, 18, content != null || list ? 12 : 0, 18));
                 card.getChildren().add(m);
             }
             if (content != null) {
                 StackPane box = new StackPane(content);
-                box.setPadding(new Insets(4, 24, 0, 24));
+                box.setPadding(new Insets(4, 18, 0, 18));
                 card.getChildren().add(box);
             }
 
@@ -492,7 +492,7 @@ final class Ui {
                     // Material Design 3 stacked buttons: confirming on top, dismissive next, neutral at bottom.
                     VBox bar = new VBox(6);
                     bar.setAlignment(Pos.CENTER_RIGHT);
-                    bar.setPadding(new Insets(list ? 8 : 16, 18, 18, 18));
+                    bar.setPadding(new Insets(list ? 6 : 14, 12, 12, 12));
                     if (btnPositive != null) bar.getChildren().add(btnPositive);
                     if (btnNegative != null) bar.getChildren().add(btnNegative);
                     if (btnNeutral != null) bar.getChildren().add(btnNeutral);
@@ -500,7 +500,7 @@ final class Ui {
                 } else {
                     HBox bar = new HBox(8);
                     bar.setAlignment(Pos.CENTER_RIGHT);
-                    bar.setPadding(new Insets(list ? 8 : 24, 18, 18, 18));
+                    bar.setPadding(new Insets(list ? 6 : 18, 12, 12, 12));
                     if (btnNeutral != null) {
                         bar.getChildren().addAll(btnNeutral, spacer());
                     }
@@ -509,7 +509,7 @@ final class Ui {
                     card.getChildren().add(bar);
                 }
             } else {
-                card.getChildren().add(gap(list ? 12 : 24));
+                card.getChildren().add(gap(list ? 6 : 18));
             }
 
             Modal m = present(card, Pos.CENTER, true, onDismiss != null ? onDismiss : onNegative);
@@ -519,11 +519,13 @@ final class Ui {
         }
 
         private static Node scrollIfLong(VBox rows) {
+            rows.setPadding(new Insets(0, 6, 0, 6)); // The rows' own rounded highlight stands clear of the edge.
+            if (rows.getChildren().size() <= 10) return rows;
             ScrollPane scroll = new ScrollPane(rows);
             scroll.setFitToWidth(true);
             scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-            scroll.setMaxHeight(48 * 9.5);
-            scroll.setPrefViewportHeight(Math.min(48 * 9.5, rows.getChildren().size() * 48));
+            scroll.setMaxHeight(42 * 10.5);
+            scroll.setPrefViewportHeight(42 * 10.5);
             return scroll;
         }
     }
@@ -656,6 +658,14 @@ final class Ui {
         if (l.contains("template")) return Icons.TEMPLATE;
         if (l.startsWith("hide") || l.startsWith("unhide")) return Icons.LOCK;
         return null;
+    }
+
+    /** A row of a text box's right-click menu; {@code keys} are only shown there, the box itself answers them. */
+    static javafx.scene.control.MenuItem menuItem(String label, Icons.Icon icon, String keys, Runnable action) {
+        var item = new javafx.scene.control.MenuItem(label, icon(icon, 16, "text_secondary"));
+        item.setAccelerator(javafx.scene.input.KeyCombination.valueOf("Shortcut+" + keys));
+        item.setOnAction(e -> action.run());
+        return item;
     }
 
     /** The toolbar's overflow menu, dropping from {@code anchor}'s top-right corner. */

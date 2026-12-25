@@ -772,13 +772,9 @@ final class TextEditorView {
     }
 
     private ContextMenu menu() {
-        MenuItem undo = new MenuItem("Undo"), cut = new MenuItem("Cut"), copy = new MenuItem("Copy"), paste = new MenuItem("Paste"),
-                all = new MenuItem("Select all");
-        undo.setOnAction(e -> area.undo());
-        cut.setOnAction(e -> area.cut());
-        copy.setOnAction(e -> area.copy());
-        paste.setOnAction(e -> area.paste());
-        all.setOnAction(e -> area.selectAll());
+        MenuItem undo = Ui.menuItem("Undo", Icons.UNDO, "Z", area::undo), cut = Ui.menuItem("Cut", Icons.CUT, "X", area::cut),
+                copy = Ui.menuItem("Copy", Icons.COPY, "C", area::copy), paste = Ui.menuItem("Paste", Icons.PASTE, "V", area::paste),
+                all = Ui.menuItem("Select all", Icons.SELECT_ALL, "A", area::selectAll);
         ContextMenu m = new ContextMenu(undo, new SeparatorMenuItem(), cut, copy, paste, new SeparatorMenuItem(), all);
         m.setOnShowing(e -> {
             boolean sel = area.getSelection().getLength() > 0;

@@ -434,15 +434,11 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
     }
 
     private ContextMenu menu() {
-        MenuItem cut = new MenuItem("Cut"), copy = new MenuItem("Copy"), paste = new MenuItem("Paste"), all = new MenuItem("Select all");
-        MenuItem bold = new MenuItem("Bold"), italic = new MenuItem("Italic"), underline = new MenuItem("Underline");
-        cut.setOnAction(e -> cut());
-        copy.setOnAction(e -> copy());
-        paste.setOnAction(e -> paste());
-        all.setOnAction(e -> selectAll());
-        bold.setOnAction(e -> toggle(Markdown.Style::bold, Markdown.Style::bold));
-        italic.setOnAction(e -> toggle(Markdown.Style::italic, Markdown.Style::italic));
-        underline.setOnAction(e -> toggle(Markdown.Style::underline, Markdown.Style::underline));
+        MenuItem cut = Ui.menuItem("Cut", Icons.CUT, "X", this::cut), copy = Ui.menuItem("Copy", Icons.COPY, "C", this::copy),
+                paste = Ui.menuItem("Paste", Icons.PASTE, "V", this::paste), all = Ui.menuItem("Select all", Icons.SELECT_ALL, "A", this::selectAll);
+        MenuItem bold = Ui.menuItem("Bold", Icons.BOLD, "B", () -> toggle(Markdown.Style::bold, Markdown.Style::bold)),
+                italic = Ui.menuItem("Italic", Icons.ITALIC, "I", () -> toggle(Markdown.Style::italic, Markdown.Style::italic)),
+                underline = Ui.menuItem("Underline", Icons.UNDERLINE, "U", () -> toggle(Markdown.Style::underline, Markdown.Style::underline));
         ContextMenu m = new ContextMenu(cut, copy, paste, new SeparatorMenuItem(), bold, italic, underline, new SeparatorMenuItem(), all);
         m.setOnShowing(e -> {
             boolean sel = getSelection().getLength() > 0;

@@ -221,23 +221,27 @@
 .scrim-clear { -fx-background-color: transparent; }
 .dialog {
     -fx-background-color: -np-app-surface;
-    -fx-background-radius: 28;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 24, 0.0, 0, 6);
+    -fx-background-radius: 10;
+    -fx-border-color: -np-divider;
+    -fx-border-radius: 10;
+    -fx-border-width: 0.6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.36), 32, 0.0, 0, 10);
 }
 .dialog-title {
-    -fx-font-size: 24px;
+    -fx-font-size: 19px;
     -fx-font-weight: bold;
     -fx-text-fill: -np-text-primary;
 }
 .dialog-message { -fx-font-size: 14px; -fx-text-fill: -np-text-secondary; -fx-line-spacing: 3px; }
 .dialog-item {
-    -fx-min-height: 48;
-    -fx-padding: 0 24 0 24;
+    -fx-min-height: 42;
+    -fx-padding: 0 12 0 12;
+    -fx-background-radius: 6;
     -fx-alignment: center-left;
     -fx-cursor: hand;
 }
 .dialog-item:hover { -fx-background-color: -np-m3-hover; }
-.dialog-item .label { -fx-font-size: 16px; }
+.dialog-item .label { -fx-font-size: 15px; }
 .radio-ring {
     -fx-background-color: -np-text-secondary, -np-app-surface;
     -fx-background-insets: 0, 2;
@@ -247,10 +251,10 @@
 
 .sheet {
     -fx-background-color: -np-m3-sheet;
-    -fx-background-radius: 28 28 0 0;
+    -fx-background-radius: 14 14 0 0;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 18, 0.0, 0, -2);
 }
-.sheet-item { -fx-cursor: hand; -fx-min-height: 64; -fx-padding: 8 24 8 24; -fx-alignment: center-left; -fx-spacing: 16; }
+.sheet-item { -fx-cursor: hand; -fx-min-height: 60; -fx-padding: 8 18 8 18; -fx-alignment: center-left; -fx-spacing: 16; }
 .sheet-item:hover { -fx-background-color: -np-m3-hover; }
 
 /* Every dropdown (Ui.menu): a rounded card of rounded rows, each with its icon; what can't be undone
@@ -258,9 +262,9 @@
 .menu-popup {
     -fx-background-color: -np-m3-menu, -np-m3-menu;
     -fx-background-insets: 0, 0;
-    -fx-background-radius: 14;
+    -fx-background-radius: 10;
     -fx-border-color: -np-divider;
-    -fx-border-radius: 14;
+    -fx-border-radius: 10;
     -fx-border-width: 0.6;
     -fx-padding: 6;
     -fx-spacing: 1;
@@ -271,7 +275,7 @@
     -fx-min-width: 210;
     -fx-padding: 0 18 0 12;
     -fx-alignment: center-left;
-    -fx-background-radius: 9;
+    -fx-background-radius: 6;
     -fx-cursor: hand;
 }
 .menu-row:hover { -fx-background-color: -np-m3-hover; }
@@ -281,10 +285,36 @@
 .menu-divider { -fx-min-height: 1; -fx-max-height: 1; -fx-background-color: -np-divider; -fx-opacity: 0.7; }
 .menu-heading { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: -np-text-secondary; -fx-padding: 6 12 6 12; }
 
+/* A text box's own right-click menu (a ContextMenu), looking like the others. */
+.root.popup { -fx-background-color: transparent; }
+.context-menu {
+    -fx-font-family: "Roboto";
+    -fx-font-size: 14px;
+    -fx-background-color: -np-m3-menu;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10;
+    -fx-border-color: -np-divider;
+    -fx-border-radius: 10;
+    -fx-border-width: 0.6;
+    -fx-padding: 5;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 22, 0.0, 0, 6);
+}
+.context-menu .menu-item { -fx-background-color: transparent; -fx-background-radius: 6; -fx-padding: 7 12 7 8; }
+.context-menu .menu-item:focused { -fx-background-color: -np-m3-hover; }
+.context-menu .menu-item > .label { -fx-font-size: 14px; -fx-text-fill: -np-text-primary; -fx-padding: 0 28 0 4; }
+.context-menu .menu-item > .graphic-container { -fx-padding: 0 8 0 2; }
+.context-menu .menu-item > .accelerator-text { -fx-font-size: 12.5px; -fx-text-fill: -np-text-secondary; -fx-padding: 0; }
+/* The words themselves: a note's own text colour would reach them, the menu being its child. */
+.context-menu .menu-item > .label .text { -fx-fill: -np-text-primary; }
+.context-menu .menu-item > .accelerator-text .text { -fx-fill: -np-text-secondary; }
+.context-menu .menu-item:disabled { -fx-opacity: 0.4; }
+.context-menu .separator { -fx-padding: 4 8 4 8; }
+.context-menu .separator .line { -fx-border-color: -np-divider transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-border-insets: 0; }
+
 .outlined-field {
     -fx-background-color: transparent;
     -fx-border-color: -np-m3-outline;
-    -fx-border-radius: 14;
+    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-min-height: 56;
 }
@@ -402,7 +432,7 @@
 /* Ctrl+K (Palette). */
 .palette {
     -fx-background-color: -np-m3-menu;
-    -fx-background-radius: 16;
+    -fx-background-radius: 10;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 28, 0.0, 0, 8);
 }
 .palette-field, .palette-field:focused {
@@ -422,7 +452,7 @@
 
 .popover {
     -fx-background-color: -np-m3-menu;
-    -fx-background-radius: 16;
+    -fx-background-radius: 10;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 18, 0.0, 0, 4);
 }
 .popover .chip { -fx-border-color: -np-divider; -fx-border-radius: 8; -fx-min-height: 30; -fx-pref-height: 30; -fx-padding: 0 12 0 12; }

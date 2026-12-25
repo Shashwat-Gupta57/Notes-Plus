@@ -46,13 +46,15 @@ public class CloudSyncTest {
     }
 
     @Test
-    public void aMissingOrDoubledFolderIsNeverGuessed() {
+    public void ofTwoFoldersTheNewestAndAMissingOneIsNeverGuessed() {
         List<File> missing = backup();
         missing.remove(3);
         assertTrue(DriveStore.folders(missing, PATH).isEmpty());
         List<File> twice = backup();
-        twice.add(folder("o2", "objects", "b"));
-        assertTrue(DriveStore.folders(twice, PATH).isEmpty());
+        twice.add(0, folder("o2", "objects", "b")); // The listing is newest first.
+        assertEquals("o2", DriveStore.folders(twice, PATH).get("b/objects"));
+        twice.add(folder("n2", "Notes-plus", "elsewhere"));
+        assertTrue("which of two first folders is in My Drive isn't known here", DriveStore.folders(twice, PATH).isEmpty());
         assertTrue(DriveStore.folders(Collections.<File>emptyList(), PATH).isEmpty());
     }
 
@@ -103,6 +105,12 @@ public class CloudSyncTest {
         b.media.get(0).isFavourite = true;
         assertFalse(a.sameContentAs(b));
         assertFalse(a.sameContentAs(snap("{\"media\":[{\"fileName\":\"A\"}]}")));
+        // Another device's looks don't make it another backup; its own do.
+        Snapshot phone = snap("{\"installId\":\"p\",\"vaults\":[{\"uuid\":\"m\",\"name\":\"Mine\",\"bgValue\":\"/a\"}],\"lockSettings\":{\"x\":1},\"media\":[{\"fileName\":\"A\"}]}");
+        Snapshot pc = snap("{\"installId\":\"c\",\"vaults\":[{\"uuid\":\"m\",\"name\":\"Main\",\"bgValue\":\"C:\\\\b\"}],\"lockSettings\":{},\"media\":[{\"fileName\":\"A\"}]}");
+        assertTrue(phone.sameContentAs(pc));
+        pc.installId = "p";
+        assertFalse(phone.sameContentAs(pc));
         Snapshot c = snap("{\"media\":[{\"fileName\":\"A\"},{\"fileName\":\"B\"}],\"removed\":{\"C\":5}}");
         assertFalse(a.sameContentAs(c));
     }

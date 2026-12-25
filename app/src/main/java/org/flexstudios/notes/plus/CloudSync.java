@@ -176,10 +176,18 @@ public class CloudSync {
     /** Where the backup is and the checksums of its documents, in one request. */
     private void look() throws IOException {
         if (rootId != null && System.currentTimeMillis() - lookedAt < LOOK_LASTS_MS) return;
-        store.look(java.util.Arrays.asList(ObjectIndex.FILE_NAME, VaultCrypto.KEYRING_FILE, SNAPSHOT_INDEX));
+        List<String> inRoot = java.util.Arrays.asList(ObjectIndex.FILE_NAME, VaultCrypto.KEYRING_FILE);
+        List<String> inSnapshots = java.util.Collections.singletonList(SNAPSHOT_INDEX);
+        boolean found = store.look(inRoot, inSnapshots);
         rootId = store.rootFolder();
         objectsId = store.folder(DriveStore.FOLDER_OBJECTS, rootId);
         snapshotsId = store.folder(DriveStore.FOLDER_SNAPSHOTS, rootId);
+        if (!found) {
+            // Without the lists' checksums nothing could be compared, so the look is taken again from there.
+            log("Found the backup's folders step by step");
+            store.pin(rootId, objectsId, snapshotsId);
+            store.look(inRoot, inSnapshots);
+        }
         lookedAt = System.currentTimeMillis();
         lap("look");
     }
@@ -276,7 +284,7 @@ public class CloudSync {
     private boolean unchanged() throws Exception {
         String matched = prefs().getString(PREF_MATCHED, null);
         // Deletions and revivals still have to be carried by a few more backups (VaultMarks).
-        return matched != null && VaultMarks.removedMarks(context).isEmpty()
+        return matched != null && !store.checksum(SNAPSHOT_INDEX, snapshotsId).isEmpty() && VaultMarks.removedMarks(context).isEmpty()
                 && VaultMarks.revivedMarks(context).isEmpty() && matched.equals(state());
     }
 
@@ -1267,7 +1275,8 @@ public class CloudSync {
         if (baseline.exists() && !baseline.delete()) Log.w(TAG, "Could not clear the sync baseline");
         DriveStore.forgetKept(context);
         JUST_STORED.clear();
-        SecurityHelper.getAppPrefs(context).edit().remove(PREF_MATCHED).remove(PREF_KEYRING).remove(PREF_WALLPAPERS).apply();
+        SecurityHelper.getAppPrefs(context).edit().remove(PREF_MATCHED).remove(PREF_KEYRING).remove(PREF_WALLPAPERS)
+                .remove(DriveStore.PREF_FOLDERS).apply();
     }
 
     // ------------------------------------------------------------------- crypto

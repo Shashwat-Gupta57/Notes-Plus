@@ -79,6 +79,8 @@ public class DriveStore {
 
     private static final String MIME_FOLDER = "application/vnd.google-apps.folder";
     private static final int MAX_ATTEMPTS = 5;
+    /** One request that takes longer than this is named in the sync log. */
+    private static final long SLOW_MS = 4_000;
     private static final long INITIAL_BACKOFF_MS = 1000;
 
     /** Credentials are gone or revoked. Never worth retrying; the user must reconnect. */
@@ -159,69 +161,125 @@ public class DriveStore {
     // --------------------------------------------------------------- one look
 
     /**
-     * Finds the backup with one request instead of one per folder: its folders, and
-     * {@code documents} with their checksums, so an unchanged one is read from this phone
-     * ({@link #readEncrypted}). When a folder is missing or there are two of one, nothing is
-     * assumed: the lookups below then go step by step, as on a first run.
+     * Finds the backup with one request instead of one per folder: its folders, and the documents of
+     * {@code inRoot} and {@code inSnapshots} with their checksums, so an unchanged one is read from this
+     * phone ({@link #readEncrypted}). False when that can't tell which folders are ours (one is missing,
+     * or there are two of the first): the caller resolves them step by step and says which with
+     * {@link #pin}, which the next looks of that day start from.
      */
-    public void look(List<String> documents) throws IOException {
+    public boolean look(List<String> inRoot, List<String> inSnapshots) throws IOException {
         folderCache.clear();
         known.clear();
+        if (lookAtPinned(inRoot, inSnapshots)) return true;
         List<String> path = java.util.Arrays.asList(BACKUP_PATH.split("/"));
-        Set<String> names = new java.util.LinkedHashSet<>(path);
+        List<String> names = new ArrayList<>(path);
         Collections.addAll(names, FOLDER_OBJECTS, FOLDER_SNAPSHOTS, FOLDER_BACKGROUNDS);
-        names.addAll(documents);
-        StringBuilder query = new StringBuilder("trashed = false and (");
-        for (String name : names) {
-            if (query.charAt(query.length() - 1) != '(') query.append(" or ");
-            query.append("name = '").append(escape(name)).append('\'');
-        }
-        List<com.google.api.services.drive.model.File> found =
-                list(query.append(')').toString(), "id, name, mimeType, parents, createdTime, md5Checksum");
+        names.addAll(inRoot);
+        names.addAll(inSnapshots);
+        List<com.google.api.services.drive.model.File> found = newestFirst(list("trashed = false and (" + named(names) + ")",
+                "id, name, mimeType, parents, createdTime, md5Checksum"));
         folderCache.putAll(folders(found, path));
         String root = folderCache.get(ROOT);
-        if (root == null) return;
-        for (com.google.api.services.drive.model.File file : newestFirst(found)) {
+        if (root == null) return false;
+        String snapshots = folderCache.get(root + "/" + FOLDER_SNAPSHOTS);
+        for (com.google.api.services.drive.model.File file : found) {
             if (MIME_FOLDER.equals(file.getMimeType()) || file.getParents() == null) continue;
-            for (String parent : file.getParents()) {
-                String key = parent + "/" + file.getName();
-                if (folderCache.containsValue(parent) && !known.containsKey(key)) known.put(key, file);
-            }
+            String parent = inSnapshots.contains(file.getName()) ? snapshots : root;
+            if (file.getParents().contains(parent)) remember(file, parent);
         }
+        return true;
+    }
+
+    /** The folders last found step by step, if they are all still there. */
+    private boolean lookAtPinned(List<String> inRoot, List<String> inSnapshots) throws IOException {
+        String root, objects, snapshots;
+        try {
+            JSONObject pinned = new JSONObject(SecurityHelper.getAppPrefs(context).getString(PREF_FOLDERS, "{}"));
+            long age = System.currentTimeMillis() - pinned.optLong("at");
+            if (age < 0 || age > 24 * 60 * 60 * 1000L) return false; // Another device may use a newer one by now.
+            root = pinned.getString("root");
+            objects = pinned.getString("objects");
+            snapshots = pinned.getString("snapshots");
+        } catch (org.json.JSONException none) {
+            return false;
+        }
+        List<String> names = new ArrayList<>(inRoot);
+        Collections.addAll(names, FOLDER_OBJECTS, FOLDER_SNAPSHOTS, FOLDER_BACKGROUNDS);
+        List<com.google.api.services.drive.model.File> found = newestFirst(list("trashed = false and (('" + escape(root)
+                + "' in parents and (" + named(names) + ")) or ('" + escape(snapshots) + "' in parents and (" + named(inSnapshots) + ")))",
+                "id, name, mimeType, createdTime, md5Checksum"));
+        Set<String> ids = new java.util.HashSet<>();
+        for (com.google.api.services.drive.model.File file : found) ids.add(file.getId());
+        if (!ids.contains(objects) || !ids.contains(snapshots)) return false;
+        folderCache.put(ROOT, root);
+        folderCache.put(root + "/" + FOLDER_OBJECTS, objects);
+        folderCache.put(root + "/" + FOLDER_SNAPSHOTS, snapshots);
+        for (com.google.api.services.drive.model.File file : found) {
+            if (!MIME_FOLDER.equals(file.getMimeType())) remember(file, inSnapshots.contains(file.getName()) ? snapshots : root);
+            else if (FOLDER_BACKGROUNDS.equals(file.getName())) folderCache.putIfAbsent(root + "/" + FOLDER_BACKGROUNDS, file.getId());
+        }
+        return true;
+    }
+
+    /** These are the backup's folders: what {@link #look} should start from. */
+    void pin(String root, String objects, String snapshots) {
+        try {
+            SecurityHelper.getAppPrefs(context).edit().putString(PREF_FOLDERS, new JSONObject().put("root", root)
+                    .put("objects", objects).put("snapshots", snapshots).put("at", System.currentTimeMillis()).toString()).apply();
+        } catch (org.json.JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    static final String PREF_FOLDERS = "drive_folders";
+
+    private static String named(List<String> names) {
+        StringBuilder out = new StringBuilder();
+        for (String name : names) out.append(out.length() == 0 ? "" : " or ").append("name = '").append(escape(name)).append('\'');
+        return out.toString();
+    }
+
+    /** The newest of a name wins, as in {@link #findFile}. */
+    private void remember(com.google.api.services.drive.model.File file, String parent) {
+        known.putIfAbsent(parent + "/" + file.getName(), file);
     }
 
     private static final String ROOT = "";
 
     /**
-     * The backup's folder ids out of one listing, as {@link #folder} caches them (and the backup
-     * folder itself under {@link #ROOT}); empty unless every folder is there exactly once.
+     * The backup's folder ids out of one listing (newest first), as {@link #folder} caches them, and the
+     * backup folder itself under {@link #ROOT}. Of two with one name, the newest, as {@link #findFile}
+     * takes; but two of the path's first can't be told apart here (one may not be in My Drive), so that
+     * is empty, as it is when any is missing.
      */
     static Map<String, String> folders(List<com.google.api.services.drive.model.File> found, List<String> path) {
         Map<String, String> ids = new HashMap<>();
         String parent = null;
         for (String part : path) {
-            String id = onlyFolder(found, part, parent);
+            String id = folderIn(found, part, parent);
             if (id == null) return Collections.emptyMap();
             ids.put((parent == null ? "root" : parent) + "/" + part, id);
             parent = id;
         }
         for (String name : new String[] {FOLDER_OBJECTS, FOLDER_SNAPSHOTS}) {
-            String id = onlyFolder(found, name, parent);
+            String id = folderIn(found, name, parent);
             if (id == null) return Collections.emptyMap();
             ids.put(parent + "/" + name, id);
         }
-        String backgrounds = onlyFolder(found, FOLDER_BACKGROUNDS, parent);
+        String backgrounds = folderIn(found, FOLDER_BACKGROUNDS, parent);
         if (backgrounds != null) ids.put(parent + "/" + FOLDER_BACKGROUNDS, backgrounds);
         ids.put(ROOT, parent);
         return ids;
     }
 
-    /** {@code parent} null: anywhere, for the first folder of the path. */
-    private static String onlyFolder(List<com.google.api.services.drive.model.File> found, String name, String parent) {
+    private static String folderIn(List<com.google.api.services.drive.model.File> found, String name, String parent) {
         String id = null;
         for (com.google.api.services.drive.model.File file : found) {
             if (!MIME_FOLDER.equals(file.getMimeType()) || !name.equals(file.getName())) continue;
-            if (parent != null && (file.getParents() == null || !file.getParents().contains(parent))) continue;
+            if (parent != null) {
+                if (file.getParents() != null && file.getParents().contains(parent)) return file.getId();
+                continue;
+            }
             if (id != null) return null;
             id = file.getId();
         }
@@ -238,6 +296,7 @@ public class DriveStore {
 
     /** Resolves the backup root, creating the folder chain if this is a first run. */
     public String rootFolder() throws IOException {
+        if (folderCache.containsKey(ROOT)) return folderCache.get(ROOT);
         String parentId = "root";
         for (String part : BACKUP_PATH.split("/")) {
             parentId = folder(part, parentId);
@@ -258,7 +317,7 @@ public class DriveStore {
                             .setName(name)
                             .setMimeType(MIME_FOLDER)
                             .setParents(Collections.singletonList(parentId));
-            existing = call(() -> drive.files().create(metadata).setFields("id").execute().getId());
+            existing = call("Making a folder", () -> drive.files().create(metadata).setFields("id").execute().getId());
         }
         folderCache.put(cacheKey, existing);
         return existing;
@@ -329,7 +388,7 @@ public class DriveStore {
         String pageToken = null;
         do {
             final String token = pageToken;
-            FileList result = call(() -> drive.files().list()
+            FileList result = call("Listing", () -> drive.files().list()
                     .setQ(query)
                     .setSpaces("drive")
                     .setPageSize(1000)
@@ -370,7 +429,7 @@ public class DriveStore {
         FileContent content = new FileContent(mimeType, local);
         com.google.api.services.drive.model.File stored;
         if (existingId != null) {
-            stored = call(() -> {
+            stored = call("Updating a file", () -> {
                 Drive.Files.Update update = drive.files().update(existingId, null, content);
                 pace(update.getMediaHttpUploader(), local, progress);
                 return update.setFields("id, md5Checksum").execute();
@@ -380,7 +439,7 @@ public class DriveStore {
                     new com.google.api.services.drive.model.File()
                             .setName(name)
                             .setParents(Collections.singletonList(parentId));
-            stored = call(() -> {
+            stored = call("Uploading a file", () -> {
                 Drive.Files.Create create = drive.files().create(metadata, content);
                 pace(create.getMediaHttpUploader(), local, progress);
                 return create.setFields("id, md5Checksum").execute();
@@ -399,7 +458,7 @@ public class DriveStore {
     }
 
     void downloadFile(String fileId, File target, Bytes progress) throws IOException {
-        call(() -> {
+        call("Downloading a file", () -> {
             // Opened per attempt: a retry after half a file starts it again, never adds to it.
             try (FileOutputStream out = new FileOutputStream(target)) {
                 Drive.Files.Get get = drive.files().get(fileId);
@@ -418,13 +477,13 @@ public class DriveStore {
     public void shareWithLink(String fileId) throws IOException {
         com.google.api.services.drive.model.Permission anyone = new com.google.api.services.drive.model.Permission()
                 .setType("anyone").setRole("reader");
-        call(() -> drive.permissions().create(fileId, anyone).setFields("id").execute());
+        call("Sharing a file", () -> drive.permissions().create(fileId, anyone).setFields("id").execute());
     }
 
     public void deleteFile(String fileId) throws IOException {
         known.values().removeIf(file -> fileId.equals(file.getId()));
         try {
-            call(() -> {
+            call("Deleting a file", () -> {
                 drive.files().delete(fileId).execute();
                 return null;
             });
@@ -658,14 +717,19 @@ public class DriveStore {
      * beginning. Auth and quota failures are rethrown as typed exceptions so the worker can
      * tell the user something useful instead of retrying forever.
      */
-    private <T> T call(Callable<T> operation) throws IOException {
+    private <T> T call(String what, Callable<T> operation) throws IOException {
         IOException last = null;
         long backoff = INITIAL_BACKOFF_MS;
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 requests.incrementAndGet();
-                return operation.call();
+                long asked = System.currentTimeMillis();
+                T answer = operation.call();
+                if (logged && System.currentTimeMillis() - asked > SLOW_MS) {
+                    SyncLog.line(context, what + " took " + CloudSync.seconds(asked));
+                }
+                return answer;
             } catch (GoogleAuthIOException e) {
                 // Google refused this phone's access (revoked, or a changed password). It looks like
                 // any other IOException, and used to be retried in silence, forever.

@@ -310,11 +310,12 @@ locks across devices", `vault_sync_locks`, off by default, per device): vaults c
 changes one here. The same rules, and `SnapshotSettleTest`'s cases, are in the desktop's `Snapshot`/`VaultMarks`
 and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 
-**Sync speed and state** (22.7, Android): `DriveStore.look` finds the folders and the three lists with their checksums in one
-request; a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
+**Sync speed and state** (Android 22.7, desktop 22.9: `CloudBackup` works the same way, with `CloudBackupTest` against `StandInDrive`): `DriveStore.look` finds
+the folders and the three lists with their checksums in one request. Of two folders with one name the newest wins, on both; when one listing can't tell (two "Notes-plus"), they're
+found step by step and pinned for a day (`drive_folders`), never left unknown: without checksums a change made elsewhere can't be seen, so `unchanged` is false then. Now a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
 phone's vault and those checksums, `drive_matched`) ends a sync there when nothing changed; anything new that a restore point carries must be
 in `state()`. Files move `LANES` at a time (shared state under `synchronized (index)`). No restore point is written when it would equal the newest
-(`Snapshot.sameContentAs`). Writes that don't need each other go together, the snapshot list last (nothing exists until it names it); a new store's keyring goes first.
+(`Snapshot.sameContentAs`; one made by another device is compared without that device's wallpapers, lock screen and vault names, or two devices would each save after the other). Writes that don't need each other go together, the snapshot list last (nothing exists until it names it); a new store's keyring goes first.
 Tidying (aged-out points, unused objects) is `CloudSync.tidy`, its own daily work 15 minutes after a sync, never while someone waits. A refused sign-in is
 `DriveStore.AuthException` at once (it extends IOException in Google's library and used to be retried in silence). `SyncWorker` keeps the reason
 in `drive_problem`, shown in Settings and the gallery; `drive_backup_wanted` outlives a failed run; the keyring has its own queue. Screens draw

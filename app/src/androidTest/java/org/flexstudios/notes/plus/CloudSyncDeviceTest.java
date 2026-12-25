@@ -247,6 +247,31 @@ public class CloudSyncDeviceTest {
         assertEquals("tidying isn't a change", 1, requestsOf(() -> sync().pullThenPush(null)));
     }
 
+    /** Two folders of one name on the path: found once the long way, then as quick as ever, and never blind to a change. */
+    @Test
+    public void twoFoldersOfOneNameCostNothing() throws Exception {
+        add(1, 1000);
+        sync().pullThenPush(null);
+        StandInDrive.Item twin = new StandInDrive.Item();
+        twin.id = "twin";
+        twin.name = "Notes-plus";
+        twin.mime = drive.named("Backup").mime;
+        twin.parent = "somewhere";
+        drive.items.put(twin.id, twin);
+        sync().pullThenPush(null);
+        assertEquals(1, requestsOf(() -> sync().pullThenPush(null)));
+        add(2, 1000);
+        int one = requestsOf(() -> sync().pullThenPush(null));
+        assertTrue("one photo took " + one, one <= 7);
+        // Another device writes the list: seen, though nothing changed here.
+        StandInDrive.Item list = drive.named("index.json");
+        list.bytes = java.util.Arrays.copyOf(list.bytes, list.bytes.length);
+        DriveStore other = new DriveStore(context, drive, request -> {}, true);
+        other.look(Arrays.asList("objects_index.json"), Arrays.asList("index.json"));
+        other.writeEncrypted("index.json", list.parent, new org.json.JSONObject().put("snapshots", new org.json.JSONArray()));
+        assertTrue(requestsOf(() -> sync().pullThenPush(null)) > 1);
+    }
+
     /** With the delay a phone's connection has: figures for the log, no assertion on the clock. */
     @Test
     public void timings() throws Exception {

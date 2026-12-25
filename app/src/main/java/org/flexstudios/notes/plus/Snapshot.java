@@ -508,14 +508,33 @@ public class Snapshot {
         return document;
     }
 
-    /** Holds exactly what {@code other} does, whatever the order: another restore point would add nothing. */
+    /**
+     * Holds exactly what {@code other} does, whatever the order: another restore point would add nothing.
+     * One another device made carries that device's wallpapers, lock screen and vault names, which no sync
+     * brings over: those don't count then, or two devices would each save the same vault after the other.
+     */
     boolean sameContentAs(Snapshot other) {
         try {
             // Through JSON first, as the other one was: it turns an empty text into none.
-            return other != null && fromJson(toJson()).lines().equals(other.lines());
+            if (other == null) return false;
+            Snapshot mine = fromJson(toJson());
+            if (java.util.Objects.equals(installId, other.installId)) return mine.lines().equals(other.lines());
+            Snapshot theirs = fromJson(other.toJson());
+            mine.dropOwnLooks();
+            theirs.dropOwnLooks();
+            return mine.lines().equals(theirs.lines());
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private void dropOwnLooks() {
+        lockSettings = new JSONObject();
+        for (VaultRecord v : vaults) {
+            v.name = v.bgType = v.bgValue = null;
+            v.sortOrder = 0;
+        }
+        for (AlbumRecord a : albums) a.coverFileName = null; // The desktop has none.
     }
 
     /** Everything but which restore point this is, one sorted line per record. */

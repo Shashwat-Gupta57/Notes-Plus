@@ -1,8 +1,12 @@
-## Notes+ for Windows and Linux 22.4
+## Notes+ for Windows and Linux 22.5
 
-Pairs with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
+Works with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.4
+### New in 22.5
+- **Opens faster:** about a fifth less waiting from click to window, measured on Windows. What Java used to prepare at every start now comes ready with the app, and it uses nothing while Notes+ is closed.
+- **A smaller download**, though it takes more room once installed.
+
+### From 22.4
 - **Settings in a sidebar:** pick a category on the left, its settings show on the right. The Account screen is now called Settings.
 - **Vaults that sync:** in the main vault's settings, under Sync, a switch for each vault. The main vault always syncs.
 - **Do in background:** a vault sync, backup or restore can shrink to a label at the bottom right while you carry on. If you leave the vault, it closes at once and the job finishes by itself.
@@ -49,5 +53,5 @@ Pairs with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.4.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.4_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.5.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.5_amd64.deb`, or make the AppImage executable and run it.

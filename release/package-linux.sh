@@ -7,7 +7,7 @@
 #
 #   wsl -d Ubuntu-24.04 -- bash /mnt/d/User/Data/projects/Notes-Plus-Desktop/release/package-linux.sh
 #
-# Needs: openjdk-21-jdk, maven, fakeroot, binutils, dpkg-dev, file (apt). jpackage only builds for
+# Needs: openjdk-21-jdk, maven, fakeroot, binutils, dpkg-dev, file, xvfb (apt). jpackage only builds for
 # the system it runs on, which is why this isn't part of package.sh.
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +31,8 @@ mvn -q -B clean package -DskipTests
 
 rm -rf target/pkg target/linux "$OUT"
 mkdir -p target/pkg target/linux "$OUT"
-cp "target/Notes-Plus-Desktop-$VERSION-all.jar" target/pkg/
+JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+python3 -I release/startup.py module "target/Notes-Plus-Desktop-$VERSION-all.jar" target/pkg/notes.plus.jar "$JDK"
 cp src/main/resources/org/flexstudios/notes/plus/icon.png target/linux/notes-plus.png
 
 echo "== App image"
@@ -42,13 +43,15 @@ jpackage --type app-image \
   --description "Notes+ for Linux" \
   --copyright "Shashwat Gupta" \
   --icon target/linux/notes-plus.png \
-  --input target/pkg \
-  --main-jar "Notes-Plus-Desktop-$VERSION-all.jar" \
-  --main-class org.flexstudios.notes.plus.Main \
-  --add-modules java.base,java.desktop,java.sql,java.net.http,java.logging,java.naming,java.xml,java.management,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.httpserver \
-  --jlink-options "--strip-debug --no-man-pages --no-header-files --compress=zip-6" \
+  --module-path target/pkg \
+  --module notes.plus/org.flexstudios.notes.plus.Main \
+  --add-modules notes.plus,java.base,java.desktop,java.sql,java.net.http,java.logging,java.naming,java.xml,java.management,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.httpserver \
+  --jlink-options "--strip-debug --no-man-pages --no-header-files --compress=zip-0" \
   --java-options "-Xmx1g -Dfile.encoding=UTF-8" \
   --dest target/linux
+
+echo "== Startup archive"
+xvfb-run -a python3 -I release/startup.py archive "target/linux/Notes+" "$JDK"
 
 echo "== .deb"
 jpackage --type deb \

@@ -27,7 +27,7 @@ JAVA_HOME="$JDK" "$MVN" -q clean package
 
 rm -rf target/pkg "$OUT"
 mkdir -p target/pkg "$OUT"
-cp "target/Notes-Plus-Desktop-$VERSION-all.jar" target/pkg/
+python -I release/startup.py module "target/Notes-Plus-Desktop-$VERSION-all.jar" target/pkg/notes.plus.jar "$JDK"
 
 echo "== App image"
 # Modules the app uses: UI and images (desktop), SQLite (sql), Firebase and Drive (net.http,
@@ -39,15 +39,17 @@ echo "== App image"
   --description "Notes+ for Windows" \
   --copyright "Shashwat Gupta" \
   --icon release/notes.ico \
-  --input target/pkg \
-  --main-jar "Notes-Plus-Desktop-$VERSION-all.jar" \
-  --main-class org.flexstudios.notes.plus.Main \
-  --add-modules java.base,java.desktop,java.sql,java.net.http,java.logging,java.naming,java.xml,java.management,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.httpserver \
-  --jlink-options "--strip-debug --no-man-pages --no-header-files --compress=zip-6" \
+  --module-path target/pkg \
+  --module notes.plus/org.flexstudios.notes.plus.Main \
+  --add-modules notes.plus,java.base,java.desktop,java.sql,java.net.http,java.logging,java.naming,java.xml,java.management,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.httpserver \
+  --jlink-options "--strip-debug --no-man-pages --no-header-files --compress=zip-0" \
   --java-options "-Xmx1g -Dfile.encoding=UTF-8" \
   --add-launcher "Notes+ Setup=release/setup.properties" \
   --add-launcher "unins=release/unins.properties" \
   --dest "$OUT"
+
+echo "== Startup archive"
+python -I release/startup.py archive "$OUT/Notes+" "$JDK"
 
 echo "== Zip"
 python -I - "$ZIP" "$OUT" <<'PY'

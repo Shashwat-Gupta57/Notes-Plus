@@ -6,25 +6,25 @@
   "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.4.apk",
   "sha256": "d981062e49d6726275975dcb4352eb69df1b5167ea8cc96b53bbaab8a0cd1978",
   "desktop": {
-    "versionName": "22.5",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.5.exe",
-    "sha256": "79642ab3431acc08ace104ad7127cb4522ca030d6b8199b09f8b325e826659c4",
+    "versionName": "22.6",
+    "url": "https://releases.talken.in/desktop/22.6/Notes-Plus-Setup-22.6.exe",
+    "sha256": "2d31000801740726e1b0e733fb240d1ca5bfb6f9f9d44db2d97212e7f012d060",
     "size": "71 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.5.zip",
-    "zipSha256": "f2c15a2e0711e6169597704303f31280aac6ba48d1a7bb5e5781b1b59562363b",
-    "changelog": "Notes+ 22.5 for Windows: opens faster, with about a fifth less waiting, and a smaller download."
+    "zip": "https://releases.talken.in/desktop/22.6/Notes-Plus-Windows-22.6.zip",
+    "zipSha256": "dc55dbc87adca3f82bc4fefcf1ab853b9d5b1018d9624ab928842ab74685d249",
+    "changelog": "Notes+ 22.6 for Windows: a better Editor. Every file has its own tab at the bottom, unsaved text is kept when you close Notes+, find marks every match, long files stay smooth, and menus and dialogs look neater."
   },
   "linux": {
-    "versionName": "22.5",
+    "versionName": "22.6",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.5_amd64.deb",
-    "debSha256": "f4722d042fca7e0a7979252f503f43ff967ed3254634d2623e7b1ad2d7a8b707",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.5-x86_64.AppImage",
-    "appImageSha256": "b00e993de70d23377e26861d2711fff275020fa1e295a199c69f2923742b7661",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.5.tar.gz",
-    "tarGzSha256": "dab9a7ff32a15848b174de91c8d71e60aebd39902be2fb9a0588ce37d84d8b3f",
+    "deb": "https://releases.talken.in/linux/notes-plus_22.6_amd64.deb",
+    "debSha256": "7d1e97ffda353873ef5a59a28ef6563a3a67d4ac00d00f306c4bb20db362d589",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.6-x86_64.AppImage",
+    "appImageSha256": "7ef2aa7edd305b6f612c16f91213634a980256a337824094710e5ab9c7b4d096",
+    "tarGz": "https://releases.talken.in/linux/22.6/Notes-Plus-Linux-22.6.tar.gz",
+    "tarGzSha256": "d677063885efe8b1042b1c385ce049582d71d546384abee9a1a5e3ffb07adc5e",
     "size": "67 MB",
-    "changelog": "Notes+ 22.5 for Linux: opens faster, and a smaller download."
+    "changelog": "Notes+ 22.6 for Linux: a better Editor. Every file has its own tab at the bottom, unsaved text is kept when you close Notes+, find marks every match, long files stay smooth, and menus and dialogs look neater."
   },
   "web": {
     "versionName": "22.4",

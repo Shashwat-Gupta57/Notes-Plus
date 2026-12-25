@@ -270,7 +270,11 @@ would send Drive files under a blank key. The web offers it only once the backup
 inside the packaged runtime, and the runtime's CDS archive holds the classes a real start loads. An archive for an ordinary jar works only in the
 folder it was made in (JDK 21), so it would do nothing once installed; the script checks a moved copy with the original gone and fails the build
 otherwise. A new library with `META-INF/services`, or a new JDK module, goes in its `MODULE` text (and `--add-modules`). Tests and the IDE still use the classpath.
-**Desktop line numbers**: the Editor's are `LineNumbers`; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
+**Desktop Editor**: `TextEditorView` is one file on a RichTextFX `CodeArea` (only the lines on screen are laid out), in a `MainView` tab of its own;
+`NotesApp.openInEditor` finds or makes the tab, and such a tab doesn't read the notes until they're shown (`MainView.asleep`). What's open, unsaved text
+included, is in `editor/<id>.json` (`EditorDrafts`, this computer only) and back at the next start: closing the last window never asks, closing a tab
+(or one of several windows) does. Saving asks when the file's hash isn't the one it was opened with (`base`).
+**Desktop line numbers**: the Editor's are RichTextFX's; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
 and counted by `RichBody` (a picture is one line). Ctrl+L in both is `LineNumbers.ask`. No other note shows them.
 **Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
 lets a focused embedded map have Ctrl+Z/Y/zoom before the editor.
@@ -497,7 +501,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 52 / "22.4" on Android and the web, 22.5 on the desktop alone (faster start; tag `v22.5`, its own GitHub Release). Android's 22.5 comes next. 22.4 was everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.4.0` Android, `v22.4` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 52 / "22.4" on Android and the web, 22.6 on the desktop alone (22.5 faster start, 22.6 the Editor; tags `v22.5` and `v22.6`, each its own GitHub Release). Android's 22.5 comes next. 22.4 was everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.4.0` Android, `v22.4` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

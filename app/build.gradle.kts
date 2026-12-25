@@ -15,7 +15,7 @@ android {
         // updater compares version.json's versionCode against this one, so a stale value
         // here silently tells every user they are up to date.
         versionCode = 53
-        versionName = "22.5"
+        versionName = "22.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

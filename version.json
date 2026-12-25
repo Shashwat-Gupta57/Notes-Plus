@@ -1,33 +1,33 @@
 {
-  "versionCode": 52,
-  "versionName": "22.4",
+  "versionCode": 53,
+  "versionName": "22.7",
   "forced": false,
-  "changelog": "Notes+ 22.4: settings are now in categories, easy to find. Choose which vaults sync, with a switch for each. Backups carry on in the background with a label in the corner. Pictures in notes sync more reliably. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.4.apk",
-  "sha256": "d981062e49d6726275975dcb4352eb69df1b5167ea8cc96b53bbaab8a0cd1978",
+  "changelog": "Notes+ 22.7: the gallery's Google Drive sync is much faster, and if it stops it says why, with a button to fix it and a log. Photos not backed up yet are marked. Restore points are a short list. Notes appear sooner and scroll smoother. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.7.apk",
+  "sha256": "f5b7aeb1300769a5043c00e913f0d6f1cd20eb7513b2151265cf5af710e8e81d",
   "desktop": {
-    "versionName": "22.6",
-    "url": "https://releases.talken.in/desktop/22.6/Notes-Plus-Setup-22.6.exe",
-    "sha256": "2d31000801740726e1b0e733fb240d1ca5bfb6f9f9d44db2d97212e7f012d060",
-    "size": "71 MB",
-    "zip": "https://releases.talken.in/desktop/22.6/Notes-Plus-Windows-22.6.zip",
-    "zipSha256": "dc55dbc87adca3f82bc4fefcf1ab853b9d5b1018d9624ab928842ab74685d249",
-    "changelog": "Notes+ 22.6 for Windows: a better Editor. Every file has its own tab at the bottom, unsaved text is kept when you close Notes+, find marks every match, long files stay smooth, and menus and dialogs look neater."
+    "versionName": "22.7",
+    "url": "https://releases.talken.in/desktop/22.7/Notes-Plus-Setup-22.7.exe",
+    "sha256": "f4e938c7cced0a700e41286249c7e95622a69b2c84a5b4caef36d0a5f5da0044",
+    "size": "72 MB",
+    "zip": "https://releases.talken.in/desktop/22.7/Notes-Plus-Windows-22.7.zip",
+    "zipSha256": "6dfbdbae0ec27418fe9721503771759c59f234acdfe768143b89794149819ca2",
+    "changelog": "Notes+ 22.7 for Windows: opens sooner, and finishes syncing after you close it: a small popup and an icon by the clock show what is left, then it closes by itself. Turn on Keep Notes+ ready in Settings, Startup, to open it almost at once."
   },
   "linux": {
-    "versionName": "22.6",
+    "versionName": "22.7",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.6_amd64.deb",
-    "debSha256": "7d1e97ffda353873ef5a59a28ef6563a3a67d4ac00d00f306c4bb20db362d589",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.6-x86_64.AppImage",
-    "appImageSha256": "7ef2aa7edd305b6f612c16f91213634a980256a337824094710e5ab9c7b4d096",
-    "tarGz": "https://releases.talken.in/linux/22.6/Notes-Plus-Linux-22.6.tar.gz",
-    "tarGzSha256": "d677063885efe8b1042b1c385ce049582d71d546384abee9a1a5e3ffb07adc5e",
-    "size": "67 MB",
-    "changelog": "Notes+ 22.6 for Linux: a better Editor. Every file has its own tab at the bottom, unsaved text is kept when you close Notes+, find marks every match, long files stay smooth, and menus and dialogs look neater."
+    "deb": "https://releases.talken.in/linux/22.7/notes-plus_22.7_amd64.deb",
+    "debSha256": "c520af09a0d2b4d1d3e8d20f777b564948317eaa359e6f480d1d19109290bcec",
+    "appImage": "https://releases.talken.in/linux/22.7/Notes-Plus-22.7-x86_64.AppImage",
+    "appImageSha256": "112e28dbdc57d3312d548f1daf023306c9ccaa8af39be87c20d34729f38c9015",
+    "tarGz": "https://releases.talken.in/linux/22.7/Notes-Plus-Linux-22.7.tar.gz",
+    "tarGzSha256": "8550334ea5cfd7ae90b26bc8edf4c87f8f9d440c00c20b21147ae3779ff5bff8",
+    "size": "68 MB",
+    "changelog": "Notes+ 22.7 for Linux: opens sooner, and finishes syncing after you close it: a small popup and an icon by the clock show what is left, then it closes by itself. Turn on Keep Notes+ ready in Settings, Startup, to open it almost at once."
   },
   "web": {
-    "versionName": "22.4",
-    "changelog": "Notes+ on the web 22.4: a switch for each vault that syncs, vault syncs that carry on in the background, and pictures in notes that sync more reliably."
+    "versionName": "22.7",
+    "changelog": "Notes+ on the web 22.7: in step with the apps. No changes to how it works."
   }
 }

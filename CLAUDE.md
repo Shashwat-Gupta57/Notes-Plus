@@ -271,6 +271,11 @@ would send Drive files under a blank key. The web offers it only once the backup
 inside the packaged runtime, and the runtime's CDS archive holds the classes a real start loads. An archive for an ordinary jar works only in the
 folder it was made in (JDK 21), so it would do nothing once installed; the script checks a moved copy with the original gone and fails the build
 otherwise. A new library with `META-INF/services`, or a new JDK module, goes in its `MODULE` text (and `--add-modules`). Tests and the IDE still use the classpath.
+**After the last window closes** (desktop, 22.7): `Background` keeps the process (implicit exit is off; every way a window closes ends in
+`Win`'s `setOnHidden`) while `NoteSync.waiting` counts notes, or `VaultSync` / a backup job runs, with a popup and a tray icon; then `end()`, or, with
+"Keep Notes+ ready" (`keep_ready`, off by default), it waits. So `NotesApp.stage()` can be null, and a window can open again in the same process: whatever a
+screen observes, it must stop observing in `onDestroy`. `VaultSync` backs up when a vault is left, only if `CloudBackup.changed()` (a hash of what the last backup
+carried), and counts as a job in `Vault.working`, which holds the key. An update calls `Background.leave()`. A start shows the empty window first and `fill()`s it after; the grid puts up `FIRST_CARDS`, then the rest.
 **Desktop Editor**: `TextEditorView` is one file on a RichTextFX `CodeArea` (only the lines on screen are laid out), in a `MainView` tab of its own;
 `NotesApp.openInEditor` finds or makes the tab, and such a tab doesn't read the notes until they're shown (`MainView.asleep`). What's open, unsaved text
 included, is in `editor/<id>.json` (`EditorDrafts`, this computer only) and back at the next start: closing the last window never asks, closing a tab
@@ -305,7 +310,7 @@ locks across devices", `vault_sync_locks`, off by default, per device): vaults c
 changes one here. The same rules, and `SnapshotSettleTest`'s cases, are in the desktop's `Snapshot`/`VaultMarks`
 and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 
-**Sync speed and state** (22.5, Android): `DriveStore.look` finds the folders and the three lists with their checksums in one
+**Sync speed and state** (22.7, Android): `DriveStore.look` finds the folders and the three lists with their checksums in one
 request; a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
 phone's vault and those checksums, `drive_matched`) ends a sync there when nothing changed; anything new that a restore point carries must be
 in `state()`. Files move `LANES` at a time (shared state under `synchronized (index)`). No restore point is written when it would equal the newest
@@ -512,7 +517,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 52 / "22.4" on Android and the web, 22.6 on the desktop alone (22.5 faster start, 22.6 the Editor; tags `v22.5` and `v22.6`, each its own GitHub Release). Android's 22.5 comes next. 22.4 was everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.4.0` Android, `v22.4` desktop). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 53 / "22.7" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.7.0` Android, `v22.7` desktop). Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

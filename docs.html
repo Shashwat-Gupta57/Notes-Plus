@@ -349,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.7</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.9</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -653,7 +653,7 @@
           <p>
             It runs when you tap <em>Sync now</em> in the vault's settings, and (if <em>Sync when unlocked</em> / <em>Sync every time Notes+ starts</em> is on) when you open it.
             On Windows and Linux, leaving the vault also backs up what changed in it, by itself, when Drive is connected. On Android, <em>Back up automatically</em> does so after each change.
-            <strong>On Android (22.7)</strong> a photo not backed up yet has a small cloud on it. If the backup stops, the vault says why, with a button to fix it, and Settings → Sync → <em>Sync log</em> lists what every sync did.
+            <strong>On Android, Windows and Linux</strong> a photo not backed up yet has a small cloud on it. The vault's Settings → Sync shows the last backup, how much is backed up and what is still waiting. If the backup stops, it says why, with a button to fix it. <em>Sync log</em>, on the same page, lists what every sync did and how long it took; it never names your photos, locks or account.
             On Drive it all lives in <code>Notes-plus/Saved-Notes/Cloud/Remote/Backup</code>: <code>objects/</code> (one encrypted file per photo or video), <code>objects_index.json</code>, <code>snapshots/</code> (restore points) and <code>keyring.json</code>.
             Files are encrypted with AES-256-GCM in 256 KB segments (Tink's streaming format), each with its own key derived by HKDF-SHA256.
             Restore points are kept by device: the 3 newest, plus one a day for 30 days.

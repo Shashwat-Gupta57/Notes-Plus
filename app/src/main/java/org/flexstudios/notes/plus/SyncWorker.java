@@ -75,17 +75,21 @@ public class SyncWorker extends Worker {
 
     private static final String TAG = "SyncWorker";
     private static final String UNIQUE_SYNC = "np-drive-sync";
+    private static final String UNIQUE_TIDY = "np-drive-tidy";
     private static final String UNIQUE_KEYRING = "np-drive-keyring";
     private static final String UNIQUE_JOB = "np-data-job";
 
     /** Quiet period before a triggered backup starts, so a burst of imports is one run. */
     private static final long DEBOUNCE_SECONDS = 30;
+    /** Long enough after a sync that the person has stopped looking. */
+    private static final long TIDY_AFTER_SECONDS = 15 * 60;
     private static final long NOTIFY_INTERVAL_MS = 500;
 
     public static final String ACTION_BACKUP = "backup";
     /** Pull, then push: see {@link CloudSync#pullThenPush}. */
     public static final String ACTION_PULL_PUSH = "pull_push";
     public static final String ACTION_REPUBLISH_KEYRING = "republish_keyring";
+    private static final String ACTION_TIDY = "tidy";
     public static final String ACTION_LOCAL_BACKUP = "local_backup";
     public static final String ACTION_LOCAL_RESTORE = "local_restore";
     public static final String ACTION_DRIVE_RESTORE = "drive_restore";
@@ -229,6 +233,10 @@ public class SyncWorker extends Worker {
     }
 
     private static OneTimeWorkRequest syncRequest(Context context, String action, boolean immediate) {
+        return syncRequest(context, action, immediate, DEBOUNCE_SECONDS);
+    }
+
+    private static OneTimeWorkRequest syncRequest(Context context, String action, boolean immediate, long delaySeconds) {
         OneTimeWorkRequest.Builder builder = new OneTimeWorkRequest.Builder(SyncWorker.class)
                 .setInputData(new Data.Builder().putString(KEY_ACTION, action).build())
                 .addTag(action)
@@ -237,7 +245,7 @@ public class SyncWorker extends Worker {
                                 ? NetworkType.UNMETERED : NetworkType.CONNECTED)
                         .build())
                 .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS);
-        if (!immediate) builder.setInitialDelay(DEBOUNCE_SECONDS, TimeUnit.SECONDS);
+        if (!immediate) builder.setInitialDelay(delaySeconds, TimeUnit.SECONDS);
         return builder.build();
     }
 
@@ -318,18 +326,32 @@ public class SyncWorker extends Worker {
                 sync.republishKeyring();
                 return Result.success();
             }
+            if (ACTION_TIDY.equals(action)) {
+                try {
+                    sync.tidy();
+                    SyncLog.line(context, "Tidied in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests");
+                } catch (Exception e) {
+                    SyncLog.failed(context, "Not tidied this time", e); // Nothing the person has to know or do.
+                }
+                return Result.success();
+            }
             if (ACTION_PULL_PUSH.equals(action)) {
                 sync.pullThenPush(cloudProgress("Syncing"));
             } else {
                 CloudSync.Plan plan = sync.plan();
                 if (plan.needsChoice) {
                     // Never guess here: choosing wrong is what used to delete the whole backup.
-                                        SyncLog.line(context, "! This phone and Drive don't match; waiting for a choice");
+                    SyncLog.line(context, "! This phone and Drive don't match; waiting for a choice");
                     return stopped("This phone and Google Drive hold different items.", FIX_CHOOSE);
                 }
                 sync.backup(plan, CloudSync.Resolution.MERGE, cloudProgress("Syncing"));
             }
-            SyncLog.line(context, "Done in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests");
+            SyncLog.line(context, "Done in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests ("
+                    + sync.laps() + ")");
+            if (CloudSync.tidyIsDue(context)) {
+                WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_TIDY, ExistingWorkPolicy.KEEP,
+                        syncRequest(context, ACTION_TIDY, false, TIDY_AFTER_SECONDS));
+            }
             if (sync.failedItems > 0) {
                 setProblem(context, sync.failedItems + (sync.failedItems == 1 ? " item" : " items")
                         + " couldn't be synced. The rest is safe.", null);

@@ -277,6 +277,8 @@ public class UnlockActivity extends AppCompatActivity implements UnlockPagerAdap
                 Intent intent = new Intent(this, SecretGalleryActivity.class);
                 intent.putExtra(EXTRA_UNLOCKED_FLAG, true);
                 intent.putExtra(EXTRA_VAULT_ID, matchedVault.getId());
+                java.util.ArrayList<Uri> shared = ShareToVaultActivity.shared(getIntent());
+                if (shared != null) ShareToVaultActivity.forward(intent, shared);
                 startActivity(intent);
             }
             finish();

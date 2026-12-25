@@ -9,6 +9,7 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -94,6 +95,8 @@ public final class VaultMedia {
 
         String path = queryString(resolver, uri, MediaStore.MediaColumns.DATA);
         String displayName = queryString(resolver, uri, OpenableColumns.DISPLAY_NAME);
+        Uri original = mediaStoreUri(context, uri, path);
+        if (path == null && original != null) path = queryString(resolver, original, MediaStore.MediaColumns.DATA);
         // Keep a path even when the provider hides the real one, so a later restore can
         // still give the file its name back.
         String originalPath = path != null ? path
@@ -124,22 +127,52 @@ public final class VaultMedia {
             if (!target.delete()) Log.w(TAG, "Could not remove orphan " + fileName);
             throw e;
         }
-        return new Imported(entity, mediaStoreUri(context, uri, path));
+        return new Imported(entity, original);
     }
 
     /** The MediaStore row behind a picked item, or null when it is not one we can delete. */
     private static Uri mediaStoreUri(Context context, Uri picked, String path) {
         if (MediaStore.AUTHORITY.equals(picked.getAuthority())) return picked;
-        if (path == null) return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && DocumentsContract.isDocumentUri(context, picked)) {
+            try {
+                Uri media = MediaStore.getMediaUri(context, picked);
+                String id = media == null ? null : media.getLastPathSegment();
+                Uri row = id == null ? null : onlyRow(context, MediaStore.MediaColumns._ID + "=?", id);
+                if (row != null) return row;
+            } catch (Exception e) {
+                Log.w(TAG, "A file manager's item isn't among the photos", e);
+            }
+        }
+        String last = picked.getLastPathSegment(); // Some providers (Xiaomi's gallery) put the whole path there.
+        if (path == null && last != null && last.startsWith(Environment.getExternalStorageDirectory().getPath() + "/")) path = last;
+        Uri found = path == null ? null : onlyRow(context, MediaStore.MediaColumns.DATA + "=?", path);
+        // Otherwise the one file of that name and size. Only where the system shows it and asks before removing it.
+        if (found == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            String name = queryString(context.getContentResolver(), picked, OpenableColumns.DISPLAY_NAME);
+            Long size = queryLong(context.getContentResolver(), picked, OpenableColumns.SIZE);
+            if (name != null && size != null && size > 0) {
+                found = onlyRow(context, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND (" + MediaStore.MediaColumns.SIZE + "=? OR "
+                                + MediaStore.MediaColumns.SIZE + " IS NULL)", // Not measured yet: a file that just arrived.
+                        name, String.valueOf(size));
+            }
+        }
+        return found;
+    }
+
+    /** The photo or video that matches, or null when there is none, or more than one. */
+    private static Uri onlyRow(Context context, String where, String... args) {
         Uri files = MediaStore.Files.getContentUri("external");
         try (Cursor c = context.getContentResolver().query(files,
-                new String[]{MediaStore.MediaColumns._ID},
-                MediaStore.MediaColumns.DATA + "=?", new String[]{path}, null)) {
-            if (c != null && c.moveToFirst()) return ContentUris.withAppendedId(files, c.getLong(0));
+                new String[]{MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE}, where, args, null)) {
+            if (c == null || c.getCount() != 1 || !c.moveToFirst()) return null;
+            // A delete request takes photo and video addresses, not plain file ones.
+            Uri kind = c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    : c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : files;
+            return ContentUris.withAppendedId(kind, c.getLong(0));
         } catch (Exception e) {
-            Log.w(TAG, "Could not resolve the original of " + picked, e);
+            Log.w(TAG, "Could not find an item's original", e);
+            return null;
         }
-        return null;
     }
 
     private static long recoverDateTaken(Context context, Uri uri, String path, boolean isVideo) {

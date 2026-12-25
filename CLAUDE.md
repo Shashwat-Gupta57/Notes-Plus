@@ -314,11 +314,16 @@ and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 request; a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
 phone's vault and those checksums, `drive_matched`) ends a sync there when nothing changed; anything new that a restore point carries must be
 in `state()`. Files move `LANES` at a time (shared state under `synchronized (index)`). No restore point is written when it would equal the newest
-(`Snapshot.sameContentAs`); old points are read only once a day, and only when an object may be unused. A refused sign-in is
+(`Snapshot.sameContentAs`). Writes that don't need each other go together, the snapshot list last (nothing exists until it names it); a new store's keyring goes first.
+Tidying (aged-out points, unused objects) is `CloudSync.tidy`, its own daily work 15 minutes after a sync, never while someone waits. A refused sign-in is
 `DriveStore.AuthException` at once (it extends IOException in Google's library and used to be retried in silence). `SyncWorker` keeps the reason
 in `drive_problem`, shown in Settings and the gallery; `drive_backup_wanted` outlives a failed run; the keyring has its own queue. Screens draw
 from `CloudSync.known` first and ask Drive after. `SyncLog` (`sync.log`, never item names, locks or accounts) is what to ask for when a
 sync misbehaves. `CloudSyncDeviceTest` runs the whole engine against `StandInDrive` on an emulator (it wipes the vault).
+
+**Sharing into the vault** (22.8, Android): `ShareToVaultActivity` ("Notes+ vault" in the share menu, exported; its switch is in the vault's Security page) takes only
+media `content://` addresses that aren't our own, passes them with their read right through `UnlockActivity` to `SecretGalleryActivity`, which asks for the album and imports
+like a picked file. `VaultMedia.mediaStoreUri` finds the original behind another app's provider, to offer removing it.
 
 **Vaults kept on one device** (`LocalVaults` on both apps, `localOnly` in `vault-store.js`): a per-device set of vault uuids
 (never the main one). `Snapshot.keepOut` (web `keepOut`, the same `SnapshotSettleTest` cases) leaves them out of what is captured and

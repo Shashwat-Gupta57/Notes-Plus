@@ -320,7 +320,7 @@ public class DriveStore {
     /** Every child of a folder. Pages through the whole result set. */
     public List<com.google.api.services.drive.model.File> listChildren(String parentId)
             throws IOException {
-        return list("'" + escape(parentId) + "' in parents and trashed = false", "id, name, size");
+        return list("'" + escape(parentId) + "' in parents and trashed = false", "id, name, size, createdTime");
     }
 
     public List<com.google.api.services.drive.model.File> list(String query, String fields)
@@ -354,6 +354,11 @@ public class DriveStore {
     public String putFile(File local, String name, String mimeType, String parentId)
             throws IOException {
         return putFile(local, name, mimeType, parentId, null);
+    }
+
+    /** {@code fresh}: nothing of this name can be there, so it isn't looked for. */
+    String putFile(File local, String name, String mimeType, String parentId, boolean fresh, Bytes progress) throws IOException {
+        return put(local, name, mimeType, parentId, fresh ? null : findFile(name, parentId), progress).getId();
     }
 
     String putFile(File local, String name, String mimeType, String parentId, Bytes progress) throws IOException {
@@ -460,7 +465,7 @@ public class DriveStore {
     }
 
     /** {@link Snapshot#newId}: 20261222T140200Z-1a2b.json. */
-    private static boolean isRestorePoint(String name) {
+    static boolean isRestorePoint(String name) {
         return name.matches("\\d{8}T.*\\.json");
     }
 
@@ -528,6 +533,16 @@ public class DriveStore {
         return raw == null ? null : open(name, raw, resolver);
     }
 
+    /** Brings {@code name} here if this phone's copy isn't Drive's, so reading it next asks nothing. */
+    void fetch(String name, String parentId) throws IOException {
+        if (!checksum(name, parentId).isEmpty()) download(name, parentId, true);
+    }
+
+    /** As {@link #readEncrypted}, for a file already found in a listing. */
+    JSONObject readListed(com.google.api.services.drive.model.File file, VaultCrypto.KeyResolver resolver) throws Exception {
+        return open(file.getName(), fetchRaw(file.getId(), file.getName()), resolver);
+    }
+
     /** As {@link #readEncrypted}, for one of many: nothing is kept on this phone. */
     JSONObject readOnce(String name, String parentId, VaultCrypto.KeyResolver resolver) throws Exception {
         byte[] raw = download(name, parentId, false);
@@ -571,17 +586,21 @@ public class DriveStore {
         String checksum = remote.getMd5Checksum();
         byte[] raw = kept(context, name);
         if (raw != null && checksum != null && checksum.equals(md5(raw))) return raw;
+        raw = fetchRaw(remote.getId(), name);
+        if (keep) keep(name, raw);
+        return raw;
+    }
+
+    private byte[] fetchRaw(String fileId, String name) throws IOException {
         File temp = scratch(name);
         try {
-            downloadFile(remote.getId(), temp);
+            downloadFile(fileId, temp);
             try (FileInputStream in = new FileInputStream(temp)) {
-                raw = VaultCrypto.readAll(in);
+                return VaultCrypto.readAll(in);
             }
         } finally {
             delete(temp);
         }
-        if (keep) keep(name, raw);
-        return raw;
     }
 
     private static String md5(byte[] raw) {

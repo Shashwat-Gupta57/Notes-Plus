@@ -105,7 +105,7 @@ public class CloudSyncDeviceTest {
         assertEquals(1, CloudSync.known(context).plan.toUpload.size());
         int one = requestsOf(() -> sync().pullThenPush(null));
         Log.i("SYNCTEST", "one new photo: " + one + " requests");
-        assertTrue("one photo took " + one, one <= 9);
+        assertTrue("one photo took " + one, one <= 7);
         assertEquals(3, drive.in("snapshots").size());
 
         loseLocally(added);
@@ -207,16 +207,57 @@ public class CloudSyncDeviceTest {
         assertEquals(6, drive.in("objects").size());
     }
 
+    /** The first sync after an update, over a month of restore points: nobody waits for those to be read. */
+    @Test
+    public void tidyingIsLeftForLater() throws Exception {
+        for (int i = 0; i < 5; i++) add(i, 1000);
+        sync().pullThenPush(null);
+        String gone = add(9, 1000);
+        sync().pullThenPush(null);
+        String folder = drive.named("snapshots").id;
+        StandInDrive.Item newest = null, aged = null;
+        for (StandInDrive.Item i : drive.in("snapshots")) if (i.name.contains("T")) newest = i;
+        for (int i = 0; i < 30; i++) { // On Drive, but on no list: aged out.
+            aged = new StandInDrive.Item();
+            aged.id = "old" + i;
+            aged.name = "20250101T0000" + (10 + i) + "Z-1.json";
+            aged.mime = newest.mime;
+            aged.parent = folder;
+            aged.bytes = newest.bytes;
+            aged.created = 1_700_000_000_000L;
+            drive.items.put(aged.id, aged);
+        }
+        VaultMedia.remove(context, db.secretDao().getSecretByFileName(gone));
+        DriveStore.forgetKept(context);
+        SecurityHelper.getAppPrefs(context).edit().remove("drive_matched").remove("drive_keyring").commit();
+
+        CloudSync first = sync();
+        int asked = requestsOf(() -> first.pullThenPush(null));
+        Log.i("SYNCTEST", "first after an update: " + asked + " requests (" + first.laps() + ")");
+        assertTrue("took " + asked, asked <= 10);
+        assertTrue(CloudSync.tidyIsDue(context));
+
+        sync().tidy();
+        assertNull("aged out and on no list", drive.named(aged.name));
+        assertNotNull("an object a kept restore point names stays", drive.named(gone));
+        assertFalse(CloudSync.tidyIsDue(context));
+        for (int i = 0; i < 3; i++) sync().pullThenPush(null);
+        assertEquals(1, requestsOf(() -> sync().pullThenPush(null)));
+        sync().tidy();
+        assertEquals("tidying isn't a change", 1, requestsOf(() -> sync().pullThenPush(null)));
+    }
+
     /** With the delay a phone's connection has: figures for the log, no assertion on the clock. */
     @Test
     public void timings() throws Exception {
-        for (int i = 0; i < 40; i++) add(i, 20_000);
-        drive.latencyMs = 250;
-        for (String what : Arrays.asList("first 40", "nothing new", "nothing new", "one new")) {
+        for (int i = 0; i < 12; i++) add(i, 20_000);
+        drive.latencyMs = 700;
+        for (String what : Arrays.asList("first 12", "nothing new", "nothing new", "one new")) {
             if (what.equals("one new")) add(100, 20_000);
             long t = System.currentTimeMillis();
-            int n = requestsOf(() -> sync().pullThenPush(null));
-            Log.i("SYNCTEST", what + ": " + n + " requests, " + (System.currentTimeMillis() - t) + " ms");
+            CloudSync sync = sync();
+            int n = requestsOf(() -> sync.pullThenPush(null));
+            Log.i("SYNCTEST", what + ": " + n + " requests, " + (System.currentTimeMillis() - t) + " ms (" + sync.laps() + ")");
         }
     }
 }

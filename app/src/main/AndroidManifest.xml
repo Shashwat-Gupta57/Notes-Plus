@@ -59,6 +59,22 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Notes" />
 
+        <!-- "Notes+ vault" in the share menu. Exported to every app; it only passes media on to the lock screen. -->
+        <activity
+            android:name=".ShareToVaultActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Notes+ vault"
+            android:theme="@style/Theme.Notes.Clear">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".SecretGalleryActivity"
             android:exported="false"

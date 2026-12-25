@@ -180,7 +180,8 @@ public class SecretGalleryActivity extends VaultActivity {
 
         loadGallery(true);
         watchSync();
-        if (savedInstanceState == null) warnIfNotBackedUp();
+        if (ShareToVaultActivity.shared(getIntent()) != null) askWhereToSave();
+        else if (savedInstanceState == null) warnIfNotBackedUp();
     }
 
     // =================================================================== grid
@@ -408,6 +409,10 @@ public class SecretGalleryActivity extends VaultActivity {
             updateChrome();
             return;
         }
+        if (getIntent().getClipData() != null) {
+            finish(); // Came here by sharing: back to the app the photos came from.
+            return;
+        }
         Intent intent = new Intent(this, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(intent);
@@ -603,15 +608,20 @@ public class SecretGalleryActivity extends VaultActivity {
     }
 
     private void showCreateAlbumDialog(List<String> names) {
-        Prompts.text(this, "New album", null, "Album name", null, Prompts.TEXT, "Create", name ->
+        newAlbum(album -> {
+            if (names != null) moveToAlbum(names, album);
+            else loadAlbums();
+        }, null);
+    }
+
+    private void newAlbum(java.util.function.Consumer<AlbumEntity> made, Runnable cancelled) {
+        AlertDialog prompt = Prompts.text(this, "New album", null, "Album name", null, Prompts.TEXT, "Create", name ->
                 executor.execute(() -> {
                     AlbumEntity album = new AlbumEntity(name, vaultId, null);
                     album.setId((int) database.albumDao().insert(album));
-                    runOnUiThread(() -> {
-                        if (names != null) moveToAlbum(names, album);
-                        else loadAlbums();
-                    });
-                }), null);
+                    runOnUiThread(() -> made.accept(album));
+                }), cancelled);
+        if (cancelled != null) prompt.setOnCancelListener(d -> cancelled.run()); // Back, or a tap beside it.
     }
 
     private void moveToAlbum(List<String> names, AlbumEntity album) {
@@ -769,7 +779,37 @@ public class SecretGalleryActivity extends VaultActivity {
         } else if (data.getData() != null) {
             uris.add(data.getData());
         }
-        importUris(uris);
+        importUris(uris, filterAlbumId);
+    }
+
+    /** Shared from another app: into an album, or none. The items stay on the intent until that's answered. */
+    private void askWhereToSave() {
+        ArrayList<Uri> items = ShareToVaultActivity.shared(getIntent());
+        executor.execute(() -> {
+            List<AlbumEntity> albums = database.albumDao().getAlbumsForVaultDirect(vaultId);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                String[] labels = new String[albums.size() + 2];
+                labels[0] = "No album";
+                for (int i = 0; i < albums.size(); i++) labels[i + 1] = albums.get(i).getName();
+                labels[labels.length - 1] = "+ New album";
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(items.size() == 1 ? "Save 1 item to" : "Save " + items.size() + " items to")
+                        .setItems(labels, (d, which) -> {
+                            if (which == 0) saveShared(items, null);
+                            else if (which <= albums.size()) saveShared(items, albums.get(which - 1).getId());
+                            else newAlbum(album -> saveShared(items, album.getId()), this::askWhereToSave);
+                        })
+                        .setNegativeButton("Cancel", (d, w) -> getIntent().removeExtra(ShareToVaultActivity.EXTRA_SHARED))
+                        .setCancelable(false)
+                        .show();
+            });
+        });
+    }
+
+    private void saveShared(List<Uri> items, Integer albumId) {
+        getIntent().removeExtra(ShareToVaultActivity.EXTRA_SHARED);
+        importUris(items, albumId);
     }
 
     /**
@@ -778,9 +818,8 @@ public class SecretGalleryActivity extends VaultActivity {
      * Each vault file is durably written before its row is inserted, and an original is only
      * removed after its copy is safe. New items slide into the grid as each one lands.
      */
-    private void importUris(List<Uri> uris) {
+    private void importUris(List<Uri> uris, Integer albumId) {
         if (uris.isEmpty()) return;
-        final Integer albumId = filterAlbumId;
         AlertDialog progress = new MaterialAlertDialogBuilder(this)
                 .setTitle("Securing items")
                 .setMessage("0 of " + uris.size())
@@ -810,7 +849,7 @@ public class SecretGalleryActivity extends VaultActivity {
                 }
             }
             if (secured > 0 && SecurityHelper.isAutoSyncEnabled(this)) SyncWorker.requestBackup(this);
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) deleteOriginalsDirectly(originals);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) unremovable += deleteOriginalsDirectly(originals);
 
             final int finalSecured = secured;
             final int finalUnremovable = unremovable;
@@ -839,15 +878,18 @@ public class SecretGalleryActivity extends VaultActivity {
         }
     }
 
-    /** Before Android 11 the legacy write permission lets us delete directly. */
-    private void deleteOriginalsDirectly(List<Uri> originals) {
+    /** Before Android 11 the legacy write permission lets us delete directly. Returns how many stayed. */
+    private int deleteOriginalsDirectly(List<Uri> originals) {
+        int stayed = 0;
         for (Uri uri : originals) {
             try {
                 getContentResolver().delete(uri, null, null);
             } catch (Exception e) {
+                stayed++;
                 Log.w(TAG, "Could not remove original " + uri, e);
             }
         }
+        return stayed;
     }
 
     // =================================================================== menu

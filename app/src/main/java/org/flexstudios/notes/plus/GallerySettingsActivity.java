@@ -132,6 +132,7 @@ public class GallerySettingsActivity extends VaultActivity {
 
         setupAutoLock();
         setupScreenshots();
+        setupSharing();
         setupBackgroundSettings();
         setupUpdateSettings();
         setupDriveSettings();
@@ -163,6 +164,12 @@ public class GallerySettingsActivity extends VaultActivity {
 
     private static String lockWord(String type) {
         return "PIN".equals(type) ? "PIN" : "PATTERN".equals(type) ? "pattern" : "password";
+    }
+
+    private void setupSharing() {
+        com.google.android.material.materialswitch.MaterialSwitch share = findViewById(R.id.switchShareToVault);
+        share.setChecked(ShareToVaultActivity.offered(this));
+        share.setOnCheckedChangeListener((b, on) -> ShareToVaultActivity.offer(this, on));
     }
 
     /** Screenshots of this space: off (protected) unless the owner turns them on. */

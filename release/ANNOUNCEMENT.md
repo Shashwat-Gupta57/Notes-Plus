@@ -1,8 +1,16 @@
-## Notes+ for Windows and Linux 22.7
+## Notes+ for Windows and Linux 22.9
 
-Works with Notes+ 22.7 for Android and Notes+ on the web (notes.talken.in/app).
+Works with Notes+ 22.9 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.7: opens sooner, finishes syncing
+### New in 22.9: the photo vault's sync
+- **Much faster:** on a test connection, a sync with nothing new went from 16 seconds to under one, one new photo from 17 seconds to about one, and a first backup of 40 photos from 46 seconds to 10.
+- **Its status, in the vault's Settings → Sync:** the last backup, how much is backed up, what is still waiting, and live progress. If it stopped, why, with Reconnect or Try again.
+- **Sync log:** what each sync did, how long it took and why it stopped. It never names your photos, locks or account.
+- **Photos not backed up yet** have a small cloud on them.
+- **Restore points** are a short list: the latest three, then "Older" by month.
+- **Phone and computer together:** they no longer save the same backup again after each other, and both use the same folder if Google Drive holds two with one name.
+
+### From 22.7: opens sooner, finishes syncing
 - **Opens sooner:** the window appears about a quarter sooner than in 22.6, and your notes about a seventh sooner, measured side by side on Windows.
 - **Keep Notes+ ready** (Settings → Startup, off unless you turn it on): Notes+ waits by the clock after you close it, and opens in about a tenth of a second.
 - **Closing finishes syncing:** notes, hidden notes, pictures and photo vault changes still on their way go up first. A small popup says what's left, with an icon by the clock, and Notes+ then closes by itself.
@@ -70,5 +78,5 @@ Works with Notes+ 22.7 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.7.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.7_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.9.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.9_amd64.deb`, or make the AppImage executable and run it.

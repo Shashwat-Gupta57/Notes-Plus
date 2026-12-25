@@ -23,9 +23,10 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("D:/User/Data/Notes-Plus-Keystore")
-            storePassword = "Sha#95801"
+            // From ~/.gradle/gradle.properties on the release machine; never in the project.
+            storePassword = providers.gradleProperty("NOTES_PLUS_KEY_PASSWORD").orNull
             keyAlias = "Key-Notes-Plus"
-            keyPassword = "Sha#95801"
+            keyPassword = storePassword
         }
     }
 

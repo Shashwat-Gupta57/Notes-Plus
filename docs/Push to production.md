@@ -55,8 +55,8 @@ sha256sum app/build/outputs/apk/release/app-release.apk
 ```
 
 - Gradle needs the full JDK above; the IDE's JRE fails on `androidJdkImage`.
-- The release is signed with this machine's debug keystore (`~/.android/debug.keystore`), as
-  every earlier release was. **Keep that file backed up.** An APK signed with another key won't
+- The release is signed with `D:/User/Data/Notes-Plus-Keystore`; its password is `NOTES_PLUS_KEY_PASSWORD` in
+  `~/.gradle/gradle.properties`, never in this project. **Keep both backed up.** An APK signed with another key won't
   install over the old one; users would have to uninstall, and that deletes their vaults.
 - Keep the SHA-256: it goes into `version.json`.
 

@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.database.Cursor;
 import android.net.Uri;
@@ -74,6 +75,7 @@ public class SyncWorker extends Worker {
 
     private static final String TAG = "SyncWorker";
     private static final String UNIQUE_SYNC = "np-drive-sync";
+    private static final String UNIQUE_KEYRING = "np-drive-keyring";
     private static final String UNIQUE_JOB = "np-data-job";
 
     /** Quiet period before a triggered backup starts, so a burst of imports is one run. */
@@ -105,9 +107,6 @@ public class SyncWorker extends Worker {
     /** A backup check finished and found the file damaged (not cancelled, not a wrong key). */
     public static final String RESULT_DAMAGED = "damaged";
 
-    /** Set when the store already holds data this device has never reconciled with. */
-    public static final String PREF_NEEDS_CHOICE = "sync_needs_choice";
-
     private static final String CHANNEL_ID = "sync";
     private static final String CHANNEL_DONE = "sync_done";
     private static final int NOTIFICATION_PROGRESS = 7301;
@@ -124,51 +123,122 @@ public class SyncWorker extends Worker {
 
     // ================================================================ scheduling
 
-    /** Debounced background backup. Repeated calls collapse into the one pending run. */
+    /** When something was last changed that a backup should carry; gone once one has. */
+    private static final String PREF_WANTED = "drive_backup_wanted";
+    /** Why the last run didn't finish, in words, and what would help (a FIX_ below, or none). */
+    private static final String PREF_PROBLEM = "drive_problem";
+    private static final String PREF_PROBLEM_FIX = "drive_problem_fix";
+    static final String FIX_CONNECT = "connect";
+    static final String FIX_CHOOSE = "choose";
+
+    /** Quiet period first, so a burst of imports is one run. */
     public static void requestBackup(Context context) {
-        scheduleSync(context, ACTION_BACKUP, false);
+        SecurityHelper.getAppPrefs(context).edit().putLong(PREF_WANTED, System.currentTimeMillis()).apply();
+        enqueueSync(context, ACTION_BACKUP, false);
     }
 
     /** User tapped "Back up now": skip the quiet period. */
-    public static OneTimeWorkRequest requestBackupNow(Context context) {
-        return scheduleSync(context, ACTION_BACKUP, true);
+    public static void requestBackupNow(Context context) {
+        enqueueSync(context, ACTION_BACKUP, true);
     }
 
     /** "Sync now", and every start when that's switched on: pull, then push. */
-    public static OneTimeWorkRequest requestPullThenPush(Context context) {
-        return scheduleSync(context, ACTION_PULL_PUSH, true);
+    public static void requestPullThenPush(Context context) {
+        enqueueSync(context, ACTION_PULL_PUSH, true);
     }
 
-    /** At app start, if this device syncs its vaults at every start and Drive is connected. */
+    /**
+     * At app start: a sync if this device does that at every start; otherwise just the backup that
+     * something was waiting for and that never got through.
+     */
     public static void syncOnStart(Context context) {
-        if (!SecurityHelper.getAppPrefs(context).getBoolean(PREF_SYNC_ON_START, false)) return;
+        SharedPreferences prefs = SecurityHelper.getAppPrefs(context);
         if (GoogleSignIn.getLastSignedInAccount(context) == null) return;
-        requestPullThenPush(context);
+        if (prefs.getBoolean(PREF_SYNC_ON_START, false)) requestPullThenPush(context);
+        else if (SecurityHelper.isAutoSyncEnabled(context)
+                && (prefs.contains(PREF_WANTED) || !prefs.contains(CloudSync.PREF_MATCHED))) {
+            enqueueSync(context, ACTION_BACKUP, false);
+        }
     }
 
     public static final String PREF_SYNC_ON_START = "vault_sync_on_start";
 
-    /** After a lock change, republish the keyring. Tiny, and the only thing that has to move. */
+    /** After a lock change, republish the keyring. Its own queue: it must not cost a waiting backup its place. */
     public static void requestKeyringRepublish(Context context) {
-        scheduleSync(context, ACTION_REPUBLISH_KEYRING, true);
+        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_KEYRING, ExistingWorkPolicy.REPLACE,
+                syncRequest(context, ACTION_REPUBLISH_KEYRING, true));
     }
 
-    private static OneTimeWorkRequest scheduleSync(Context context, String action, boolean immediate) {
+    /** The Drive sync as it stands: running, waiting or finished. */
+    static androidx.lifecycle.LiveData<java.util.List<WorkInfo>> watchSync(Context context) {
+        return WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData(UNIQUE_SYNC);
+    }
+
+    /** What stopped the last sync, or null when it went through. */
+    static String problem(Context context) {
+        return SecurityHelper.getAppPrefs(context).getString(PREF_PROBLEM, null);
+    }
+
+    static String problemFix(Context context) {
+        return SecurityHelper.getAppPrefs(context).getString(PREF_PROBLEM_FIX, null);
+    }
+
+    /** Found out by a screen before the next run could. */
+    static void accessLost(Context context, String text) {
+        setProblem(context, text, FIX_CONNECT);
+    }
+
+    static void clearProblem(Context context) {
+        SecurityHelper.getAppPrefs(context).edit().remove(PREF_PROBLEM).remove(PREF_PROBLEM_FIX).apply();
+    }
+
+    private static void setProblem(Context context, String text, String fix) {
+        SecurityHelper.getAppPrefs(context).edit().putString(PREF_PROBLEM, text).putString(PREF_PROBLEM_FIX, fix).apply();
+    }
+
+    /**
+     * One Drive sync at a time. A running one is left to finish (it looks at the end for anything
+     * newer, {@link #PREF_WANTED}); one that is waiting, or waiting to try again, is replaced, so
+     * an old failure's long delay never holds up a new photo.
+     */
+    private static void enqueueSync(Context context, String action, boolean immediate) {
+        Context app = context.getApplicationContext();
+        AppDatabase.IO.execute(() -> {
+            WorkManager work = WorkManager.getInstance(app);
+            String what = action;
+            try {
+                java.util.List<WorkInfo> queue = work.getWorkInfosForUniqueWork(UNIQUE_SYNC).get();
+                boolean running = false, pulling = false;
+                for (WorkInfo info : queue) {
+                    running |= info.getState() == WorkInfo.State.RUNNING;
+                    pulling |= !info.getState().isFinished() && info.getTags().contains(ACTION_PULL_PUSH);
+                }
+                if (running) {
+                    if (ACTION_PULL_PUSH.equals(action) && !pulling) {
+                        work.enqueueUniqueWork(UNIQUE_SYNC, ExistingWorkPolicy.APPEND_OR_REPLACE, syncRequest(app, action, true));
+                    }
+                    return;
+                }
+                // A sync still waiting brings things down too; a backup in its place wouldn't.
+                if (pulling) what = ACTION_PULL_PUSH;
+            } catch (Exception e) {
+                SyncLog.failed(app, "Couldn't see the sync queue", e);
+            }
+            work.enqueueUniqueWork(UNIQUE_SYNC, ExistingWorkPolicy.REPLACE, syncRequest(app, what, immediate));
+        });
+    }
+
+    private static OneTimeWorkRequest syncRequest(Context context, String action, boolean immediate) {
         OneTimeWorkRequest.Builder builder = new OneTimeWorkRequest.Builder(SyncWorker.class)
                 .setInputData(new Data.Builder().putString(KEY_ACTION, action).build())
+                .addTag(action)
                 .setConstraints(new Constraints.Builder()
                         .setRequiredNetworkType(SecurityHelper.isSyncWifiOnly(context)
                                 ? NetworkType.UNMETERED : NetworkType.CONNECTED)
-                        .setRequiresStorageNotLow(true)
                         .build())
                 .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS);
         if (!immediate) builder.setInitialDelay(DEBOUNCE_SECONDS, TimeUnit.SECONDS);
-        OneTimeWorkRequest request = builder.build();
-        // KEEP for the debounced case so a burst of imports queues one run; an explicit tap
-        // replaces whatever is waiting. CloudSync checkpoints, so a replaced run loses little.
-        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_SYNC,
-                immediate ? ExistingWorkPolicy.REPLACE : ExistingWorkPolicy.KEEP, request);
-        return request;
+        return builder.build();
     }
 
     /** Writes a .bak to a SAF document uri or a file path. */
@@ -232,50 +302,81 @@ public class SyncWorker extends Worker {
     }
 
     private Result runDriveSync(String action) {
-        GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(getApplicationContext());
-        if (account == null) return Result.failure(message("Connect Google Drive to back up."));
+        Context context = getApplicationContext();
+        GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(context);
+        if (account == null) {
+            SyncLog.line(context, "! No Google account is connected");
+            return stopped("Connect Google Drive to back up.", FIX_CONNECT);
+        }
 
-        CloudSync sync = new CloudSync(getApplicationContext(), account);
+        long started = System.currentTimeMillis();
+        CloudSync sync = new CloudSync(context, account);
+        SyncLog.line(context, "Start: " + action + (getRunAttemptCount() > 0 ? ", try " + (getRunAttemptCount() + 1) : "")
+                + (SecurityHelper.isSyncWifiOnly(context) ? ", Wi-Fi only" : ""));
         try {
             if (ACTION_REPUBLISH_KEYRING.equals(action)) {
                 sync.republishKeyring();
                 return Result.success();
             }
             if (ACTION_PULL_PUSH.equals(action)) {
-                notifyProgress("Syncing", 0, 0, true);
                 sync.pullThenPush(cloudProgress("Syncing"));
-                SecurityHelper.getAppPrefs(getApplicationContext()).edit().putBoolean(PREF_NEEDS_CHOICE, false).apply();
-                return Result.success();
+            } else {
+                CloudSync.Plan plan = sync.plan();
+                if (plan.needsChoice) {
+                    // Never guess here: choosing wrong is what used to delete the whole backup.
+                                        SyncLog.line(context, "! This phone and Drive don't match; waiting for a choice");
+                    return stopped("This phone and Google Drive hold different items.", FIX_CHOOSE);
+                }
+                sync.backup(plan, CloudSync.Resolution.MERGE, cloudProgress("Syncing"));
             }
-            CloudSync.Plan plan = sync.plan();
-            if (plan.needsChoice) {
-                // Never guess here: choosing wrong is what used to delete the whole backup.
-                SecurityHelper.getAppPrefs(getApplicationContext()).edit()
-                        .putBoolean(PREF_NEEDS_CHOICE, true).apply();
-                return Result.failure(message("This phone and Google Drive don't match. Open Settings to choose."));
+            SyncLog.line(context, "Done in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests");
+            if (sync.failedItems > 0) {
+                setProblem(context, sync.failedItems + (sync.failedItems == 1 ? " item" : " items")
+                        + " couldn't be synced. The rest is safe.", null);
+            } else {
+                clearProblem(context);
             }
-            if (plan.toUpload.isEmpty()) {
-                sync.backup(plan, CloudSync.Resolution.MERGE, null);
-                return Result.success();
-            }
-            notifyProgress("Syncing", 0, plan.uploadBytes, true);
-            sync.backup(plan, CloudSync.Resolution.MERGE, cloudProgress("Syncing"));
-            // Anything imported while that run was in flight gets its own follow-up.
-            if (!sync.plan().toUpload.isEmpty()) requestBackup(getApplicationContext());
+            followUp(context, started);
             return Result.success();
-        } catch (DriveStore.AuthException | DriveStore.QuotaException e) {
-            return Result.failure(message(e.getMessage()));
+        } catch (DriveStore.AuthException e) {
+            SyncLog.failed(context, "Google refused access", e);
+            return stopped(e.getMessage(), FIX_CONNECT);
+        } catch (DriveStore.QuotaException e) {
+            SyncLog.failed(context, "Out of space", e);
+            return stopped(e.getMessage(), null);
         } catch (VaultCrypto.WrongPasswordException e) {
             // The Drive backup is under another installation's key: unlocking it is a question
             // for the person, asked from Settings, never guessed here.
-            return Result.failure(message("Your Drive backup needs unlocking. Open Settings, Restore from Drive."));
+            SyncLog.failed(context, "The backup is under another key", e);
+            return stopped("Your Drive backup needs unlocking. Use Backup file, Restore, Recover from the cloud.", null);
         } catch (IOException e) {
-            Log.w(TAG, "Backup interrupted; will retry", e);
+            if (isStopped()) {
+                SyncLog.line(context, "Stopped after " + CloudSync.seconds(started) + "; it will go on from there");
+                return Result.retry();
+            }
+            SyncLog.failed(context, "Stopped after " + CloudSync.seconds(started) + ", will try again", e);
+            setProblem(context, "Couldn't reach Google Drive. It will try again by itself.", null);
             return Result.retry();
         } catch (Exception e) {
-            Log.e(TAG, "Backup failed", e);
-            return Result.failure(message("Backup failed. We'll try again later."));
+            SyncLog.failed(context, "Failed after " + CloudSync.seconds(started), e);
+            return stopped("The backup didn't finish. The sync log says why.", null);
         }
+    }
+
+    private Result stopped(String text, String fix) {
+        setProblem(getApplicationContext(), text, fix);
+        return Result.failure(message(text));
+    }
+
+    /** Something changed while this ran: one more after it. Otherwise nothing is waiting any more. */
+    private void followUp(Context context, long started) {
+        SharedPreferences prefs = SecurityHelper.getAppPrefs(context);
+        if (prefs.getLong(PREF_WANTED, 0) < started) {
+            prefs.edit().remove(PREF_WANTED).apply();
+            return;
+        }
+        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_SYNC, ExistingWorkPolicy.APPEND_OR_REPLACE,
+                syncRequest(context, ACTION_BACKUP, false));
     }
 
     private Result runLocalBackup() {

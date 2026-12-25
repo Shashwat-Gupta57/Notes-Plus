@@ -195,18 +195,8 @@ public class SetupLockActivity extends AppCompatActivity {
 
     private void showRestorePointPicker(CloudSync sync, java.util.List<Snapshot.Summary> points,
                                         String password) {
-        String[] labels = new String[points.size()];
-        for (int i = 0; i < points.size(); i++) {
-            Snapshot.Summary point = points.get(i);
-            labels[i] = point.displayName() + "\n" + point.itemCount + " items"
-                    + (point.device == null ? "" : " · " + point.device);
-        }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Choose a backup")
-                .setItems(labels, (d, which) -> restoreFromPoint(sync, points.get(which).id, password))
-                .setNegativeButton("Skip", (d, w) -> goToMain())
-                .setCancelable(false)
-                .show();
+        RestorePoints.pick(this, "Choose a backup", points, "Skip", this::goToMain,
+                point -> restoreFromPoint(sync, point.id, password));
     }
 
     private void restoreFromPoint(CloudSync sync, String snapshotId, String password) {

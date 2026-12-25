@@ -60,6 +60,7 @@ public class GallerySettingsActivity extends VaultActivity {
     private static final int PICK_LOCK_VIDEO = 1004;
     private static final int CREATE_FILE_BACKUP = 1005;
     private static final int RC_SIGN_IN = 1006;
+    private static final int RC_FIX_DRIVE = 1007;
     private static final int PICK_BACKUP = 2001;
     private static final int PICK_BACKUP_TO_CHECK = 2002;
 
@@ -85,6 +86,8 @@ public class GallerySettingsActivity extends VaultActivity {
     private RecyclerView recyclerRestorePoints;
     private RestorePointAdapter restorePointAdapter;
     private boolean driveConnected;
+    /** "Sync now" was tapped here: say how it ended. */
+    private boolean syncTapped;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -478,12 +481,16 @@ public class GallerySettingsActivity extends VaultActivity {
                     // Forget what this device believed was already uploaded, so reconnecting
                     // to a different account asks rather than assuming.
                     CloudSync.clearBaseline(this);
+                    SyncWorker.clearProblem(this);
                     updateDriveUI(null);
                 });
             }
         });
 
         btnDriveSyncNow.setOnClickListener(v -> triggerDriveSync());
+        findViewById(R.id.btnDriveFix).setOnClickListener(v -> fixDrive());
+        findViewById(R.id.optionSyncLog).setOnClickListener(v -> showSyncLog());
+        SyncWorker.watchSync(this).observe(this, this::showSync);
 
         attachSyncSwitchListeners();
 
@@ -550,54 +557,140 @@ public class GallerySettingsActivity extends VaultActivity {
         switchWifiOnly.setVisibility(auto ? View.VISIBLE : View.GONE);
         attachSyncSwitchListeners();
 
-        long lastSync = SecurityHelper.getAppPrefs(this).getLong("drive_last_sync", 0);
-        textDriveLastSync.setText(lastSync > 0
-                ? "Last backup: " + new java.text.SimpleDateFormat("d MMM, HH:mm",
-                        java.util.Locale.getDefault()).format(new java.util.Date(lastSync))
-                : "Last backup: Never");
-
+        showDriveProblem();
         refreshDriveStatus(account);
     }
 
+    /** When it last worked, and if it doesn't now, why and the way out. */
+    private void showDriveProblem() {
+        long last = SecurityHelper.getAppPrefs(this).getLong(CloudSync.PREF_LAST_SYNC, 0);
+        String problem = SyncWorker.problem(this), fix = SyncWorker.problemFix(this);
+        textDriveLastSync.setText(last == 0 ? "Not backed up yet"
+                : (problem != null ? "Not backed up since " : "Last backup: ") + when(last));
+        findViewById(R.id.layoutDriveProblem).setVisibility(problem == null ? View.GONE : View.VISIBLE);
+        ((TextView) findViewById(R.id.textDriveProblem)).setText(problem);
+        com.google.android.material.button.MaterialButton button = findViewById(R.id.btnDriveFix);
+        button.setText(SyncWorker.FIX_CONNECT.equals(fix) ? "Reconnect" : SyncWorker.FIX_CHOOSE.equals(fix) ? "Choose" : "Try again");
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static String when(long at) {
+        long ago = System.currentTimeMillis() - at;
+        if (ago >= 0 && ago < 60_000) return "just now";
+        String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at));
+        if (android.text.format.DateUtils.isToday(at)) return "today, " + time;
+        return new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at));
+    }
+
+    private void fixDrive() {
+        String fix = SyncWorker.problemFix(this);
+        if (SyncWorker.FIX_CHOOSE.equals(fix)) {
+            startActivity(SyncChoiceActivity.intent(this, vaultId));
+            return;
+        }
+        GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(this);
+        if (!SyncWorker.FIX_CONNECT.equals(fix) || account == null) {
+            if (account == null) btnDriveAction.performClick();
+            else triggerDriveSync();
+            return;
+        }
+        // Google says what it wants when asked: its own consent screen, or a fresh sign-in.
+        AppDatabase.IO.execute(() -> {
+            Intent screen = DriveStore.signInClient(this).getSignInIntent();
+            try {
+                new CloudSync(this, account).plan();
+                screen = null;
+            } catch (DriveStore.AuthException e) {
+                if (e.fix != null) screen = e.fix;
+            } catch (Exception e) {
+                SyncLog.failed(this, "Couldn't check the connection", e);
+                screen = null; // Not about access; the sync below says what it is.
+            }
+            final Intent ask = screen;
+            runOnUiThread(() -> {
+                if (ask == null) {
+                    triggerDriveSync();
+                    return;
+                }
+                expectExternalActivity();
+                startActivityForResult(ask, RC_FIX_DRIVE);
+            });
+        });
+    }
+
+    /** What the sync did, newest first, to read here or send to whoever helps. */
+    private void showSyncLog() {
+        AppDatabase.IO.execute(() -> {
+            String log = SyncLog.read(this);
+            String[] lines = log.split("\n");
+            StringBuilder newestFirst = new StringBuilder();
+            for (int i = lines.length - 1; i >= 0 && newestFirst.length() < 60_000; i--) newestFirst.append(lines[i]).append("\n\n");
+            runOnUiThread(() -> {
+                MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+                        .setTitle("Sync log")
+                        .setMessage(log.isEmpty() ? "Nothing has synced since this log began." : newestFirst.toString().trim())
+                        .setNegativeButton("Close", null);
+                if (!log.isEmpty()) {
+                    dialog.setPositiveButton("Send\u2026", (d, w) -> {
+                        String about = "Notes+ " + versionName() + ", Android " + android.os.Build.VERSION.RELEASE
+                                + ", " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n\n";
+                        expectExternalActivity();
+                        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_SUBJECT, "Notes+ sync log")
+                                .putExtra(Intent.EXTRA_TEXT, about + newestFirst), "Send the sync log"));
+                    });
+                }
+                dialog.show();
+            });
+        });
+    }
+
     /**
-     * Fills in what is stored and what is still to upload.
-     *
-     * The "to upload" figure is the point of the object store: it is the whole cost of the
-     * next backup, not the size of the vault. Five gigabytes already up and three hundred
-     * megabytes new reads as exactly that.
+     * What is stored and what is still to upload: at once as this phone last knew it, then as Drive
+     * says. The "to upload" figure is the whole cost of the next backup, not the size of the vault.
      */
     private void refreshDriveStatus(GoogleSignInAccount account) {
-        textDriveStored.setText("Backed up: checking\u2026");
-        textDriveToUpload.setText("");
-
         AppDatabase.IO.execute(() -> {
+            CloudSync.Known known = CloudSync.known(this);
+            runOnUiThread(() -> {
+                if (known != null) showDriveStatus(known.plan, known.points);
+                else textDriveStored.setText("Backed up: checking\u2026");
+            });
             try {
                 CloudSync sync = new CloudSync(this, account);
                 CloudSync.Plan plan = sync.plan();
                 List<Snapshot.Summary> points = sync.listRestorePoints();
-
-                runOnUiThread(() -> {
-                    textDriveStored.setText("Backed up: " + plan.storedCount + " items \u00b7 "
-                            + formatBytes(plan.storedBytes));
-                    if (plan.toUpload.isEmpty()) {
-                        textDriveToUpload.setText("Everything is backed up.");
-                    } else {
-                        textDriveToUpload.setText("To upload: " + plan.toUpload.size()
-                                + " items \u00b7 " + formatBytes(plan.uploadBytes));
-                    }
-
-                    restorePointAdapter.setPoints(points);
-                    recyclerRestorePoints.setVisibility(points.isEmpty() ? View.GONE : View.VISIBLE);
-                    textNoRestorePoints.setVisibility(points.isEmpty() ? View.VISIBLE : View.GONE);
-
-                    if (plan.needsChoice) {
-                        textDriveToUpload.setText("This phone and Drive don\u2019t match \u2014 tap Back up now.");
-                    }
-                });
+                runOnUiThread(() -> showDriveStatus(plan, points));
             } catch (Exception e) {
-                runOnUiThread(() -> textDriveStored.setText(SyncChoiceActivity.readable(e)));
+                SyncLog.failed(this, "Couldn't check the backup", e);
+                // The saved figures stay; the problem row says it when it's one that needs a person.
+                if (e instanceof DriveStore.AuthException) SyncWorker.accessLost(this, e.getMessage());
+                runOnUiThread(() -> {
+                    showDriveProblem();
+                    if (known == null) textDriveStored.setText(SyncChoiceActivity.readable(e));
+                });
             }
         });
+    }
+
+    private void showDriveStatus(CloudSync.Plan plan, List<Snapshot.Summary> points) {
+        if (!driveConnected) return;
+        textDriveStored.setText("Backed up: " + plan.storedCount + (plan.storedCount == 1 ? " item" : " items")
+                + " \u00b7 " + formatBytes(plan.storedBytes));
+        textDriveToUpload.setText(plan.toUpload.isEmpty() ? "Everything on this phone is backed up."
+                : "Waiting to go up: " + plan.toUpload.size() + (plan.toUpload.size() == 1 ? " item" : " items")
+                + " \u00b7 " + formatBytes(plan.uploadBytes)
+                + (SecurityHelper.isAutoSyncEnabled(this) ? "" : "\nAutomatic backup is off."));
+        restorePointAdapter.setPoints(points);
+        recyclerRestorePoints.setVisibility(points.isEmpty() ? View.GONE : View.VISIBLE);
+        textNoRestorePoints.setVisibility(points.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -606,66 +699,75 @@ public class GallerySettingsActivity extends VaultActivity {
      */
     private void triggerDriveSync() {
         if (!driveConnected) return;
-        observeSyncProgress(SyncWorker.requestPullThenPush(this).getId());
-    }
-
-    /**
-     * Reports what the worker is actually doing. The previous version spun an icon that was
-     * unconnected to any real progress, because the worker published none.
-     */
-    private void observeSyncProgress(java.util.UUID workId) {
+        syncTapped = true;
         layoutSyncProgress.setVisibility(View.VISIBLE);
         syncProgress.setIndeterminate(true);
         textSyncStage.setText("Starting\u2026");
         btnDriveSyncNow.setEnabled(false);
+        SyncWorker.requestPullThenPush(this);
+    }
 
-        WorkManager.getInstance(this).getWorkInfoByIdLiveData(workId)
-                .observe(this, workInfo -> {
-                    if (workInfo == null) return;
+    /** The sync as it stands, whoever started it: its progress, what it's waiting for, how it ended. */
+    private void showSync(List<WorkInfo> queue) {
+        if (!driveConnected) return;
+        WorkInfo running = null, waiting = null, ended = null;
+        for (WorkInfo info : queue) {
+            if (info.getState() == WorkInfo.State.RUNNING) running = info;
+            else if (info.getState().isFinished()) ended = info;
+            else waiting = info;
+        }
+        if (running != null) {
+            layoutSyncProgress.setVisibility(View.VISIBLE);
+            btnDriveSyncNow.setEnabled(false);
+            Data progress = running.getProgress();
+            String stage = progress.getString(SyncWorker.PROGRESS_STAGE);
+            long bytesDone = progress.getLong(SyncWorker.PROGRESS_BYTES_DONE, -1);
+            long bytesTotal = progress.getLong(SyncWorker.PROGRESS_BYTES_TOTAL, -1);
+            boolean moving = bytesTotal > 0 && bytesDone >= 0 && bytesDone < bytesTotal;
+            syncProgress.setIndeterminate(!moving);
+            if (moving) {
+                syncProgress.setMax(1000);
+                syncProgress.setProgressCompat((int) (bytesDone * 1000 / bytesTotal), true);
+            }
+            if (stage == null) stage = "Starting\u2026";
+            textSyncStage.setText(moving ? stage + " \u00b7 " + formatBytes(bytesDone) + " of " + formatBytes(bytesTotal) : stage);
+            wasSyncing = true;
+            return;
+        }
+        btnDriveSyncNow.setEnabled(true);
+        if (waiting != null && (syncTapped || waiting.getRunAttemptCount() > 0 || !hasNetworkForSync())) {
+            layoutSyncProgress.setVisibility(View.VISIBLE);
+            syncProgress.setIndeterminate(true);
+            textSyncStage.setText(hasNetworkForSync()
+                    ? waiting.getRunAttemptCount() > 0 ? "Waiting to try again" : "Starting\u2026"
+                    : SecurityHelper.isSyncWifiOnly(this) ? "Waiting for Wi-Fi" : "Waiting for the internet");
+        } else {
+            layoutSyncProgress.setVisibility(View.GONE);
+        }
+        if (wasSyncing || (syncTapped && waiting == null && ended != null)) {
+            boolean ok = SyncWorker.problem(this) == null;
+            if (syncTapped && waiting == null && ok) Toast.makeText(this, "Up to date", Toast.LENGTH_SHORT).show();
+            if (waiting == null) syncTapped = false;
+            wasSyncing = false;
+            showDriveProblem();
+            GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(this);
+            if (account != null) showKnownStatus();
+        }
+    }
 
-                    Data progress = workInfo.getProgress();
-                    String stage = progress.getString(SyncWorker.PROGRESS_STAGE);
-                    int done = progress.getInt(SyncWorker.PROGRESS_DONE, -1);
-                    int total = progress.getInt(SyncWorker.PROGRESS_TOTAL, -1);
-                    long bytesDone = progress.getLong(SyncWorker.PROGRESS_BYTES_DONE, -1);
-                    long bytesTotal = progress.getLong(SyncWorker.PROGRESS_BYTES_TOTAL, -1);
+    private boolean wasSyncing;
 
-                    if (done >= 0 && total > 0) {
-                        syncProgress.setIndeterminate(false);
-                        syncProgress.setMax(total);
-                        syncProgress.setProgress(done);
-                        String label = "Uploading " + done + " of " + total;
-                        if (bytesTotal > 0) {
-                            label += " \u00b7 " + formatBytes(bytesDone) + " of "
-                                    + formatBytes(bytesTotal);
-                        }
-                        textSyncStage.setText(label);
-                    } else if (stage != null) {
-                        textSyncStage.setText(stage);
-                    }
+    /** After a sync the figures are already on this phone: nothing to ask Drive. */
+    private void showKnownStatus() {
+        AppDatabase.IO.execute(() -> {
+            CloudSync.Known known = CloudSync.known(this);
+            if (known != null) runOnUiThread(() -> showDriveStatus(known.plan, known.points));
+        });
+    }
 
-                    if (workInfo.getState().isFinished()) {
-                        boolean ok = workInfo.getState() == WorkInfo.State.SUCCEEDED;
-                        layoutSyncProgress.setVisibility(View.GONE);
-                        btnDriveSyncNow.setEnabled(true);
-
-                        if (!ok) {
-                            String message = workInfo.getOutputData()
-                                    .getString(SyncWorker.RESULT_MESSAGE);
-                            if (message != null) {
-                                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-                            }
-                            if (SecurityHelper.getAppPrefs(this)
-                                    .getBoolean(SyncWorker.PREF_NEEDS_CHOICE, false)) {
-                                startActivity(SyncChoiceActivity.intent(this, vaultId));
-                            }
-                        } else {
-                            Toast.makeText(this, "Backed up to Google Drive",
-                                    Toast.LENGTH_SHORT).show();
-                        }
-                        updateDriveUI(GoogleSignIn.getLastSignedInAccount(this));
-                    }
-                });
+    private boolean hasNetworkForSync() {
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        return cm.getActiveNetwork() != null && !(SecurityHelper.isSyncWifiOnly(this) && cm.isActiveNetworkMetered());
     }
 
     /** Sizes read by a person, not a machine. */
@@ -682,31 +784,67 @@ public class GallerySettingsActivity extends VaultActivity {
                 value >= 10 ? "%.0f %s" : "%.1f %s", value, units[unit]);
     }
 
-    /** Restore points, newest first, with a pin toggle that exempts one from cleanup. */
-    private class RestorePointAdapter extends RecyclerView.Adapter<RestorePointAdapter.Holder> {
+    /** The latest restore points, then "Older", which opens into months, each opening into its own. */
+    private class RestorePointAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private static final String OLDER = "";
         private List<Snapshot.Summary> points = new ArrayList<>();
+        /** A {@link Snapshot.Summary}, or the name of a month ({@link #OLDER}: the row before them). */
+        private final List<Object> rows = new ArrayList<>();
+        private final java.util.Set<String> open = new java.util.HashSet<>();
 
         void setPoints(List<Snapshot.Summary> points) {
-            this.points = points == null ? new ArrayList<>() : points;
+            this.points = points;
+            layOut();
+        }
+
+        private void layOut() {
+            rows.clear();
+            rows.addAll(RestorePoints.latest(points));
+            java.util.Map<String, List<Snapshot.Summary>> older = RestorePoints.older(points);
+            if (!older.isEmpty()) rows.add(OLDER);
+            if (open.contains(OLDER)) {
+                for (java.util.Map.Entry<String, List<Snapshot.Summary>> month : older.entrySet()) {
+                    rows.add(month.getKey());
+                    if (open.contains(month.getKey())) rows.addAll(month.getValue());
+                }
+            }
             notifyDataSetChanged();
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return rows.get(position) instanceof String ? 1 : 0;
         }
 
         @NonNull
         @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new Holder(LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_restore_point, parent, false));
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            return viewType == 1 ? new RecyclerView.ViewHolder(inflater.inflate(R.layout.item_restore_month, parent, false)) {}
+                    : new Holder(inflater.inflate(R.layout.item_restore_point, parent, false));
         }
 
         @Override
-        public void onBindViewHolder(@NonNull Holder holder, int position) {
-            Snapshot.Summary point = points.get(position);
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder row, int position) {
+            if (rows.get(position) instanceof String) {
+                String month = (String) rows.get(position);
+                boolean isOpen = open.contains(month);
+                TextView text = (TextView) row.itemView;
+                int count = OLDER.equals(month) ? points.size() - RestorePoints.latest(points).size()
+                        : RestorePoints.older(points).get(month).size();
+                text.setText((OLDER.equals(month) ? isOpen ? "Hide older" : "Show older" : month) + " (" + count + ")");
+                text.setPaddingRelative(Math.round((OLDER.equals(month) ? 4 : 16) * getResources().getDisplayMetrics().density), 0, 0, 0);
+                text.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, isOpen ? R.drawable.ic_arrow_up : R.drawable.ic_arrow_down, 0);
+                text.setOnClickListener(v -> {
+                    if (!open.remove(month)) open.add(month);
+                    layOut();
+                });
+                return;
+            }
+            Holder holder = (Holder) row;
+            Snapshot.Summary point = (Snapshot.Summary) rows.get(position);
             holder.date.setText(point.displayName());
-
-            String detail = point.itemCount + " items";
-            if (point.device != null) detail += " \u00b7 " + point.device;
-            holder.detail.setText(detail);
-
+            holder.detail.setText(RestorePoints.detail(point));
             holder.pin.setImageResource(point.pinned
                     ? R.drawable.ic_heart_filled : R.drawable.ic_heart_empty);
             holder.pin.setContentDescription(point.pinned
@@ -723,7 +861,7 @@ public class GallerySettingsActivity extends VaultActivity {
 
         @Override
         public int getItemCount() {
-            return points.size();
+            return rows.size();
         }
 
         class Holder extends RecyclerView.ViewHolder {
@@ -741,29 +879,27 @@ public class GallerySettingsActivity extends VaultActivity {
         }
     }
 
+    /** The heart changes at the tap; it changes back, and says so, if Drive refuses. */
     private void togglePin(Snapshot.Summary point) {
         GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(this);
         if (account == null) return;
         final boolean pinned = !point.pinned;
+        point.pinned = pinned;
+        restorePointAdapter.notifyDataSetChanged();
 
         AppDatabase.IO.execute(() -> {
             try {
                 new CloudSync(this, account).setPinned(point.id, pinned);
-                runOnUiThread(() -> {
-                    point.pinned = pinned;
-                    restorePointAdapter.notifyDataSetChanged();
-                    Toast.makeText(this, pinned
-                                    ? "This restore point will be kept"
-                                    : "This restore point can now be cleaned up",
-                            Toast.LENGTH_SHORT).show();
-                });
             } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this,
-                        SyncChoiceActivity.readable(e), Toast.LENGTH_LONG).show());
+                SyncLog.failed(this, "Couldn't change a restore point", e);
+                runOnUiThread(() -> {
+                    point.pinned = !pinned;
+                    restorePointAdapter.notifyDataSetChanged();
+                    Toast.makeText(this, SyncChoiceActivity.readable(e), Toast.LENGTH_LONG).show();
+                });
             }
         });
     }
-
 
     private void showRestoreFlowDialog() {
         new MaterialAlertDialogBuilder(this)
@@ -839,6 +975,12 @@ public class GallerySettingsActivity extends VaultActivity {
             return;
         }
 
+        if (password == null && !restorePointAdapter.points.isEmpty()) {
+            // Already on screen; a backup under another lock is asked for when it's restored.
+            showRestorePointPicker(new CloudSync(this, account), restorePointAdapter.points);
+            return;
+        }
+
         ProgressBar pb = new ProgressBar(this);
         pb.setPadding(40, 40, 40, 40);
         AlertDialog loading = new MaterialAlertDialogBuilder(this)
@@ -879,18 +1021,7 @@ public class GallerySettingsActivity extends VaultActivity {
 
     /** Restore points are cheap to keep, so the user picks which one to go back to. */
     private void showRestorePointPicker(CloudSync sync, List<Snapshot.Summary> points) {
-        String[] labels = new String[points.size()];
-        for (int i = 0; i < points.size(); i++) {
-            Snapshot.Summary point = points.get(i);
-            labels[i] = point.displayName() + "\n" + point.itemCount + " items"
-                    + (point.device == null ? "" : " \u00b7 " + point.device)
-                    + (point.pinned ? "  (kept)" : "");
-        }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Choose a restore point")
-                .setItems(labels, (d, which) -> confirmDriveRestore(sync, points.get(which)))
-                .setNegativeButton("Cancel", null)
-                .show();
+        RestorePoints.pick(this, "Choose a restore point", points, "Cancel", null, point -> confirmDriveRestore(sync, point));
     }
 
     /** One question, instead of the old settings-then-media two-dialog chain. */
@@ -971,7 +1102,12 @@ public class GallerySettingsActivity extends VaultActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == RC_SIGN_IN) {
+        if (requestCode == RC_FIX_DRIVE) {
+            if (resultCode != RESULT_OK) return;
+            SyncWorker.clearProblem(this);
+            updateDriveUI(GoogleSignIn.getLastSignedInAccount(this));
+            triggerDriveSync();
+        } else if (requestCode == RC_SIGN_IN) {
             // resultCode is checked because a cancelled sign-in delivers a null-ish intent
             // that getSignedInAccountFromIntent would otherwise turn into a bogus failure.
             if (resultCode != RESULT_OK || data == null) return;

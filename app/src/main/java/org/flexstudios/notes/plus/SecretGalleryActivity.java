@@ -1,5 +1,6 @@
 package org.flexstudios.notes.plus;
 
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.Manifest;
 import androidx.appcompat.app.AlertDialog;
@@ -178,6 +179,8 @@ public class SecretGalleryActivity extends VaultActivity {
         });
 
         loadGallery(true);
+        watchSync();
+        if (savedInstanceState == null) warnIfNotBackedUp();
     }
 
     // =================================================================== grid
@@ -296,6 +299,8 @@ public class SecretGalleryActivity extends VaultActivity {
                 for (SecretItem row : rows) if (!hidden.contains(row.fileName)) visible.add(row);
                 rows = visible;
             }
+            Set<String> stored = storedOnDrive();
+            if (stored != null) for (SecretItem row : rows) row.waiting = !stored.contains(row.fileName);
             SecretGalleryAdapter.Model model = SecretGalleryAdapter.build(rows, System.currentTimeMillis());
             runOnUiThread(() -> {
                 if (generation != loadGeneration) return;
@@ -305,6 +310,44 @@ public class SecretGalleryActivity extends VaultActivity {
                     updateCellSize();
                 });
             });
+        });
+    }
+
+    /** What the backup holds, or null when this vault isn't backed up from here. Background thread. */
+    private Set<String> storedOnDrive() {
+        if (GoogleSignIn.getLastSignedInAccount(this) == null) return null;
+        VaultEntity vault = database.vaultDao().getVaultById(vaultId);
+        return vault == null || LocalVaults.contains(this, vault.getUuid()) ? null : CloudSync.storedNames(this);
+    }
+
+    /** The marks go as each item is stored, and a sync's end shows what it brought. */
+    private void watchSync() {
+        final int[] shown = {-1};
+        SyncWorker.watchSync(this).observe(this, queue -> {
+            int now = -1;
+            for (androidx.work.WorkInfo info : queue) {
+                if (info.getState() == androidx.work.WorkInfo.State.RUNNING) {
+                    now = Math.max(0, info.getProgress().getInt(SyncWorker.PROGRESS_DONE, 0));
+                }
+            }
+            if (now == shown[0]) return;
+            shown[0] = now;
+            if (recyclerViewGallery.getVisibility() == View.VISIBLE) loadGallery(false);
+        });
+    }
+
+    /** Said once per visit: a backup that stopped is easy to miss until the phone is lost. */
+    private void warnIfNotBackedUp() {
+        String problem = SyncWorker.problem(this);
+        if (problem == null || GoogleSignIn.getLastSignedInAccount(this) == null) return;
+        executor.execute(() -> {
+            VaultEntity vault = database.vaultDao().getVaultById(vaultId);
+            if (vault == null || !vault.isMain()) return; // The backup is set up in the main vault's settings.
+            runOnUiThread(() -> Snackbar.make(galleryRoot, "Backup: " + problem, Snackbar.LENGTH_LONG)
+                    .setAction("Fix", v -> startActivity(new Intent(this, GallerySettingsActivity.class)
+                            .putExtra(UnlockActivity.EXTRA_VAULT_ID, vaultId)
+                            .putExtra(SettingsPages.EXTRA_PAGE, R.id.pageSync)))
+                    .show());
         });
     }
 

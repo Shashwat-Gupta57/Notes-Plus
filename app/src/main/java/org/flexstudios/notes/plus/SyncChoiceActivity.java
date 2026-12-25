@@ -160,8 +160,7 @@ public class SyncChoiceActivity extends VaultActivity {
                     sync.backup(sync.plan(), resolution, progress);
                 }
 
-                SecurityHelper.getAppPrefs(this).edit()
-                        .putBoolean(SyncWorker.PREF_NEEDS_CHOICE, false).apply();
+                SyncWorker.clearProblem(this);
 
                 runOnUiThread(() -> {
                     dialog.dismiss();

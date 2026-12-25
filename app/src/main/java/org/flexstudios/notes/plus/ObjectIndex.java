@@ -1,7 +1,5 @@
 package org.flexstudios.notes.plus;
 
-import android.util.Log;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -51,8 +49,19 @@ public class ObjectIndex {
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private long generation;
+    /** Differs from what is on Drive: only then is it written. */
+    private boolean changed;
 
     // ------------------------------------------------------------------- access
+
+    public boolean isChanged() {
+        return changed;
+    }
+
+    /** Takes in what another device stored since this was read. */
+    void addMissing(ObjectIndex newer) {
+        for (Entry entry : newer.entries.values()) if (!entries.containsKey(entry.name)) put(entry);
+    }
 
     public boolean contains(String name) {
         return entries.containsKey(name);
@@ -64,10 +73,12 @@ public class ObjectIndex {
 
     public void put(Entry entry) {
         entries.put(entry.name, entry);
+        changed = true;
     }
 
     public void remove(String name) {
         entries.remove(name);
+        changed = true;
     }
 
     public Collection<Entry> all() {
@@ -116,7 +127,7 @@ public class ObjectIndex {
         } catch (java.io.IOException e) {
             throw e;
         } catch (Exception e) {
-            Log.w(TAG, "Object index unreadable; rebuilding from the folder listing", e);
+            AppLog.w(TAG, "Object index unreadable; rebuilding from the folder listing", e);
         }
         return rebuild(store, objectsFolderId);
     }
@@ -128,13 +139,14 @@ public class ObjectIndex {
             long size = file.getSize() == null ? 0L : file.getSize();
             index.put(new Entry(file.getName(), file.getId(), size, null, 0));
         }
-        Log.i(TAG, "Rebuilt object index with " + index.size() + " objects");
+        AppLog.i(TAG, "Rebuilt object index with " + index.size() + " objects");
         return index;
     }
 
     public void save(DriveStore store, String rootId) throws Exception {
         generation++;
         store.writeEncrypted(FILE_NAME, rootId, toJson());
+        changed = false;
     }
 
     // -------------------------------------------------------------------- codec
@@ -177,6 +189,7 @@ public class ObjectIndex {
             index.put(new Entry(name, driveId, item.optLong("size", 0), sha256,
                     item.optLong("uploadedAt", 0)));
         }
+        index.changed = false;
         return index;
     }
 

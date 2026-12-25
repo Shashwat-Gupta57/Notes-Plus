@@ -9,7 +9,11 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.Scope;
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential;
+import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAuthIOException;
+import com.google.api.client.googleapis.extensions.android.gms.auth.UserRecoverableAuthIOException;
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
+import com.google.api.client.googleapis.media.MediaHttpDownloader;
+import com.google.api.client.googleapis.media.MediaHttpUploader;
 import com.google.api.client.http.FileContent;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
@@ -33,7 +37,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Thin, safe layer over the Drive API. Everything above it deals in names, not file ids.
@@ -76,7 +83,15 @@ public class DriveStore {
 
     /** Credentials are gone or revoked. Never worth retrying; the user must reconnect. */
     public static class AuthException extends IOException {
-        public AuthException(String message) { super(message); }
+        /** Google's own screen for giving access back, when it offers one. */
+        public final android.content.Intent fix;
+
+        public AuthException(String message) { this(message, null, null); }
+
+        AuthException(String message, Throwable cause, android.content.Intent fix) {
+            super(message, cause);
+            this.fix = fix;
+        }
     }
 
     /** The Drive account is out of space. Retrying cannot help. */
@@ -90,24 +105,44 @@ public class DriveStore {
     private final Context context;
     private final Drive drive;
     /** parentId + '/' + name -> folder id. Populated lazily, valid for one sync run. */
-    private final Map<String, String> folderCache = new HashMap<>();
+    private final Map<String, String> folderCache = new ConcurrentHashMap<>();
+    /** parentId + '/' + name -> what {@link #look} (or a write since) saw there, with its checksum. */
+    private final Map<String, com.google.api.services.drive.model.File> known = new ConcurrentHashMap<>();
+    /** Drive requests made, for the sync log. */
+    final AtomicInteger requests = new AtomicInteger();
+    /** Only the vault's own sync writes to {@link SyncLog}. */
+    private final boolean logged;
+
+    /** How far one transfer is; throwing from it stops the transfer. */
+    interface Bytes {
+        void at(long done) throws IOException;
+    }
+
+    /** One request up to this size; larger files go in resumable chunks. */
+    private static final long DIRECT_UPLOAD = 4L * 1024 * 1024;
 
     public DriveStore(Context context, GoogleSignInAccount account) {
-        this(context, credential(context).setSelectedAccount(account.getAccount()));
+        this(context, credential(context).setSelectedAccount(account.getAccount()), true);
     }
 
     /** For the notes app's attachments, whose Google account is independent of the vault's. */
     public DriveStore(Context context, String accountEmail) {
-        this(context, credential(context).setSelectedAccountName(accountEmail));
+        this(context, credential(context).setSelectedAccountName(accountEmail), false);
     }
 
     private static GoogleAccountCredential credential(Context context) {
         return GoogleAccountCredential.usingOAuth2(context, Collections.singleton(DriveScopes.DRIVE_FILE));
     }
 
-    private DriveStore(Context context, GoogleAccountCredential credential) {
+    private DriveStore(Context context, GoogleAccountCredential credential, boolean logged) {
+        this(context, new NetHttpTransport(), credential, logged);
+    }
+
+    /** {@code transport} is the network; the device tests put a stand-in Drive behind it. */
+    DriveStore(Context context, HttpTransport transport, com.google.api.client.http.HttpRequestInitializer credential,
+               boolean logged) {
         this.context = context.getApplicationContext();
-        HttpTransport transport = new NetHttpTransport();
+        this.logged = logged;
         JsonFactory jsonFactory = GsonFactory.getDefaultInstance();
         this.drive = new Drive.Builder(transport, jsonFactory, credential)
                 .setApplicationName("Notes+").build();
@@ -119,6 +154,84 @@ public class DriveStore {
                 .requestScopes(new Scope(DriveScopes.DRIVE_FILE))
                 .build();
         return GoogleSignIn.getClient(context, options);
+    }
+
+    // --------------------------------------------------------------- one look
+
+    /**
+     * Finds the backup with one request instead of one per folder: its folders, and
+     * {@code documents} with their checksums, so an unchanged one is read from this phone
+     * ({@link #readEncrypted}). When a folder is missing or there are two of one, nothing is
+     * assumed: the lookups below then go step by step, as on a first run.
+     */
+    public void look(List<String> documents) throws IOException {
+        folderCache.clear();
+        known.clear();
+        List<String> path = java.util.Arrays.asList(BACKUP_PATH.split("/"));
+        Set<String> names = new java.util.LinkedHashSet<>(path);
+        Collections.addAll(names, FOLDER_OBJECTS, FOLDER_SNAPSHOTS, FOLDER_BACKGROUNDS);
+        names.addAll(documents);
+        StringBuilder query = new StringBuilder("trashed = false and (");
+        for (String name : names) {
+            if (query.charAt(query.length() - 1) != '(') query.append(" or ");
+            query.append("name = '").append(escape(name)).append('\'');
+        }
+        List<com.google.api.services.drive.model.File> found =
+                list(query.append(')').toString(), "id, name, mimeType, parents, createdTime, md5Checksum");
+        folderCache.putAll(folders(found, path));
+        String root = folderCache.get(ROOT);
+        if (root == null) return;
+        for (com.google.api.services.drive.model.File file : newestFirst(found)) {
+            if (MIME_FOLDER.equals(file.getMimeType()) || file.getParents() == null) continue;
+            for (String parent : file.getParents()) {
+                String key = parent + "/" + file.getName();
+                if (folderCache.containsValue(parent) && !known.containsKey(key)) known.put(key, file);
+            }
+        }
+    }
+
+    private static final String ROOT = "";
+
+    /**
+     * The backup's folder ids out of one listing, as {@link #folder} caches them (and the backup
+     * folder itself under {@link #ROOT}); empty unless every folder is there exactly once.
+     */
+    static Map<String, String> folders(List<com.google.api.services.drive.model.File> found, List<String> path) {
+        Map<String, String> ids = new HashMap<>();
+        String parent = null;
+        for (String part : path) {
+            String id = onlyFolder(found, part, parent);
+            if (id == null) return Collections.emptyMap();
+            ids.put((parent == null ? "root" : parent) + "/" + part, id);
+            parent = id;
+        }
+        for (String name : new String[] {FOLDER_OBJECTS, FOLDER_SNAPSHOTS}) {
+            String id = onlyFolder(found, name, parent);
+            if (id == null) return Collections.emptyMap();
+            ids.put(parent + "/" + name, id);
+        }
+        String backgrounds = onlyFolder(found, FOLDER_BACKGROUNDS, parent);
+        if (backgrounds != null) ids.put(parent + "/" + FOLDER_BACKGROUNDS, backgrounds);
+        ids.put(ROOT, parent);
+        return ids;
+    }
+
+    /** {@code parent} null: anywhere, for the first folder of the path. */
+    private static String onlyFolder(List<com.google.api.services.drive.model.File> found, String name, String parent) {
+        String id = null;
+        for (com.google.api.services.drive.model.File file : found) {
+            if (!MIME_FOLDER.equals(file.getMimeType()) || !name.equals(file.getName())) continue;
+            if (parent != null && (file.getParents() == null || !file.getParents().contains(parent))) continue;
+            if (id != null) return null;
+            id = file.getId();
+        }
+        return id;
+    }
+
+    /** The checksum Drive gave for a document at the last look or write; "" when it isn't known. */
+    String checksum(String name, String parentId) {
+        com.google.api.services.drive.model.File file = known.get(parentId + "/" + name);
+        return file == null || file.getMd5Checksum() == null ? "" : file.getMd5Checksum();
     }
 
     // ------------------------------------------------------------------ folders
@@ -165,8 +278,15 @@ public class DriveStore {
      * removed only by an explicit {@link #deleteFile} from the reconcile step.
      */
     public String findFile(String name, String parentId) throws IOException {
+        com.google.api.services.drive.model.File file = find(name, parentId);
+        return file == null ? null : file.getId();
+    }
+
+    private com.google.api.services.drive.model.File find(String name, String parentId) throws IOException {
+        com.google.api.services.drive.model.File seen = known.get(parentId + "/" + name);
+        if (seen != null) return seen;
         List<com.google.api.services.drive.model.File> matches = findAll(name, parentId);
-        return matches.isEmpty() ? null : matches.get(0).getId();
+        return matches.isEmpty() ? null : matches.get(0);
     }
 
     /** All same-named entries under a parent, newest first. */
@@ -174,7 +294,11 @@ public class DriveStore {
             throws IOException {
         String query = "name = '" + escape(name) + "' and '" + escape(parentId)
                 + "' in parents and trashed = false";
-        List<com.google.api.services.drive.model.File> files = list(query, "id, name, size, createdTime");
+        return newestFirst(list(query, "id, name, size, createdTime, md5Checksum"));
+    }
+
+    private static List<com.google.api.services.drive.model.File> newestFirst(
+            List<com.google.api.services.drive.model.File> files) {
         if (files.size() > 1) {
             files.sort((a, b) -> {
                 String left = a.getCreatedTime() == null ? "" : a.getCreatedTime().toString();
@@ -229,27 +353,57 @@ public class DriveStore {
      */
     public String putFile(File local, String name, String mimeType, String parentId)
             throws IOException {
-        String existingId = findFile(name, parentId);
+        return putFile(local, name, mimeType, parentId, null);
+    }
+
+    String putFile(File local, String name, String mimeType, String parentId, Bytes progress) throws IOException {
+        return put(local, name, mimeType, parentId, findFile(name, parentId), progress).getId();
+    }
+
+    private com.google.api.services.drive.model.File put(File local, String name, String mimeType, String parentId,
+                                                         String existingId, Bytes progress) throws IOException {
         FileContent content = new FileContent(mimeType, local);
+        com.google.api.services.drive.model.File stored;
         if (existingId != null) {
-            final String id = existingId;
-            call(() -> drive.files().update(id, null, content).execute());
-            return existingId;
+            stored = call(() -> {
+                Drive.Files.Update update = drive.files().update(existingId, null, content);
+                pace(update.getMediaHttpUploader(), local, progress);
+                return update.setFields("id, md5Checksum").execute();
+            });
+        } else {
+            com.google.api.services.drive.model.File metadata =
+                    new com.google.api.services.drive.model.File()
+                            .setName(name)
+                            .setParents(Collections.singletonList(parentId));
+            stored = call(() -> {
+                Drive.Files.Create create = drive.files().create(metadata, content);
+                pace(create.getMediaHttpUploader(), local, progress);
+                return create.setFields("id, md5Checksum").execute();
+            });
         }
-        com.google.api.services.drive.model.File metadata =
-                new com.google.api.services.drive.model.File()
-                        .setName(name)
-                        .setParents(Collections.singletonList(parentId));
-        return call(() -> drive.files().create(metadata, content).setFields("id").execute().getId());
+        return stored;
+    }
+
+    private static void pace(MediaHttpUploader uploader, File local, Bytes progress) {
+        uploader.setDirectUploadEnabled(local.length() <= DIRECT_UPLOAD);
+        if (progress != null) uploader.setProgressListener(u -> progress.at(u.getNumBytesUploaded()));
     }
 
     public void downloadFile(String fileId, File target) throws IOException {
-        try (FileOutputStream out = new FileOutputStream(target)) {
-            call(() -> {
-                drive.files().get(fileId).executeMediaAndDownloadTo(out);
-                return null;
-            });
-        }
+        downloadFile(fileId, target, null);
+    }
+
+    void downloadFile(String fileId, File target, Bytes progress) throws IOException {
+        call(() -> {
+            // Opened per attempt: a retry after half a file starts it again, never adds to it.
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                Drive.Files.Get get = drive.files().get(fileId);
+                MediaHttpDownloader downloader = get.getMediaHttpDownloader();
+                if (progress != null) downloader.setProgressListener(d -> progress.at(d.getNumBytesDownloaded()));
+                get.executeMediaAndDownloadTo(out);
+            }
+            return null;
+        });
     }
 
     /**
@@ -263,6 +417,7 @@ public class DriveStore {
     }
 
     public void deleteFile(String fileId) throws IOException {
+        known.values().removeIf(file -> fileId.equals(file.getId()));
         try {
             call(() -> {
                 drive.files().delete(fileId).execute();
@@ -276,6 +431,63 @@ public class DriveStore {
 
     // ---------------------------------------------------------------- documents
 
+    /** Documents as Drive holds them (still encrypted), so an unchanged one isn't downloaded again. */
+    private static File keptDir(Context context) {
+        return new File(context.getFilesDir(), "cloud_docs");
+    }
+
+    /** Another account, or none: what was kept is no longer about this backup. */
+    static void forgetKept(Context context) {
+        File[] files = keptDir(context).listFiles();
+        if (files != null) for (File file : files) delete(file);
+    }
+
+    /** Only this restore point is kept beside the lists; older ones are read once and dropped. */
+    private void keep(String name, byte[] raw) {
+        File dir = keptDir(context);
+        if (!dir.mkdirs() && !dir.isDirectory()) return;
+        File temp = new File(dir, name + ".part");
+        try (FileOutputStream out = new FileOutputStream(temp)) {
+            out.write(raw);
+        } catch (IOException e) {
+            delete(temp);
+            return;
+        }
+        if (!temp.renameTo(new File(dir, name))) delete(temp);
+        if (!isRestorePoint(name)) return;
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) if (isRestorePoint(f.getName()) && !f.getName().equals(name)) delete(f);
+    }
+
+    /** {@link Snapshot#newId}: 20261222T140200Z-1a2b.json. */
+    private static boolean isRestorePoint(String name) {
+        return name.matches("\\d{8}T.*\\.json");
+    }
+
+    private static byte[] kept(Context context, String name) {
+        try (FileInputStream in = new FileInputStream(new File(keptDir(context), name))) {
+            return VaultCrypto.readAll(in);
+        } catch (IOException none) {
+            return null;
+        }
+    }
+
+    /** Changes whenever {@link #keptDocument} would answer something else; 0 when there is none. */
+    static long keptStamp(Context context, String name) {
+        File file = new File(keptDir(context), name);
+        return file.lastModified() * 31 + file.length();
+    }
+
+    /** The copy this phone kept of a document, opened with its own key; null when it has none. Asks Drive nothing. */
+    static JSONObject keptDocument(Context context, String name) {
+        byte[] raw = kept(context, name);
+        try {
+            return raw == null ? null : open(name, raw, VaultCrypto.localResolver(context, null));
+        } catch (Exception unreadable) {
+            return null;
+        }
+    }
+
     /** Uploads a JSON document encrypted with the vault data key. */
     public void writeEncrypted(String name, String parentId, JSONObject document) throws Exception {
         byte[] plaintext = document.toString().getBytes(StandardCharsets.UTF_8);
@@ -286,14 +498,25 @@ public class DriveStore {
                 VaultCrypto.encrypt(in, out, VaultCrypto.getOrCreateDataKey(context),
                         VaultCrypto.getKeyId(context));
             }
-            putFile(temp, name, MIME_BINARY, parentId);
+            putDocument(temp, name, MIME_BINARY, parentId);
         } finally {
             delete(temp);
         }
     }
 
+    private void putDocument(File temp, String name, String mimeType, String parentId) throws IOException {
+        // A restore point's name is new and random: nothing to look for.
+        String existing = isRestorePoint(name) ? null : findFile(name, parentId);
+        com.google.api.services.drive.model.File stored = put(temp, name, mimeType, parentId, existing, null);
+        known.put(parentId + "/" + name, stored);
+        try (FileInputStream in = new FileInputStream(temp)) {
+            keep(name, VaultCrypto.readAll(in));
+        }
+    }
+
     /**
-     * Downloads and decrypts a JSON document; null when it does not exist.
+     * Reads and decrypts a JSON document (from this phone's copy when Drive's is the same);
+     * null when it does not exist.
      *
      * A network failure is thrown as an IOException so callers can tell "not there" from
      * "couldn't ask". A genuinely plain JSON document (a pre-7.50 {@code settings.json}) is
@@ -301,8 +524,17 @@ public class DriveStore {
      */
     public JSONObject readEncrypted(String name, String parentId, VaultCrypto.KeyResolver resolver)
             throws Exception {
-        byte[] raw = download(name, parentId);
-        if (raw == null) return null;
+        byte[] raw = download(name, parentId, true);
+        return raw == null ? null : open(name, raw, resolver);
+    }
+
+    /** As {@link #readEncrypted}, for one of many: nothing is kept on this phone. */
+    JSONObject readOnce(String name, String parentId, VaultCrypto.KeyResolver resolver) throws Exception {
+        byte[] raw = download(name, parentId, false);
+        return raw == null ? null : open(name, raw, resolver);
+    }
+
+    private static JSONObject open(String name, byte[] raw, VaultCrypto.KeyResolver resolver) throws Exception {
         JSONObject plain = tryParsePlainJson(raw);
         if (plain != null) return plain;
         ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
@@ -322,28 +554,41 @@ public class DriveStore {
             try (FileOutputStream out = new FileOutputStream(temp)) {
                 out.write(document.toString().getBytes(StandardCharsets.UTF_8));
             }
-            putFile(temp, name, MIME_JSON, parentId);
+            putDocument(temp, name, MIME_JSON, parentId);
         } finally {
             delete(temp);
         }
     }
 
     public JSONObject readPlain(String name, String parentId) throws Exception {
-        byte[] raw = download(name, parentId);
+        byte[] raw = download(name, parentId, true);
         return raw == null ? null : new JSONObject(new String(raw, StandardCharsets.UTF_8));
     }
 
-    private byte[] download(String name, String parentId) throws IOException {
-        String fileId = findFile(name, parentId);
-        if (fileId == null) return null;
+    private byte[] download(String name, String parentId, boolean keep) throws IOException {
+        com.google.api.services.drive.model.File remote = find(name, parentId);
+        if (remote == null) return null;
+        String checksum = remote.getMd5Checksum();
+        byte[] raw = kept(context, name);
+        if (raw != null && checksum != null && checksum.equals(md5(raw))) return raw;
         File temp = scratch(name);
         try {
-            downloadFile(fileId, temp);
+            downloadFile(remote.getId(), temp);
             try (FileInputStream in = new FileInputStream(temp)) {
-                return VaultCrypto.readAll(in);
+                raw = VaultCrypto.readAll(in);
             }
         } finally {
             delete(temp);
+        }
+        if (keep) keep(name, raw);
+        return raw;
+    }
+
+    private static String md5(byte[] raw) {
+        try {
+            return VaultCrypto.bytesToHex(java.security.MessageDigest.getInstance("MD5").digest(raw));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 
@@ -364,7 +609,7 @@ public class DriveStore {
 
     private File scratch(String name) throws IOException {
         File dir = new File(context.getCacheDir(), "clouddocs");
-        if (!dir.exists() && !dir.mkdirs()) throw new IOException("Could not create scratch directory");
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Could not create scratch directory");
         File temp = new File(dir, name);
         delete(temp);
         return temp;
@@ -400,13 +645,19 @@ public class DriveStore {
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
+                requests.incrementAndGet();
                 return operation.call();
+            } catch (GoogleAuthIOException e) {
+                // Google refused this phone's access (revoked, or a changed password). It looks like
+                // any other IOException, and used to be retried in silence, forever.
+                throw new AuthException("Google Drive needs reconnecting.", e,
+                        e instanceof UserRecoverableAuthIOException ? ((UserRecoverableAuthIOException) e).getIntent() : null);
             } catch (GoogleJsonResponseException e) {
                 int status = e.getStatusCode();
                 String reason = reasonOf(e);
 
-                if (status == 401 || "authError".equals(reason)) {
-                    throw new AuthException("Google Drive access has expired. Reconnect to continue.");
+                if (status == 401 || "authError".equals(reason) || "insufficientPermissions".equals(reason)) {
+                    throw new AuthException("Google Drive needs reconnecting.", e, null);
                 }
                 if ("storageQuotaExceeded".equals(reason)) {
                     throw new QuotaException("Google Drive is full. Free up space and we'll finish.");
@@ -418,13 +669,17 @@ public class DriveStore {
 
                 last = e;
             } catch (IOException e) {
+                // Stopped by us, not by the network (a timeout is a subclass of the same).
+                if (e instanceof java.io.InterruptedIOException && !(e instanceof java.net.SocketTimeoutException)) throw e;
                 last = e; // Network blip; worth another attempt.
+                if (e instanceof java.net.UnknownHostException && attempt >= 2) throw e; // Offline.
             } catch (Exception e) {
                 throw new IOException(e);
             }
 
             if (attempt < MAX_ATTEMPTS) {
-                Log.w(TAG, "Drive call failed, retrying in " + backoff + "ms", last);
+                if (logged) SyncLog.failed(context, "Request failed, trying again in " + backoff / 1000 + " s", last);
+                else Log.w(TAG, "Drive call failed, retrying in " + backoff + "ms", last);
                 try {
                     Thread.sleep(backoff);
                 } catch (InterruptedException interrupted) {
@@ -437,7 +692,7 @@ public class DriveStore {
         throw last != null ? last : new IOException("Drive call failed");
     }
 
-    private static String reasonOf(GoogleJsonResponseException e) {
+    static String reasonOf(GoogleJsonResponseException e) {
         if (e.getDetails() == null || e.getDetails().getErrors() == null
                 || e.getDetails().getErrors().isEmpty()) {
             return "";

@@ -375,7 +375,7 @@ public class SecretGalleryAdapter extends RecyclerView.Adapter<RecyclerView.View
 
     static final class ItemHolder extends RecyclerView.ViewHolder {
         final View content, scrim;
-        final ImageView thumbnail, check, favourite;
+        final ImageView thumbnail, check, favourite, waiting;
         final TextView duration;
         private Future<?> pending;
         private String boundName;
@@ -388,6 +388,7 @@ public class SecretGalleryAdapter extends RecyclerView.Adapter<RecyclerView.View
             check = view.findViewById(R.id.cellCheck);
             favourite = view.findViewById(R.id.cellFavourite);
             duration = view.findViewById(R.id.cellDuration);
+            waiting = view.findViewById(R.id.cellWaiting);
             content.setClipToOutline(true);
         }
 
@@ -418,6 +419,7 @@ public class SecretGalleryAdapter extends RecyclerView.Adapter<RecyclerView.View
             recycle();
             boundName = item.fileName;
             favourite.setVisibility(item.isFavourite ? View.VISIBLE : View.GONE);
+            waiting.setVisibility(item.waiting ? View.VISIBLE : View.GONE);
             showDuration(item.isVideo, item.durationMs > 0 ? item.durationMs : store.peekDuration(item.fileName));
 
             Bitmap immediate = store.peek(item.fileName);

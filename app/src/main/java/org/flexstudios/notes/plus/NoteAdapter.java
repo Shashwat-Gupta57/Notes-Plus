@@ -36,7 +36,8 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
     private static final int LIST_PREVIEW = 5;
     /** A folder on the All grid stands in the list as a note of this type, titled with its name. */
     static final String FOLDER = "FOLDER";
-    private static final int VIEW_NOTE = 0, VIEW_FOLDER = 1;
+    static final int VIEW_NOTE = 0;
+    private static final int VIEW_FOLDER = 1;
 
     public interface Listener {
         void onOpen(NoteEntity note);
@@ -194,15 +195,28 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
         if (inside == null) inside = java.util.Collections.emptyList();
         f.name.setText(name);
         f.count.setText(inside.isEmpty() ? "Empty" : inside.size() + (inside.size() == 1 ? " note" : " notes"));
-        f.cells.removeAllViews();
         f.cells.setVisibility(inside.isEmpty() ? View.GONE : View.VISIBLE);
         Context ctx = f.itemView.getContext();
         int n = Math.min(4, inside.size());
+        if (n == f.cards.size() && inside.size() <= 4 && f.more == null) {
+            for (int i = 0; i < n; i++) bind(f.cards.get(i), inside.get(i)); // The same cells, other notes.
+            return;
+        }
+        if (n == f.cards.size() && inside.size() > 4 && f.more != null) {
+            for (int i = 0; i < n; i++) bind(f.cards.get(i), inside.get(i));
+            f.more.setText("+" + (inside.size() - 3));
+            return;
+        }
+        f.cells.removeAllViews();
+        f.cards.clear();
+        f.more = null;
         for (int i = 0; i < n; i++) {
             FolderCells.Cell cell = new FolderCells.Cell(ctx);
             cell.setBackgroundColor(ContextCompat.getColor(ctx, R.color.app_background));
             View v = LayoutInflater.from(ctx).inflate(R.layout.note_card, cell, false);
-            bind(new Card(v), inside.get(i));
+            Card card = new Card(v);
+            f.cards.add(card);
+            bind(card, inside.get(i));
             cell.addView(v);
             if (i == 3 && inside.size() > 4) {
                 TextView more = new TextView(ctx);
@@ -212,6 +226,7 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
                 more.setTextColor(0xFFFFFFFF);
                 more.setGravity(android.view.Gravity.CENTER);
                 more.setBackgroundColor(0x73000000);
+                f.more = more;
                 cell.addView(more);
             }
             f.cells.addView(cell);
@@ -271,8 +286,38 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
         showMatch(c, note);
     }
 
+    /** First words by note text, so a card that scrolls back in isn't read from its Markdown again. */
+    private final android.util.LruCache<String, String> previews = new android.util.LruCache<>(128);
+
+    private String preview(NoteEntity note) {
+        String content = note.getContent();
+        if (content == null || content.isEmpty()) return "";
+        String words = previews.get(content);
+        if (words == null) previews.put(content, words = firstWords(content));
+        return words;
+    }
+
+    /** As {@link Markdown#plain}, for as many lines as a card can show: a long note isn't read to its end. */
+    static String firstWords(String content) {
+        StringBuilder out = new StringBuilder();
+        int lines = 0;
+        for (int at = 0; at <= content.length() && lines < BODY_LINES && out.length() < BODY_CHARS; ) {
+            int end = content.indexOf('\n', at);
+            if (end < 0) end = content.length();
+            String line = content.substring(at, Math.min(end, at + 2 * BODY_CHARS));
+            at = end + 1;
+            if (PictureLine.is(line)) continue; // Pictures aren't words.
+            if (lines++ > 0) out.append('\n');
+            out.append(Markdown.plainLine(Markdown.repair(line)));
+        }
+        return out.toString();
+    }
+
+    /** note_card.xml's maxLines, and more letters than those lines hold on a wide tablet. */
+    private static final int BODY_LINES = 8, BODY_CHARS = 1200;
+
     private void bindText(Card c, NoteEntity note) {
-        String body = Markdown.plain(Markdown.repair(note.getContent()));
+        String body = preview(note);
         c.body.setText(body);
         c.body.setVisibility(body.isEmpty() ? View.GONE : View.VISIBLE);
         if (c.title.getVisibility() == View.GONE && body.isEmpty()) {
@@ -354,8 +399,12 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
         c.due.setVisibility(View.VISIBLE);
     }
 
+    private final android.util.LruCache<String, NoteData.MindMap> parsedMaps = new android.util.LruCache<>(24);
+
     private void bindMindMap(Card c, NoteEntity note) {
-        NoteData.MindMap map = NoteData.mindMap(note.getData());
+        String data = note.getData() == null ? "" : note.getData();
+        NoteData.MindMap map = parsedMaps.get(data);
+        if (map == null) parsedMaps.put(data, map = NoteData.mindMap(note.getData()));
         List<NoteData.MindNode> nodes = map.nodes;
         c.mindMap.setVisibility(View.VISIBLE);
         c.mindMap.setFolder(NoteData.dir(c.mindMap.getContext(), note.getId()));
@@ -377,9 +426,9 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
         NoteData.Journal journal = NoteData.journal(note.getData(), note.getTimestamp());
         Date day = new Date(journal.day);
         c.journalDate.setVisibility(View.VISIBLE);
-        c.day.setText(new SimpleDateFormat("d", Locale.getDefault()).format(day));
-        c.weekday.setText(new SimpleDateFormat("EEEE", Locale.getDefault()).format(day));
-        c.month.setText(new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(day));
+        c.day.setText(format("d", day));
+        c.weekday.setText(format("EEEE", day));
+        c.month.setText(format("MMMM yyyy", day));
         c.mood.setText(journal.mood);
         if (!journal.media.isEmpty()) {
             File first = new File(NoteData.dir(c.itemView.getContext(), note.getId()), journal.media.get(0));
@@ -391,7 +440,7 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
                 c.meta.setText(journal.media.size() + " photos & videos");
             }
         }
-        String body = Markdown.plain(Markdown.repair(note.getContent()));
+        String body = preview(note);
         c.body.setText(body);
         c.body.setMaxLines(journal.media.isEmpty() ? 6 : 3);
         c.body.setVisibility(body.isEmpty() ? View.GONE : View.VISIBLE);
@@ -450,16 +499,29 @@ public class NoteAdapter extends ListAdapter<NoteEntity, RecyclerView.ViewHolder
         Date date = new Date(millis);
         boolean sameYear = now.get(Calendar.YEAR) == then.get(Calendar.YEAR);
         int days = now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR);
-        if (sameYear && days == 0) return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(date);
+        if (sameYear && days == 0) return format("HH:mm", date);
         if (sameYear && days == 1) return "Yesterday";
-        if (sameYear && days > 1 && days < 7) return new SimpleDateFormat("EEEE", Locale.getDefault()).format(date);
-        return new SimpleDateFormat(sameYear ? "d MMM" : "d MMM yyyy", Locale.getDefault()).format(date);
+        if (sameYear && days > 1 && days < 7) return format("EEEE", date);
+        return format(sameYear ? "d MMM" : "d MMM yyyy", date);
+    }
+
+    private static final java.util.Map<String, SimpleDateFormat> FORMATS = new java.util.HashMap<>();
+
+    /** Making a date format costs more than the rest of a card: one per pattern, language and time zone. */
+    private static synchronized String format(String pattern, Date date) {
+        String key = pattern + Locale.getDefault() + java.util.TimeZone.getDefault().getID();
+        SimpleDateFormat f = FORMATS.get(key);
+        if (f == null) FORMATS.put(key, f = new SimpleDateFormat(pattern, Locale.getDefault()));
+        return f.format(date);
     }
 
     /** A folder on the All grid: built in code, a card with a header and {@link FolderCells}. */
     static final class FolderCard extends RecyclerView.ViewHolder {
         final TextView name, count;
         final FolderCells cells;
+        /** What the cells hold, reused from folder to folder; {@link #more} is the "+5" over the last. */
+        final List<Card> cards = new java.util.ArrayList<>();
+        TextView more;
 
         FolderCard(Context context) {
             this(context, new MaterialCardView(context));

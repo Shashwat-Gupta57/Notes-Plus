@@ -4,6 +4,9 @@
         <!-- Global Button Corner Radius -->
         <!-- Paints the first frame in the app's own colour: no white flash on a cold start. -->
         <item name="android:windowBackground">@color/gallery_background</item>
+        <!-- Up to Android 14 the bar behind the clock has its own colour: Material's purple, unless told. -->
+        <item name="android:statusBarColor">@color/gallery_background</item>
+        <item name="android:windowLightStatusBar">@bool/light_theme</item>
         <item name="buttonStyle">@style/Widget.App.Button</item>
         <!-- Every dialog: Material 3 shape, the app's surface, blue actions. -->
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.Dialog</item>
@@ -17,6 +20,7 @@
     <style name="Theme.Notes.Clear" parent="Theme.Notes">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>

@@ -59,6 +59,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView emptyText;
     private final ExecutorService executor = AppDatabase.IO;
 
+    /** The notes have been shown once. */
+    private boolean drawn;
     private List<NoteEntity> allNotes = new ArrayList<>();
     /** Hidden notes: shown only after the grid is pulled down at the top and held, until the app is left. */
     private List<NoteEntity> hiddenNotes = new ArrayList<>();
@@ -137,6 +139,7 @@ public class MainActivity extends AppCompatActivity {
         grid.setGapStrategy(StaggeredGridLayoutManager.GAP_HANDLING_MOVE_ITEMS_BETWEEN_SPANS);
         recyclerView.setLayoutManager(grid);
         recyclerView.setItemViewCacheSize(12);
+        recyclerView.getRecycledViewPool().setMaxRecycledViews(NoteAdapter.VIEW_NOTE, 16);
 
         adapter = new NoteAdapter();
         recyclerView.setAdapter(adapter);
@@ -178,14 +181,18 @@ public class MainActivity extends AppCompatActivity {
             hiddenNotes = hidden;
             buildFilterChips();
             applyFilter();
+            if (!drawn) {
+                drawn = true;
+                recyclerView.post(() -> {
+                    reportFullyDrawn(); // The notes are on screen: what a start is measured by.
+                    afterNotes(savedInstanceState == null);
+                });
+            }
         });
         database.noteDao().getBin().observe(this, notes -> {
             binNotes = notes;
             if (showingBin) applyFilter();
         });
-        executor.execute(() -> Bin.sweepAtStart(getApplicationContext()));
-
-        buildFilterChips();
         ExtendedFloatingActionButton fab = findViewById(R.id.fabAddNote);
         fab.setOnClickListener(v -> showNewSheet());
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -199,8 +206,14 @@ public class MainActivity extends AppCompatActivity {
         setupSecretGesture(recyclerView);
 
         handleRelock(getIntent());
+    }
+
+    /** What can wait until the notes are shown: the account, the bin, syncs and updates. */
+    private void afterNotes(boolean freshStart) {
+        executor.execute(() -> Bin.sweepAtStart(getApplicationContext()));
         Account.init(this);
-        if (savedInstanceState == null) {
+        if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) NoteSync.startLive(this);
+        if (freshStart) {
             SyncWorker.syncOnStart(this);
             Updater.checkOnStartup(this);
         }
@@ -984,7 +997,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (database != null) NoteSync.startLive(this);
+        if (drawn) NoteSync.startLive(this); // The first time: afterNotes().
     }
 
     @Override

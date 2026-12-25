@@ -508,6 +508,33 @@ public class Snapshot {
         return document;
     }
 
+    /** Holds exactly what {@code other} does, whatever the order: another restore point would add nothing. */
+    boolean sameContentAs(Snapshot other) {
+        try {
+            // Through JSON first, as the other one was: it turns an empty text into none.
+            return other != null && fromJson(toJson()).lines().equals(other.lines());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Everything but which restore point this is, one sorted line per record. */
+    List<String> lines() throws Exception {
+        JSONObject document = toJson();
+        List<String> lines = new ArrayList<>();
+        for (String part : new String[] {"vaults", "albums", "media"}) {
+            JSONArray array = document.getJSONArray(part);
+            for (int i = 0; i < array.length(); i++) lines.add(part + array.getJSONObject(i));
+        }
+        for (Map.Entry<String, Long> e : removed.entrySet()) lines.add("removed" + e.getKey() + "=" + e.getValue());
+        for (java.util.Iterator<String> it = lockSettings.keys(); it.hasNext(); ) {
+            String key = it.next();
+            lines.add("lock" + key + "=" + lockSettings.opt(key));
+        }
+        java.util.Collections.sort(lines);
+        return lines;
+    }
+
     public static Snapshot fromJson(JSONObject document) {
         Snapshot snapshot = new Snapshot();
         snapshot.id = document.optString("id", newId());

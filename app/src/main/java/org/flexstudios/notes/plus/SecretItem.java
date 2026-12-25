@@ -18,6 +18,9 @@ public class SecretItem {
     public final boolean isFavourite;
     /** 0 until known; videos imported before 7.50 learn it when their thumbnail is built. */
     public final long durationMs;
+    /** Not in the Drive backup yet, as far as this phone knows. */
+    @androidx.room.Ignore
+    public boolean waiting;
 
     public SecretItem(@NonNull String fileName, boolean isVideo, long dateTaken,
                       boolean isFavourite, long durationMs) {
@@ -31,6 +34,6 @@ public class SecretItem {
     /** Same item, same pixels: what the list differ needs to skip a rebind. */
     boolean sameContentAs(SecretItem other) {
         return isFavourite == other.isFavourite && durationMs == other.durationMs
-                && dateTaken == other.dateTaken && isVideo == other.isVideo;
+                && dateTaken == other.dateTaken && isVideo == other.isVideo && waiting == other.waiting;
     }
 }

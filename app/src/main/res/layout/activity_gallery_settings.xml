@@ -204,6 +204,34 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <!-- Why it isn't backing up, and the way out. Hidden while it works. -->
+                    <LinearLayout
+                        android:id="@+id/layoutDriveProblem"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="46dp"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/textDriveProblem"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:textColor="?attr/colorError"
+                            android:textSize="14sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDriveFix"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Try again" />
+                    </LinearLayout>
+
                     <!-- Status block. Only meaningful once an account is attached. -->
                     <LinearLayout
                         android:id="@+id/layoutDriveStats"
@@ -349,7 +377,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="No backups yet. Tap Back up now to make your first one."
+                        android:text="No backups yet. Tap Sync now to make your first one."
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp"
                         android:visibility="gone" />
@@ -371,6 +399,19 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
                         android:visibility="gone" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Settings.Card"
+                android:layout_marginTop="16dp">
+
+                <LinearLayout android:id="@+id/optionSyncLog" style="@style/Settings.Row">
+                    <ImageView style="@style/Settings.Icon" android:backgroundTint="@color/tile_gray" android:src="@drawable/ic_history" />
+                    <LinearLayout style="@style/Settings.Texts">
+                        <TextView style="@style/Settings.Title" android:text="Sync log" />
+                        <TextView style="@style/Settings.Subtitle" android:text="What each sync did, how long it took, and why it stopped" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

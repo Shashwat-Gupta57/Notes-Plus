@@ -595,6 +595,18 @@ public final class VaultCrypto {
         return keyring;
     }
 
+    /** Everything {@link #buildKeyring} depends on: the same text, the same way in. Never stored or sent as is. */
+    static String keyringState(Context context, List<VaultEntity> vaults) {
+        StringBuilder out = new StringBuilder(getKeyId(context));
+        String backupWrap = SecurityHelper.getEncryptedPrefs(context).getString(KEY_BACKUP_WRAP, null);
+        if (backupWrap != null) return out.append(backupWrap).toString();
+        for (VaultEntity vault : vaults) {
+            out.append('\n').append(vault.getName()).append('\n').append(vault.getLockType())
+                    .append('\n').append(vault.getLockValue());
+        }
+        return out.toString();
+    }
+
     public static boolean hasBackupPassword(Context context) {
         return SecurityHelper.getEncryptedPrefs(context).contains(KEY_BACKUP_WRAP);
     }

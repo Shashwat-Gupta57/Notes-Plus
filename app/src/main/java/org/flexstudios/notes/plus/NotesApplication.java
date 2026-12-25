@@ -16,6 +16,10 @@ public class NotesApplication extends Application {
     public void onCreate() {
         super.onCreate();
         AppLog.init(this);
+        // Opened while the first screen is being laid out, instead of after it.
+        if (SecurityHelper.isSetupDone(this)) {
+            AppDatabase.IO.execute(() -> AppDatabase.getInstance(this).getOpenHelper().getWritableDatabase());
+        }
         registerActivityLifecycleCallbacks(new EdgeToEdge());
     }
 

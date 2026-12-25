@@ -1,6 +1,7 @@
 package org.flexstudios.notes.plus;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -30,7 +31,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 
 import javax.crypto.SecretKey;
@@ -58,13 +66,25 @@ public class CloudSync {
     private static final String TAG = "CloudSync";
     private static final String SNAPSHOT_INDEX = "index.json";
     private static final String BASELINE_FILE = "last_synced_manifest.json";
-    private static final String PREF_LAST_SYNC = "drive_last_sync";
+    static final String PREF_LAST_SYNC = "drive_last_sync";
     /** "Sync vault locks across devices": the newest lock of each vault wins everywhere it's on. */
     static final String PREF_SYNC_LOCKS = "vault_sync_locks";
 
     static boolean syncLocks(Context context) {
         return SecurityHelper.getAppPrefs(context).getBoolean(PREF_SYNC_LOCKS, false);
     }
+
+    /** What this phone and the backup held when they last matched ({@link #state}). */
+    static final String PREF_MATCHED = "drive_matched";
+    /** The keyring this phone last wrote: its locks, and the checksum Drive gave it. */
+    private static final String PREF_KEYRING = "drive_keyring";
+    private static final String PREF_LAST_TIDY = "drive_last_tidy";
+    private static final String PREF_WALLPAPERS = "drive_wallpapers";
+
+    /** Files moved at once. */
+    private static final int LANES = 3;
+    /** One look at Drive serves the steps of one run that follow within this. */
+    private static final long LOOK_LASTS_MS = 5_000;
 
     private static final int CHECKPOINT_FILES = 20;
     private static final long CHECKPOINT_MS = TimeUnit.SECONDS.toMillis(60);
@@ -125,10 +145,17 @@ public class CloudSync {
     private String rootId;
     private String objectsId;
     private String snapshotsId;
+    private long lookedAt;
+    /** Items the last run couldn't move, for the worker to report. */
+    int failedItems;
 
     public CloudSync(Context context, GoogleSignInAccount account) {
+        this(context, new DriveStore(context, account));
+    }
+
+    CloudSync(Context context, DriveStore store) {
         this.context = context.getApplicationContext();
-        this.store = new DriveStore(this.context, account);
+        this.store = store;
         this.db = AppDatabase.getInstance(this.context);
     }
 
@@ -144,20 +171,220 @@ public class CloudSync {
         }
     }
 
-    private void resolveFolders() throws IOException {
-        if (rootId != null) return;
+    /** Where the backup is and the checksums of its documents, in one request. */
+    private void look() throws IOException {
+        if (rootId != null && System.currentTimeMillis() - lookedAt < LOOK_LASTS_MS) return;
+        store.look(java.util.Arrays.asList(ObjectIndex.FILE_NAME, VaultCrypto.KEYRING_FILE, SNAPSHOT_INDEX));
         rootId = store.rootFolder();
         objectsId = store.folder(DriveStore.FOLDER_OBJECTS, rootId);
         snapshotsId = store.folder(DriveStore.FOLDER_SNAPSHOTS, rootId);
+        lookedAt = System.currentTimeMillis();
+    }
+
+    private SharedPreferences prefs() {
+        return SecurityHelper.getAppPrefs(context);
+    }
+
+    int requests() {
+        return store.requests.get();
+    }
+
+    private void log(String text) {
+        SyncLog.line(context, text);
+    }
+
+    // --------------------------------------------------------- without asking Drive
+
+    /** What this phone last knew of the backup, for showing at once; null when it knows nothing yet. */
+    static final class Known {
+        final Plan plan;
+        final List<Snapshot.Summary> points;
+
+        Known(Plan plan, List<Snapshot.Summary> points) {
+            this.plan = plan;
+            this.points = points;
+        }
+    }
+
+    static Known known(Context context) {
+        JSONObject index = DriveStore.keptDocument(context, ObjectIndex.FILE_NAME);
+        if (index == null) return null;
+        try {
+            Plan plan = plan(context, ObjectIndex.fromJson(index));
+            return new Known(plan, summaries(DriveStore.keptDocument(context, SNAPSHOT_INDEX)));
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't read what was kept of the backup", e);
+            return null;
+        }
+    }
+
+    /** Uploaded in this process, before the list on this phone says so. */
+    private static final Set<String> JUST_STORED = ConcurrentHashMap.newKeySet();
+
+    /** Names the backup holds, as far as this phone knows; null when it can't tell. Background thread. */
+    static synchronized Set<String> storedNames(Context context) {
+        // The grid asks at every change: the list is only opened again when it was written again.
+        long stamp = DriveStore.keptStamp(context, ObjectIndex.FILE_NAME);
+        if (stamp == 0) return null;
+        try {
+            if (stamp != listedStamp) {
+                JSONObject index = DriveStore.keptDocument(context, ObjectIndex.FILE_NAME);
+                if (index == null) return null;
+                listed = new HashSet<>(ObjectIndex.fromJson(index).names());
+                listedStamp = stamp;
+            }
+            Set<String> names = new HashSet<>(listed);
+            names.addAll(JUST_STORED);
+            return names;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Set<String> listed;
+    private static long listedStamp;
+
+    // --------------------------------------------------------- did anything change
+
+    /** One request: neither this phone nor the backup changed since they last matched. */
+    private boolean unchanged() throws Exception {
+        String matched = prefs().getString(PREF_MATCHED, null);
+        // Deletions and revivals still have to be carried by a few more backups (VaultMarks).
+        return matched != null && VaultMarks.removedMarks(context).isEmpty()
+                && VaultMarks.revivedMarks(context).isEmpty() && matched.equals(state());
+    }
+
+    /** This phone's vaults, items, locks, wallpapers and choices, and the backup's documents, in one hash. */
+    private String state() throws Exception {
+        List<String> lines = new ArrayList<>(Snapshot.capture(context, db, null).lines());
+        File vaultDir = VaultMedia.vaultDir(context);
+        String[] files = vaultDir.list();
+        if (files != null) {
+            java.util.Arrays.sort(files);
+            for (String file : files) if (!file.endsWith(".part")) lines.add(file);
+        }
+        List<String> here = new ArrayList<>(LocalVaults.uuids(context));
+        java.util.Collections.sort(here);
+        lines.addAll(here);
+        for (File wallpaper : wallpapers()) lines.add(wallpaper.getPath());
+        lines.add(String.valueOf(syncLocks(context)));
+        lines.add(VaultCrypto.keyringState(context, syncedVaults()));
+        lines.add(store.checksum(SNAPSHOT_INDEX, snapshotsId));
+        lines.add(store.checksum(ObjectIndex.FILE_NAME, rootId));
+        lines.add(store.checksum(VaultCrypto.KEYRING_FILE, rootId));
+        return hash(String.join("\n", lines));
+    }
+
+    private static String hash(String text) throws Exception {
+        return VaultCrypto.bytesToHex(MessageDigest.getInstance("SHA-256")
+                .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    /** The phone and the backup match: said on the settings screen, and the next run can stop there. */
+    private void matched(boolean complete) throws Exception {
+        SharedPreferences.Editor editor = prefs().edit().putLong(PREF_LAST_SYNC, System.currentTimeMillis());
+        if (complete) editor.putString(PREF_MATCHED, state());
+        else editor.remove(PREF_MATCHED);
+        editor.apply();
+    }
+
+    // ------------------------------------------------------------- several at once
+
+    interface Job<T> {
+        void run(T item) throws Exception;
+    }
+
+    /** Runs {@code job} on every item, a few at a time. The first failure stops the rest and is thrown. */
+    static <T> void lanes(List<T> items, int lanes, Job<T> job) throws Exception {
+        if (items.isEmpty()) return;
+        int n = Math.min(lanes, items.size());
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        AtomicInteger next = new AtomicInteger();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        try {
+            List<Future<?>> running = new ArrayList<>();
+            for (int lane = 0; lane < n; lane++) {
+                running.add(pool.submit(() -> {
+                    int i;
+                    while (failure.get() == null && (i = next.getAndIncrement()) < items.size()) {
+                        try {
+                            job.run(items.get(i));
+                        } catch (Exception e) {
+                            failure.compareAndSet(null, e);
+                        }
+                    }
+                }));
+            }
+            for (Future<?> lane : running) lane.get();
+        } finally {
+            pool.shutdownNow();
+        }
+        if (failure.get() != null) throw failure.get();
+    }
+
+    /** The bytes of several transfers as one figure, reported as they move. */
+    private static final class Meter {
+        private final Progress progress;
+        private final String verb;
+        private final int total;
+        private final long bytesTotal;
+        private final AtomicInteger done = new AtomicInteger();
+        private final AtomicLong bytes = new AtomicLong();
+
+        Meter(Progress progress, String verb, int total, long bytesTotal) {
+            this.progress = progress;
+            this.verb = verb;
+            this.total = total;
+            this.bytesTotal = bytesTotal;
+        }
+
+        void check() throws IOException {
+            if (progress != null && progress.isStopped()) throw new InterruptedIOException("Stopped; it will resume");
+        }
+
+        /** Follows one transfer, which counts as {@code size} once it's over, whatever was sent. */
+        final class One implements DriveStore.Bytes {
+            private final long size;
+            private long counted;
+
+            One(long size) {
+                this.size = size;
+            }
+
+            @Override
+            public synchronized void at(long now) throws IOException {
+                check();
+                move(Math.min(now, size));
+            }
+
+            private void move(long to) {
+                bytes.addAndGet(to - counted);
+                counted = to;
+                report();
+            }
+
+            synchronized void over() {
+                done.incrementAndGet();
+                move(size);
+            }
+        }
+
+        private void report() {
+            stage(progress, verb + " " + Math.min(done.get() + 1, total) + " of " + total);
+            item(progress, done.get(), total, bytes.get(), bytesTotal);
+        }
     }
 
     // -------------------------------------------------------------------- plan
 
     /** Reads the store inventory and works out what a backup would cost. Transfers nothing. */
     public Plan plan() throws Exception {
-        resolveFolders();
-        ObjectIndex index = loadIndex();
-        List<SecretEntity> secrets = db.secretDao().getAllSecretsDirect();
+        look();
+        return plan(context, loadIndex());
+    }
+
+    private static Plan plan(Context context, ObjectIndex index) {
+        List<SecretEntity> secrets = AppDatabase.getInstance(context).secretDao().getAllSecretsDirect();
         Set<String> here = LocalVaults.keys(context); // Vaults kept only on this phone never go up.
         secrets.removeIf(s -> here.contains(s.getFileName()));
 
@@ -176,7 +403,7 @@ public class CloudSync {
             plan.uploadBytes += local.length();
         }
 
-        plan.needsChoice = !hasBaseline() && index.size() > 0;
+        plan.needsChoice = !hasBaseline(context) && index.size() > 0;
         return plan;
     }
 
@@ -191,132 +418,180 @@ public class CloudSync {
      */
     public Snapshot backup(Plan plan, Resolution resolution, Progress progress) throws Exception {
         return exclusive(progress, () -> {
-            resolveFolders();
+            look();
+            if (plan.toUpload.isEmpty() && unchanged()) {
+                log("Nothing changed on either side");
+                matched(true);
+                stage(progress, "Up to date");
+                return null;
+            }
             settleKeyring(null);
 
             ObjectIndex index = loadIndex();
-            SecretKey dataKey = VaultCrypto.getOrCreateDataKey(context);
-            String keyId = VaultCrypto.getKeyId(context);
-
             stage(progress, "Preparing");
-            File vaultDir = VaultMedia.vaultDir(context);
-            Map<String, SecretEntity> byName = new HashMap<>();
-            for (SecretEntity secret : db.secretDao().getAllSecretsDirect()) {
-                if (secret.getFileName() != null) byName.put(secret.getFileName(), secret);
+            int failed = upload(plan, index, progress);
+
+            // The uploads may have taken hours: what another device stored meanwhile is taken in.
+            look();
+            index.addMissing(loadIndex());
+            if (index.isChanged() || store.checksum(ObjectIndex.FILE_NAME, rootId).isEmpty()) {
+                stage(progress, "Saving index");
+                index.save(store, rootId);
             }
 
-            int total = plan.toUpload.size();
-            int done = 0;
-            int failed = 0;
-            long bytesDone = 0;
-            int sinceCheckpoint = 0;
-            long lastCheckpoint = System.currentTimeMillis();
+            uploadBackgrounds(VaultCrypto.getOrCreateDataKey(context), VaultCrypto.getKeyId(context));
 
-            for (String name : plan.toUpload) {
-                if (progress != null && progress.isStopped()) {
-                    index.save(store, rootId);
-                    throw new InterruptedIOException("Backup paused; it will resume");
-                }
+            stage(progress, "Finishing");
+            Snapshot snapshot = Snapshot.capture(context, db, index.names());
+            snapshot.keepOut(LocalVaults.uuids(context), java.util.Collections.<String>emptySet());
+            // What the newest restore point holds stays, whatever this device has, except what was
+            // deleted (here, or on another device); this device's marks go with it.
+            List<Snapshot.Summary> summaries = readSnapshotIndex();
+            Snapshot previous = newestRemote(summaries, VaultCrypto.localResolver(context, null));
+            snapshot.settle(previous, index.names(), VaultMarks.removedMarks(context),
+                    VaultMarks.revivedMarks(context), syncLocks(context), System.currentTimeMillis());
+
+            List<Snapshot.Summary> retained = summaries;
+            if (snapshot.sameContentAs(previous)) {
+                log("The newest restore point already holds all of this");
+            } else {
+                store.writeEncrypted(snapshot.fileName(), snapshotsId, snapshot.toJson());
+                Snapshot.Summary summary = new Snapshot.Summary();
+                summary.id = snapshot.id;
+                summary.createdAt = snapshot.createdAt;
+                summary.device = snapshot.device;
+                summary.installId = snapshot.installId;
+                summary.itemCount = snapshot.media.size();
+                summary.totalBytes = index.totalBytes();
+                summaries.add(summary);
+                retained = applyRetention(summaries, System.currentTimeMillis());
+                writeSnapshotIndex(retained);
+                log("New restore point: " + summary.itemCount + " items");
+            }
+            VaultMarks.confirmed(context);
+            writeBaseline(snapshot.mediaFileNames());
+
+            dropAgedOut(retained, summaries);
+            // DOWNLOAD means "the store wins": it must not lose anything on this run.
+            if (resolution == Resolution.UPLOAD || (resolution == Resolution.MERGE && tidyIsDue())) {
+                stage(progress, "Tidying up");
+                collectGarbage(index, snapshot.mediaFileNames(), retained);
+            }
+            failedItems += failed;
+            matched(failed == 0);
+            if (failed > 0) log("! " + failed + " items could not be uploaded this time");
+            stage(progress, "Done");
+            return snapshot;
+        });
+    }
+
+    /**
+     * Uploads what {@code plan} lists and {@code index} doesn't have, a few at a time, saving the
+     * index as it goes and whenever it has to stop. Returns how many items couldn't be sent.
+     */
+    private int upload(Plan plan, ObjectIndex index, Progress progress) throws Exception {
+        if (plan.toUpload.isEmpty()) return 0;
+        SecretKey dataKey = VaultCrypto.getOrCreateDataKey(context);
+        String keyId = VaultCrypto.getKeyId(context);
+        File vaultDir = VaultMedia.vaultDir(context);
+        Map<String, SecretEntity> byName = new HashMap<>();
+        for (SecretEntity secret : db.secretDao().getAllSecretsDirect()) {
+            if (secret.getFileName() != null) byName.put(secret.getFileName(), secret);
+        }
+
+        Meter meter = new Meter(progress, "Uploading", plan.toUpload.size(), plan.uploadBytes);
+        AtomicInteger failed = new AtomicInteger();
+        // [files since the last save, when it was]; guarded by index, like the index itself.
+        long[] checkpoint = {0, System.currentTimeMillis()};
+        long started = System.currentTimeMillis();
+        try {
+            lanes(plan.toUpload, LANES, name -> {
+                meter.check();
                 File local = new File(vaultDir, name);
-                if (index.contains(name) || !local.exists()) {
-                    done++;
-                    continue;
+                Meter.One one = meter.new One(local.length());
+                boolean have;
+                synchronized (index) {
+                    have = index.contains(name);
                 }
-                stage(progress, "Uploading " + (done + 1) + " of " + total);
-
+                if (have || !local.exists()) {
+                    one.over();
+                    return;
+                }
+                if (context.getCacheDir().getUsableSpace() < local.length() + SPARE_BYTES) {
+                    throw new DriveStore.QuotaException("This phone's storage is full. Free some space and the backup will go on.");
+                }
                 File staged = stagingFile(name);
                 try {
                     String sha256 = transcodeForUpload(local, staged, dataKey, keyId);
-                    String driveId = store.putFile(staged, name, "application/octet-stream", objectsId);
-                    index.put(new ObjectIndex.Entry(name, driveId, staged.length(), sha256,
-                            System.currentTimeMillis()));
-                    sinceCheckpoint++;
+                    String driveId = store.putFile(staged, name, "application/octet-stream", objectsId, one);
+                    synchronized (index) {
+                        index.put(new ObjectIndex.Entry(name, driveId, staged.length(), sha256,
+                                System.currentTimeMillis()));
+                        checkpoint[0]++;
+                    }
+                    JUST_STORED.add(name);
 
                     SecretEntity secret = byName.get(name);
                     if (secret != null && secret.getContentHash() == null) {
                         secret.setContentHash(sha256);
                         db.secretDao().update(secret);
                     }
-                } catch (DriveStore.AuthException | DriveStore.QuotaException fatal) {
-                    index.save(store, rootId);
-                    throw fatal;
-                } catch (IOException network) {
-                    // Likely the connection; keep what made it and let the worker retry.
-                    index.save(store, rootId);
-                    throw network;
+                } catch (com.google.api.client.http.HttpResponseException refused) {
+                    if (refused.getStatusCode() >= 500 || refused.getStatusCode() == 429) throw refused;
+                    failed.incrementAndGet(); // This one file; the others can still go.
+                    SyncLog.failed(context, "Drive refused an item; going on", refused);
+                } catch (IOException e) {
+                    throw e; // The connection, Drive or a stop: keep what made it, the worker decides.
                 } catch (Exception e) {
-                    failed++;
-                    Log.w(TAG, "Could not upload " + name + "; continuing", e);
+                    failed.incrementAndGet();
+                    SyncLog.failed(context, "Could not upload an item; going on", e);
                 } finally {
                     delete(staged);
                 }
+                one.over();
 
-                done++;
-                bytesDone += local.length();
-                item(progress, done, total, bytesDone, plan.uploadBytes);
-
-                long now = System.currentTimeMillis();
-                if (sinceCheckpoint >= CHECKPOINT_FILES || now - lastCheckpoint >= CHECKPOINT_MS) {
-                    index.save(store, rootId);
-                    sinceCheckpoint = 0;
-                    lastCheckpoint = now;
+                synchronized (index) {
+                    long now = System.currentTimeMillis();
+                    if (checkpoint[0] >= CHECKPOINT_FILES || (checkpoint[0] > 0 && now - checkpoint[1] >= CHECKPOINT_MS)) {
+                        index.save(store, rootId);
+                        checkpoint[0] = 0;
+                        checkpoint[1] = now;
+                    }
+                }
+            });
+        } catch (Exception stopped) {
+            synchronized (index) {
+                try {
+                    if (index.isChanged()) index.save(store, rootId);
+                } catch (IOException offline) {
+                    SyncLog.failed(context, "Could not save the index before stopping", offline);
                 }
             }
-
-            stage(progress, "Saving index");
-            index.save(store, rootId);
-
-            stage(progress, "Backing up wallpapers");
-            uploadBackgrounds(dataKey, keyId);
-
-            stage(progress, "Creating restore point");
-            Snapshot snapshot = Snapshot.capture(context, db, index.names());
-            snapshot.keepOut(LocalVaults.uuids(context), java.util.Collections.<String>emptySet());
-            // What the newest restore point holds stays, whatever this device has, except what was
-            // deleted (here, or on another device); this device's marks go with it.
-            Snapshot previous = newestRemote(VaultCrypto.localResolver(context, null));
-            snapshot.settle(previous, index.names(), VaultMarks.removedMarks(context),
-                    VaultMarks.revivedMarks(context), syncLocks(context), System.currentTimeMillis());
-            store.writeEncrypted(snapshot.fileName(), snapshotsId, snapshot.toJson());
-
-            List<Snapshot.Summary> summaries = readSnapshotIndex();
-            Snapshot.Summary summary = new Snapshot.Summary();
-            summary.id = snapshot.id;
-            summary.createdAt = snapshot.createdAt;
-            summary.device = snapshot.device;
-            summary.installId = snapshot.installId;
-            summary.itemCount = snapshot.media.size();
-            summary.totalBytes = index.totalBytes();
-            summaries.add(summary);
-
-            List<Snapshot.Summary> retained = applyRetention(summaries, System.currentTimeMillis());
-            writeSnapshotIndex(retained);
-            VaultMarks.confirmed(context);
-
-            // DOWNLOAD means "the store wins": it must not lose anything on this run.
-            if (resolution != Resolution.DOWNLOAD) {
-                stage(progress, "Tidying up");
-                collectGarbage(index, retained, summaries);
-            }
-
-            writeBaseline(snapshot.mediaFileNames());
-            SecurityHelper.getAppPrefs(context).edit()
-                    .putLong(PREF_LAST_SYNC, System.currentTimeMillis()).apply();
-            if (failed > 0) Log.w(TAG, failed + " item(s) could not be uploaded this run");
-            stage(progress, "Done");
-            return snapshot;
-        });
+            throw stopped;
+        }
+        log("Uploaded " + (plan.toUpload.size() - failed.get()) + " items, "
+                + GallerySettingsActivity.formatBytes(plan.uploadBytes) + ", in " + seconds(started));
+        return failed.get();
     }
 
-    /** The newest restore point, or null (none yet, or one this device can't open). */
-    private Snapshot newestRemote(VaultCrypto.KeyResolver resolver) {
+    /** Left free on this phone while a file is prepared. */
+    private static final long SPARE_BYTES = 100L * 1024 * 1024;
+
+    static String seconds(long since) {
+        return String.format(Locale.US, "%.1f s", (System.currentTimeMillis() - since) / 1000.0);
+    }
+
+    /** The newest restore point, or null (none yet, or a damaged one). */
+    private Snapshot newestRemote(List<Snapshot.Summary> summaries, VaultCrypto.KeyResolver resolver) throws IOException {
+        if (summaries.isEmpty()) return null;
         try {
-            List<Snapshot.Summary> summaries = readSnapshotIndex();
-            if (summaries.isEmpty()) return null;
             JSONObject document = store.readEncrypted(summaries.get(0).id + ".json", snapshotsId, resolver);
             return document == null ? null : Snapshot.fromJson(document);
+        } catch (IOException network) {
+            // Not "there is none": going on would publish a restore point without what others stored.
+            throw network;
         } catch (Exception e) {
-            Log.w(TAG, "Couldn't read the newest restore point", e);
+            SyncLog.failed(context, "Couldn't open the newest restore point", e);
             return null;
         }
     }
@@ -329,70 +604,83 @@ public class CloudSync {
      */
     public void pullThenPush(Progress progress) throws Exception {
         exclusive(progress, () -> {
-            resolveFolders();
-            stage(progress, "Unlocking backup");
+            stage(progress, "Checking");
+            look();
+            if (unchanged()) {
+                log("Nothing changed on either side");
+                matched(true);
+                stage(progress, "Up to date");
+                return null;
+            }
             adoptKeyFromKeyring(null);
             VaultCrypto.KeyResolver resolver = VaultCrypto.localResolver(context, null);
-            stage(progress, "Reading the backup");
-            Snapshot newest = newestRemote(resolver);
+            Snapshot newest = newestRemote(readSnapshotIndex(), resolver);
+            int failed = 0;
             if (newest != null) {
                 newest.keepOut(LocalVaults.uuids(context), LocalVaults.keys(context));
-                int failed = download(newest, resolver, progress);
-                stage(progress, "Adding to your vaults");
+                List<Snapshot.MediaRecord> missing = new ArrayList<>();
+                Set<String> deletedHere = VaultMarks.removedMarks(context).keySet();
+                for (Snapshot.MediaRecord record : newest.media) {
+                    // Deleted here (not yet in the backup), or deleted elsewhere: never brought down.
+                    if (deletedHere.contains(record.fileName) || newest.removed.containsKey(record.fileName)) continue;
+                    if (!new File(VaultMedia.vaultDir(context), record.fileName).exists()) missing.add(record);
+                }
+                failed = download(missing, resolver, progress);
                 newest.apply(context, db, false, syncLocks(context), VaultMarks.revivedMarks(context));
-                ThumbnailStore.get(context).clearAll();
                 writeBaseline(newest.mediaFileNames());
-                if (failed > 0) Log.w(TAG, failed + " item(s) couldn't come down this time");
             }
             backup(plan(), Resolution.MERGE, progress);
+            if (failed > 0) {
+                failedItems += failed;
+                prefs().edit().remove(PREF_MATCHED).apply(); // Look again next time.
+            }
             return null;
         });
     }
 
-    /** Downloads the snapshot's items this device doesn't have. Returns how many failed. */
-    private int download(Snapshot snapshot, VaultCrypto.KeyResolver resolver, Progress progress) throws Exception {
+    /** Brings {@code missing} here, a few at a time. Returns how many failed. */
+    private int download(List<Snapshot.MediaRecord> missing, VaultCrypto.KeyResolver resolver, Progress progress) throws Exception {
+        if (missing.isEmpty()) return 0;
         ObjectIndex index = loadIndex();
         File vaultDir = VaultMedia.vaultDir(context);
-        List<Snapshot.MediaRecord> missing = new ArrayList<>();
-        Set<String> deletedHere = VaultMarks.removedMarks(context).keySet();
-        for (Snapshot.MediaRecord record : snapshot.media) {
-            // Deleted here (not yet in the backup), or deleted elsewhere: never brought down.
-            if (deletedHere.contains(record.fileName) || snapshot.removed.containsKey(record.fileName)) continue;
-            if (!new File(vaultDir, record.fileName).exists()) missing.add(record);
-        }
-        int total = missing.size(), done = 0, failed = 0;
-        long bytesTotal = 0, bytesDone = 0;
+        long bytesTotal = 0;
         for (Snapshot.MediaRecord record : missing) {
             ObjectIndex.Entry entry = index.get(record.fileName);
             if (entry != null) bytesTotal += entry.size;
         }
-        for (Snapshot.MediaRecord record : missing) {
-            if (progress != null && progress.isStopped()) throw new InterruptedIOException("Sync paused; it will resume");
+        Meter meter = new Meter(progress, "Downloading", missing.size(), bytesTotal);
+        AtomicInteger failed = new AtomicInteger();
+        long started = System.currentTimeMillis();
+        lanes(missing, LANES, record -> {
+            meter.check();
             ObjectIndex.Entry entry = index.get(record.fileName);
+            Meter.One one = meter.new One(entry == null ? 0 : entry.size);
             if (entry == null) {
-                failed++;
-                done++;
-                continue;
+                failed.incrementAndGet();
+                one.over();
+                return;
             }
-            stage(progress, "Downloading " + (done + 1) + " of " + total);
             File staged = stagingFile(record.fileName);
             try {
-                store.downloadFile(entry.driveId, staged);
+                store.downloadFile(entry.driveId, staged, one);
                 String expected = record.sha256 != null ? record.sha256 : entry.sha256;
                 transcodeForStorage(staged, new File(vaultDir, record.fileName), resolver, expected);
+            } catch (com.google.api.client.http.HttpResponseException refused) {
+                if (refused.getStatusCode() != 404) throw refused;
+                failed.incrementAndGet(); // Gone from Drive; the others can still come.
+                SyncLog.failed(context, "An item is no longer on Drive", refused);
             } catch (IOException network) {
                 throw network;
             } catch (Exception e) {
-                failed++;
-                Log.w(TAG, "Could not bring down " + record.fileName, e);
+                failed.incrementAndGet();
+                SyncLog.failed(context, "Could not bring down an item", e);
             } finally {
                 delete(staged);
             }
-            done++;
-            bytesDone += entry.size;
-            item(progress, done, total, bytesDone, bytesTotal);
-        }
-        return failed;
+            one.over();
+        });
+        log("Brought down " + (missing.size() - failed.get()) + " of " + missing.size() + " items in " + seconds(started));
+        return failed.get();
     }
 
     // ----------------------------------------------------------------- restore
@@ -409,7 +697,7 @@ public class CloudSync {
      */
     public List<Snapshot.Summary> listRestorePoints(String password) throws Exception {
         return exclusive(null, () -> {
-            resolveFolders();
+            look();
             adoptKeyFromKeyring(password);
             return readSnapshotIndex();
         });
@@ -425,64 +713,32 @@ public class CloudSync {
     public void restore(String snapshotId, boolean replaceLocal, String lockValue,
                         Progress progress) throws Exception {
         exclusive(progress, () -> {
-            resolveFolders();
+            look();
 
             stage(progress, "Unlocking backup");
             adoptKeyFromKeyring(lockValue == null || lockValue.isEmpty() ? null : lockValue);
 
             stage(progress, "Reading restore point");
             VaultCrypto.KeyResolver resolver = VaultCrypto.localResolver(context, lockValue);
-            JSONObject document = store.readEncrypted(snapshotId + ".json", snapshotsId, resolver);
+            JSONObject document = store.readOnce(snapshotId + ".json", snapshotsId, resolver);
             if (document == null) throw new IOException("That restore point is no longer on Drive");
             Snapshot snapshot = Snapshot.fromJson(document);
             Set<String> local = LocalVaults.uuids(context);
             snapshot.keepOut(java.util.Collections.<String>emptySet(), LocalVaults.keys(context));
 
-            ObjectIndex index = loadIndex();
             File vaultDir = VaultMedia.vaultDir(context);
-
             List<Snapshot.MediaRecord> missing = new ArrayList<>();
             for (Snapshot.MediaRecord record : snapshot.media) {
                 if (!new File(vaultDir, record.fileName).exists()) missing.add(record);
             }
-
-            int total = missing.size();
-            int done = 0;
-            int failed = 0;
-            long bytesTotal = 0, bytesDone = 0;
-            for (Snapshot.MediaRecord record : missing) {
-                ObjectIndex.Entry entry = index.get(record.fileName);
-                if (entry != null) bytesTotal += entry.size;
-            }
-            for (Snapshot.MediaRecord record : missing) {
+            int failed;
+            try {
+                failed = download(missing, resolver, progress);
+            } catch (InterruptedIOException e) {
                 if (progress != null && progress.isStopped()) {
                     throw new java.util.concurrent.CancellationException("Restore cancelled");
                 }
-                ObjectIndex.Entry entry = index.get(record.fileName);
-                if (entry == null) {
-                    Log.w(TAG, "Restore point references a missing object: " + record.fileName);
-                    failed++;
-                    done++;
-                    continue;
-                }
-                stage(progress, "Downloading " + (done + 1) + " of " + total);
-
-                File staged = stagingFile(record.fileName);
-                try {
-                    store.downloadFile(entry.driveId, staged);
-                    String expected = record.sha256 != null ? record.sha256 : entry.sha256;
-                    transcodeForStorage(staged, new File(vaultDir, record.fileName), resolver, expected);
-                } catch (IOException network) {
-                    throw network;
-                } catch (Exception e) {
-                    failed++;
-                    Log.w(TAG, "Could not restore " + record.fileName, e);
-                } finally {
-                    delete(staged);
-                }
-                done++;
-                if (entry != null) bytesDone += entry.size;
-                item(progress, done, total, bytesDone, bytesTotal);
+                throw e;
             }
 
             stage(progress, "Updating your vaults");
@@ -512,7 +768,7 @@ public class CloudSync {
     /** Empties the store so the next backup rewrites everything in the current format. */
     public void discardStore(Progress progress) throws Exception {
         exclusive(progress, () -> {
-            resolveFolders();
+            look();
             stage(progress, "Clearing the old backup");
             for (com.google.api.services.drive.model.File file : store.listChildren(objectsId)) {
                 store.deleteFile(file.getId());
@@ -524,7 +780,7 @@ public class CloudSync {
             if (indexId != null) store.deleteFile(indexId);
 
             clearBaseline(context);
-            publishKeyring();
+            publishKeyring(true);
             VaultCrypto.markLegacyPayloadsCleared(context, true);
             return null;
         });
@@ -537,7 +793,7 @@ public class CloudSync {
      * backup carry no content hash, everything this build uploads does.
      */
     public List<String> legacyCandidates() throws Exception {
-        resolveFolders();
+        look();
         List<String> candidates = new ArrayList<>();
         for (ObjectIndex.Entry entry : loadIndex().all()) {
             if (entry.sha256 == null) candidates.add(entry.name);
@@ -553,7 +809,7 @@ public class CloudSync {
      */
     public void rekeyLegacyObjects(String legacyPassword, Progress progress) throws Exception {
         exclusive(progress, () -> {
-            resolveFolders();
+            look();
             ObjectIndex index = loadIndex();
             SecretKey dataKey = VaultCrypto.getOrCreateDataKey(context);
             String keyId = VaultCrypto.getKeyId(context);
@@ -605,7 +861,7 @@ public class CloudSync {
                 } catch (VaultCrypto.WrongPasswordException e) {
                     throw e;
                 } catch (Exception e) {
-                    Log.w(TAG, "Could not re-key " + entry.name, e);
+                    SyncLog.failed(context, "Could not re-key an item", e);
                 } finally {
                     delete(downloaded);
                     delete(rewritten);
@@ -616,7 +872,7 @@ public class CloudSync {
 
             stage(progress, "Saving index");
             index.save(store, rootId);
-            publishKeyring();
+            publishKeyring(false);
 
             boolean remaining = false;
             for (ObjectIndex.Entry entry : index.all()) {
@@ -671,68 +927,83 @@ public class CloudSync {
         return retained;
     }
 
-    /**
-     * Deletes the manifests of restore points that aged out, then objects no retained point
-     * names. If any retained manifest cannot be read, nothing is deleted at all.
-     */
-    private void collectGarbage(ObjectIndex index, List<Snapshot.Summary> retained,
-                                List<Snapshot.Summary> all) {
-        Set<String> retainedIds = new HashSet<>();
-        for (Snapshot.Summary summary : retained) retainedIds.add(summary.id);
-
-        Set<String> live = new HashSet<>();
-        VaultCrypto.KeyResolver resolver = VaultCrypto.localResolver(context, null);
-        for (Snapshot.Summary summary : retained) {
-            try {
-                JSONObject document = store.readEncrypted(summary.id + ".json", snapshotsId, resolver);
-                if (document == null) continue;
-                live.addAll(Snapshot.fromJson(document).mediaFileNames());
-            } catch (Exception e) {
-                Log.w(TAG, "Could not read restore point " + summary.id + "; skipping cleanup", e);
-                return;
-            }
-        }
-
+    /** Deletes the documents of restore points no longer kept. */
+    private void dropAgedOut(List<Snapshot.Summary> retained, List<Snapshot.Summary> all) {
+        Set<String> kept = new HashSet<>();
+        for (Snapshot.Summary summary : retained) kept.add(summary.id);
         for (Snapshot.Summary summary : all) {
-            if (retainedIds.contains(summary.id)) continue;
+            if (kept.contains(summary.id)) continue;
             try {
                 String fileId = store.findFile(summary.id + ".json", snapshotsId);
                 if (fileId != null) store.deleteFile(fileId);
             } catch (Exception e) {
-                Log.w(TAG, "Could not remove aged-out restore point " + summary.id, e);
+                SyncLog.failed(context, "Could not remove an old restore point", e);
             }
         }
+    }
 
+    /** Reading every restore point takes a while, so it's done once a day at most. */
+    private boolean tidyIsDue() {
+        return System.currentTimeMillis() - prefs().getLong(PREF_LAST_TIDY, 0) >= TimeUnit.DAYS.toMillis(1);
+    }
+
+    /**
+     * Deletes objects no retained restore point names. {@code newest}: what the newest one names;
+     * the others are only read when something isn't in it. If any of them cannot be read, nothing
+     * is deleted at all.
+     */
+    private void collectGarbage(ObjectIndex index, Set<String> newest, List<Snapshot.Summary> retained) {
         long now = System.currentTimeMillis();
-        List<String> orphans = new ArrayList<>();
+        Set<String> orphans = ConcurrentHashMap.newKeySet();
         for (ObjectIndex.Entry entry : index.all()) {
-            if (live.contains(entry.name)) continue;
+            if (newest.contains(entry.name)) continue;
             if (entry.uploadedAt > 0 && now - entry.uploadedAt < ORPHAN_GRACE_MS) continue;
             orphans.add(entry.name);
         }
+        if (!orphans.isEmpty()) {
+            VaultCrypto.KeyResolver resolver = VaultCrypto.localResolver(context, null);
+            try {
+                lanes(retained, LANES, summary -> {
+                    JSONObject document = store.readOnce(summary.id + ".json", snapshotsId, resolver);
+                    if (document != null) orphans.removeAll(Snapshot.fromJson(document).mediaFileNames());
+                });
+            } catch (Exception e) {
+                SyncLog.failed(context, "Could not read every restore point; nothing tidied", e);
+                return;
+            }
+        }
+        int dropped = 0;
         for (String name : orphans) {
             ObjectIndex.Entry entry = index.get(name);
             try {
                 if (entry != null) store.deleteFile(entry.driveId);
                 index.remove(name);
+                JUST_STORED.remove(name);
+                dropped++;
             } catch (Exception e) {
-                Log.w(TAG, "Could not remove orphaned object " + name, e);
+                SyncLog.failed(context, "Could not remove an unused object", e);
             }
         }
-        if (!orphans.isEmpty()) {
+        if (dropped > 0) {
             try {
                 index.save(store, rootId);
             } catch (Exception e) {
-                Log.w(TAG, "Could not save the index after cleanup", e);
+                SyncLog.failed(context, "Could not save the index after tidying", e);
+                return;
             }
+            log("Tidied " + dropped + " unused objects");
         }
+        prefs().edit().putLong(PREF_LAST_TIDY, now).apply();
     }
 
     // -------------------------------------------------------------- snapshot index
 
     private List<Snapshot.Summary> readSnapshotIndex() throws Exception {
-        JSONObject document = store.readEncrypted(SNAPSHOT_INDEX, snapshotsId,
-                VaultCrypto.localResolver(context, null));
+        return summaries(store.readEncrypted(SNAPSHOT_INDEX, snapshotsId, VaultCrypto.localResolver(context, null)));
+    }
+
+    /** Newest first. */
+    private static List<Snapshot.Summary> summaries(JSONObject document) {
         List<Snapshot.Summary> summaries = new ArrayList<>();
         if (document == null) return summaries;
 
@@ -776,7 +1047,7 @@ public class CloudSync {
 
     public void setPinned(String snapshotId, boolean pinned) throws Exception {
         exclusive(null, () -> {
-            resolveFolders();
+            look();
             List<Snapshot.Summary> summaries = readSnapshotIndex();
             for (Snapshot.Summary summary : summaries) {
                 if (summary.id.equals(snapshotId)) summary.pinned = pinned;
@@ -798,11 +1069,11 @@ public class CloudSync {
         JSONObject existing = store.readPlain(VaultCrypto.KEYRING_FILE, rootId);
         String theirs = VaultCrypto.keyIdOf(existing);
         if (theirs == null || theirs.isEmpty() || theirs.equals(VaultCrypto.getKeyId(context))) {
-            publishKeyring();
+            publishKeyring(existing == null);
             return;
         }
         adoptKeyFromKeyring(password);
-        publishKeyring();
+        publishKeyring(true);
     }
 
     /** The main vault's lock: the first thing tried on a backup's keyring. */
@@ -818,24 +1089,34 @@ public class CloudSync {
      */
     public void republishKeyring() throws Exception {
         exclusive(null, () -> {
-            resolveFolders();
+            look();
             JSONObject existing = store.readPlain(VaultCrypto.KEYRING_FILE, rootId);
             String theirs = VaultCrypto.keyIdOf(existing);
             if (theirs != null && !theirs.equals(VaultCrypto.getKeyId(context))) {
-                Log.w(TAG, "Drive holds another installation's keyring; not overwriting it");
+                log("! Drive holds another installation's key; not overwriting it");
                 return null;
             }
-            publishKeyring();
+            publishKeyring(false);
             return null;
         });
     }
 
-    private void publishKeyring() throws Exception {
+    private List<VaultEntity> syncedVaults() {
         List<VaultEntity> vaults = db.vaultDao().getAllVaultsDirect();
         Set<String> local = LocalVaults.uuids(context);
         vaults.removeIf(v -> local.contains(v.getUuid()));
-        JSONObject keyring = VaultCrypto.buildKeyring(context, vaults);
-        store.writePlain(VaultCrypto.KEYRING_FILE, rootId, keyring);
+        return vaults;
+    }
+
+    /** Unless {@code always}, only when a lock changed or someone else wrote it: wrapping the key is slow on purpose. */
+    private void publishKeyring(boolean always) throws Exception {
+        List<VaultEntity> vaults = syncedVaults();
+        String locks = VaultCrypto.keyringState(context, vaults);
+        if (!always && hash(locks + store.checksum(VaultCrypto.KEYRING_FILE, rootId))
+                .equals(prefs().getString(PREF_KEYRING, null))) return;
+        store.writePlain(VaultCrypto.KEYRING_FILE, rootId, VaultCrypto.buildKeyring(context, vaults));
+        prefs().edit().putString(PREF_KEYRING,
+                hash(locks + store.checksum(VaultCrypto.KEYRING_FILE, rootId))).apply();
     }
 
     /**
@@ -861,46 +1142,58 @@ public class CloudSync {
 
     // -------------------------------------------------------------- backgrounds
 
-    /** Wallpapers, including video ones. Uploaded once per file name. */
-    private void uploadBackgrounds(SecretKey dataKey, String keyId) {
-        try {
-            String backgroundsId = store.folder(DriveStore.FOLDER_BACKGROUNDS, rootId);
-            File[] dirs = context.getFilesDir().listFiles();
-            if (dirs == null) return;
-            Set<String> skip = new HashSet<>();
-            Set<String> local = LocalVaults.uuids(context);
-            for (VaultEntity v : db.vaultDao().getAllVaultsDirect()) if (local.contains(v.getUuid())) skip.add("bg_vault_" + v.getId());
-            for (File dir : dirs) {
-                if (!dir.isDirectory() || !dir.getName().startsWith("bg_") || skip.contains(dir.getName())) continue;
-                File[] files = dir.listFiles();
-                if (files == null) continue;
-                String remoteDirId = store.folder(dir.getName(), backgroundsId);
-                for (File file : files) {
-                    if (!file.isFile()) continue;
-                    if (store.findFile(file.getName(), remoteDirId) != null) continue;
-                    File staged = stagingFile("bg_" + file.getName());
-                    try {
-                        try (FileInputStream in = new FileInputStream(file);
-                             FileOutputStream out = new FileOutputStream(staged)) {
-                            VaultCrypto.encrypt(in, out, dataKey, keyId);
-                        }
-                        store.putFile(staged, file.getName(), "application/octet-stream", remoteDirId);
-                    } catch (Exception e) {
-                        Log.w(TAG, "Could not upload wallpaper " + file.getName(), e);
-                    } finally {
-                        delete(staged);
+    /** Wallpaper files of the vaults that sync (their folder's name says whose), in a stable order. */
+    private List<File> wallpapers() {
+        List<File> out = new ArrayList<>();
+        Set<String> skip = new HashSet<>();
+        Set<String> local = LocalVaults.uuids(context);
+        for (VaultEntity v : db.vaultDao().getAllVaultsDirect()) if (local.contains(v.getUuid())) skip.add("bg_vault_" + v.getId());
+        File[] dirs = context.getFilesDir().listFiles();
+        if (dirs == null) return out;
+        for (File dir : dirs) {
+            if (!dir.isDirectory() || !dir.getName().startsWith("bg_") || skip.contains(dir.getName())) continue;
+            File[] files = dir.listFiles();
+            if (files != null) for (File file : files) if (file.isFile()) out.add(file);
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** Wallpapers, including video ones. Uploaded once per file name, remembered here. */
+    private void uploadBackgrounds(SecretKey dataKey, String keyId) throws IOException {
+        List<File> files = wallpapers();
+        if (files.isEmpty()) return;
+        String backgroundsId = store.folder(DriveStore.FOLDER_BACKGROUNDS, rootId);
+        Set<String> sent = new HashSet<>(prefs().getStringSet(PREF_WALLPAPERS, java.util.Collections.<String>emptySet()));
+        for (File file : files) {
+            String mark = backgroundsId + "/" + file.getParentFile().getName() + "/" + file.getName();
+            if (sent.contains(mark)) continue;
+            File staged = stagingFile("bg_" + file.getName());
+            try {
+                String remoteDirId = store.folder(file.getParentFile().getName(), backgroundsId);
+                if (store.findFile(file.getName(), remoteDirId) == null) {
+                    try (FileInputStream in = new FileInputStream(file);
+                         FileOutputStream out = new FileOutputStream(staged)) {
+                        VaultCrypto.encrypt(in, out, dataKey, keyId);
                     }
+                    store.putFile(staged, file.getName(), "application/octet-stream", remoteDirId);
                 }
+                sent.add(mark);
+                prefs().edit().putStringSet(PREF_WALLPAPERS, new HashSet<>(sent)).apply();
+            } catch (DriveStore.AuthException | DriveStore.QuotaException fatal) {
+                throw fatal;
+            } catch (Exception e) {
+                SyncLog.failed(context, "Could not upload a wallpaper", e);
+            } finally {
+                delete(staged);
             }
-        } catch (Exception e) {
-            Log.w(TAG, "Wallpaper backup skipped", e);
         }
     }
 
     // ------------------------------------------------------------------ baseline
 
     /** Absent on a device that has never synced; that is what triggers the choice screen. */
-    private boolean hasBaseline() {
+    private static boolean hasBaseline(Context context) {
         return new File(context.getFilesDir(), BASELINE_FILE).exists();
     }
 
@@ -920,6 +1213,9 @@ public class CloudSync {
     public static void clearBaseline(Context context) {
         File baseline = new File(context.getFilesDir(), BASELINE_FILE);
         if (baseline.exists() && !baseline.delete()) Log.w(TAG, "Could not clear the sync baseline");
+        DriveStore.forgetKept(context);
+        JUST_STORED.clear();
+        SecurityHelper.getAppPrefs(context).edit().remove(PREF_MATCHED).remove(PREF_KEYRING).remove(PREF_WALLPAPERS).apply();
     }
 
     // ------------------------------------------------------------------- crypto
@@ -962,7 +1258,7 @@ public class CloudSync {
 
     private File stagingFile(String name) throws IOException {
         File dir = new File(context.getCacheDir(), "cloudstage");
-        if (!dir.exists() && !dir.mkdirs()) throw new IOException("Could not create staging area");
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Could not create staging area");
         File file = new File(dir, name);
         delete(file);
         return file;
@@ -973,9 +1269,13 @@ public class CloudSync {
     }
 
     public static void clearStaging(Context context) {
-        File[] files = new File(context.getCacheDir(), "cloudstage").listFiles();
-        if (files == null) return;
-        for (File file : files) delete(file);
+        if (!RUN.tryLock()) return; // Another run's files: it clears them itself.
+        try {
+            File[] files = new File(context.getCacheDir(), "cloudstage").listFiles();
+            if (files != null) for (File file : files) delete(file);
+        } finally {
+            RUN.unlock();
+        }
     }
 
     private static void stage(Progress progress, String message) {

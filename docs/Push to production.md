@@ -59,6 +59,10 @@ sha256sum app/build/outputs/apk/release/app-release.apk
   `~/.gradle/gradle.properties`, never in this project. **Keep both backed up.** An APK signed with another key won't
   install over the old one; users would have to uninstall, and that deletes their vaults.
 - Keep the SHA-256: it goes into `version.json`.
+- **Startup profile** (`app/src/main/baseline-prof.txt`): record it again when the start or the grid changes a lot. Install the
+  release build on an emulator, start it, scroll, open a note, then for the package run
+  `adb shell am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE <pkg>/androidx.profileinstaller.ProfileInstallReceiver` and
+  `adb shell cmd package dump-profiles --dump-classes-and-methods <pkg>`; the lines are in `/data/misc/profman/<pkg>-primary.prof.txt`.
 
 ## 2. Build the Windows app
 

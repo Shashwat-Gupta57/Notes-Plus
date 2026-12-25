@@ -16,7 +16,8 @@ surface; a hidden encrypted media vault underneath, reachable only via a secret 
   coordinate string in the build file.
 - `namespace` / `applicationId` = `org.flexstudios.notes.plus`; minSdk 24, target/compile 36.
 - Java 11 source/target. Annotation processors: Room, Glide. No kapt/ksp.
-- Release build has `isMinifyEnabled = false` and **no signing config**.
+- Release build has `isMinifyEnabled = false` (Drive's JSON is read by reflection) and signs with `D:/User/Data/Notes-Plus-Keystore`, whose password
+  is `NOTES_PLUS_KEY_PASSWORD` in `~/.gradle/gradle.properties`, never here. `app/src/main/baseline-prof.txt` is the startup profile.
 
 ## Architecture
 
@@ -304,6 +305,16 @@ locks across devices", `vault_sync_locks`, off by default, per device): vaults c
 changes one here. The same rules, and `SnapshotSettleTest`'s cases, are in the desktop's `Snapshot`/`VaultMarks`
 and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 
+**Sync speed and state** (22.5, Android): `DriveStore.look` finds the folders and the three lists with their checksums in one
+request; a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
+phone's vault and those checksums, `drive_matched`) ends a sync there when nothing changed; anything new that a restore point carries must be
+in `state()`. Files move `LANES` at a time (shared state under `synchronized (index)`). No restore point is written when it would equal the newest
+(`Snapshot.sameContentAs`); old points are read only once a day, and only when an object may be unused. A refused sign-in is
+`DriveStore.AuthException` at once (it extends IOException in Google's library and used to be retried in silence). `SyncWorker` keeps the reason
+in `drive_problem`, shown in Settings and the gallery; `drive_backup_wanted` outlives a failed run; the keyring has its own queue. Screens draw
+from `CloudSync.known` first and ask Drive after. `SyncLog` (`sync.log`, never item names, locks or accounts) is what to ask for when a
+sync misbehaves. `CloudSyncDeviceTest` runs the whole engine against `StandInDrive` on an emulator (it wipes the vault).
+
 **Vaults kept on one device** (`LocalVaults` on both apps, `localOnly` in `vault-store.js`): a per-device set of vault uuids
 (never the main one). `Snapshot.keepOut` (web `keepOut`, the same `SnapshotSettleTest` cases) leaves them out of what is captured and
 of what a pull brings, and drops their keys from a point's `removed`, so a sync never erases them; uploads, keyring wraps and
@@ -539,7 +550,7 @@ is prompted to download a release that does not exist.
   files are useless on another device, and the database holds lock values.
 - `CloudSync` holds a process-wide lock for every mutating call. A restore started while a long
   backup runs waits ("Waiting for the backup in progress"); that is intended.
-- Release builds still have **no signing config**. If the release key ever changes, updates
+- If the release key ever changes, updates
   fail and users must uninstall, which deletes the Keystore key and with it every local vault
   file. Keep one release keystore, backed up, forever.
 - Google sign-in needs the signing key's SHA-1 registered in the Firebase project

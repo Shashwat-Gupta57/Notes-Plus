@@ -113,6 +113,9 @@ curl -s https://releases.talken.in/android/Notes-Plus-13.0.apk | sha256sum
 
 ## 4. Upload Windows release to R2
 
+**Never upload a changed file to an address already used, even one only you downloaded:** Cloudflare keeps the first copy for
+4 hours, and updates fail their SHA-256 check. Rebuilt after uploading? Use a new folder (`desktop/22.6/…`), as 22.6 did.
+
 Like Android, R2 holds **only one version of Desktop at a time** (the previous version is purged upon new release upload):
 
 ```bash

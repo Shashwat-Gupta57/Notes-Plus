@@ -349,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.6</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.7</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -449,6 +449,10 @@
           <h3 id="editor">The Editor: text files (Windows and Linux)</h3>
           <p>Switch to <strong>Editor</strong> at the top, drop files on it, or open them from your file manager. Each file gets its own tab along the bottom. <strong>Closing Notes+ never loses unsaved text:</strong> your files and what you typed are back at the next start, on that computer only. A dot in a tab's name means it isn't saved to its file yet, and closing that one tab asks first. <kbd>Ctrl</kbd>+<kbd>F</kbd> marks every match, <kbd>Ctrl</kbd>+<kbd>H</kbd> replaces, and <kbd>Ctrl</kbd>+<kbd>L</kbd> goes to a line.</p>
 
+          <h3 id="closing">Closing Notes+ and opening it fast (Windows and Linux)</h3>
+          <p>Close the last window while something is still on its way (notes, hidden notes, their pictures, or changes in the photo vault) and Notes+ <strong>finishes syncing first</strong>. A small popup says what is left and an icon waits by the clock; click it to see the progress, or right-click it for <em>Open Notes+</em> and <em>Quit now</em>. When everything is up, Notes+ closes by itself. With nothing left to sync, it closes straight away.</p>
+          <p><strong>Settings → Startup → Keep Notes+ ready</strong> (off unless you turn it on) leaves it waiting by the clock instead, so the next window opens almost at once and list reminders keep coming. It uses some memory while it waits.</p>
+
           <h3 id="templates">Templates</h3>
           <p><strong>Save as template</strong> in a note's options keeps a text note, list, journal or mind map as a starting point. New notes made <strong>From a template</strong> (in the New sheet) start fresh: ticks cleared, one-off days dropped, repeats on their next day. Your templates are under the <strong>Templates</strong> chip.</p>
 
@@ -509,6 +513,7 @@
               <tr><td>How long a locked note stays open</td><td>Settings → Notes → Locked notes</td><td>Settings → Notes → Locked notes</td><td>Account → Locked notes</td></tr>
               <tr><td>Check for updates</td><td>Settings → Updates and about (also automatic)</td><td>Settings → Updates and about (also automatic)</td><td>Account → Check for updates</td></tr>
               <tr><td>Feedback &amp; rating</td><td>Settings → Updates and about</td><td>Settings → Updates and about</td><td>Account → Send Feedback &amp; Review</td></tr>
+              <tr><td>Keep Notes+ ready</td><td>n/a</td><td>Settings → Startup</td><td>n/a</td></tr>
               <tr><td>Install as an app</td><td>n/a</td><td>n/a</td><td>Account → Install Web App (PWA)</td></tr>
               <tr><td>App logs (for bug reports)</td><td>Settings → Updates and about → App logs</td><td>n/a</td><td>n/a</td></tr>
               <tr><td>Default text editor</td><td>n/a</td><td>Run Setup → Default text editor</td><td>n/a</td></tr>
@@ -643,6 +648,8 @@
           </ol>
           <p>
             It runs when you tap <em>Sync now</em> in the vault's settings, and (if <em>Sync when unlocked</em> / <em>Sync every time Notes+ starts</em> is on) when you open it.
+            On Windows and Linux, leaving the vault also backs up what changed in it, by itself, when Drive is connected. On Android, <em>Back up automatically</em> does so after each change.
+            <strong>On Android (22.7)</strong> a photo not backed up yet has a small cloud on it. If the backup stops, the vault says why, with a button to fix it, and Settings → Sync → <em>Sync log</em> lists what every sync did.
             On Drive it all lives in <code>Notes-plus/Saved-Notes/Cloud/Remote/Backup</code>: <code>objects/</code> (one encrypted file per photo or video), <code>objects_index.json</code>, <code>snapshots/</code> (restore points) and <code>keyring.json</code>.
             Files are encrypted with AES-256-GCM in 256 KB segments (Tink's streaming format), each with its own key derived by HKDF-SHA256.
             Restore points are kept by device: the 3 newest, plus one a day for 30 days.

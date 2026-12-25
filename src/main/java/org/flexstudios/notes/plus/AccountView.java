@@ -95,6 +95,7 @@ final class AccountView extends Screen {
                 !Account.signedIn() ? signInPanel() : Account.uid() == null ? verifyPanel() : accountPanel())));
         if (Account.uid() != null) all.add(new SettingsPane.Category(SYNC, Icons.CLOUD, "tile_blue", this::syncPage));
         all.add(new SettingsPane.Category("Appearance", Icons.PALETTE, "tile_purple", this::appearancePage));
+        all.add(new SettingsPane.Category("Startup", Icons.TIMER, "tile_teal", this::startupPage));
         all.add(new SettingsPane.Category("Notes", Icons.NOTE_TEXT, "tile_green", this::notesPage));
         all.add(new SettingsPane.Category("Updates and about", Icons.INFO, "tile_gray", this::aboutPage));
         root.show(all);
@@ -141,6 +142,14 @@ final class AccountView extends Screen {
     private static String themeLabel() {
         int i = java.util.Arrays.asList(Theme.MODES).indexOf(Theme.mode());
         return Theme.MODE_NAMES[Math.max(0, i)];
+    }
+
+    private List<Node> startupPage() {
+        return List.of(card(VaultSettingsView.row(Icons.TIMER, "tile_teal", "Keep Notes+ ready",
+                        "After you close it, Notes+ waits by the clock and opens at once",
+                        VaultSettingsView.toggle(Background.ready(), on -> Prefs.put(Background.PREF_READY, String.valueOf(on))), null)),
+                VaultSettingsView.footer("It uses some memory while it waits, and list reminders keep coming. Quit it from its icon. "
+                        + "Off: Notes+ still finishes syncing after you close it, then ends."));
     }
 
     /** The whole app's look: Windows' choice, light, dark, or high contrast. */

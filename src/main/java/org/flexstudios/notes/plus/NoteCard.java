@@ -421,9 +421,17 @@ final class NoteCard extends VBox {
         Date date = new Date(millis);
         boolean sameYear = now.get(Calendar.YEAR) == then.get(Calendar.YEAR);
         int days = now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR);
-        if (sameYear && days == 0) return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(date);
+        if (sameYear && days == 0) return format("HH:mm", date);
         if (sameYear && days == 1) return "Yesterday";
-        if (sameYear && days > 1 && days < 7) return new SimpleDateFormat("EEEE", Locale.getDefault()).format(date);
-        return new SimpleDateFormat(sameYear ? "d MMM" : "d MMM yyyy", Locale.getDefault()).format(date);
+        if (sameYear && days > 1 && days < 7) return format("EEEE", date);
+        return format(sameYear ? "d MMM" : "d MMM yyyy", date);
+    }
+
+    private static final java.util.Map<String, SimpleDateFormat> FORMATS = new java.util.HashMap<>();
+
+    /** One format per pattern and time zone: making them cost more than the rest of a card. */
+    private static synchronized String format(String pattern, Date date) {
+        return FORMATS.computeIfAbsent(pattern + java.util.TimeZone.getDefault().getID(),
+                k -> new SimpleDateFormat(pattern, Locale.getDefault())).format(date);
     }
 }

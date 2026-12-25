@@ -63,7 +63,7 @@ def archive(image):
         """Runs the app on the throwaway profile until its window has been up a moment. Nothing goes online."""
         if os.path.exists(started):
             os.remove(started)
-        p = subprocess.Popen([java, *options, '-Xmx1g', '-Dfile.encoding=UTF-8', '-Dnotes.home=' + home, '-Dnotes.emulator=127.0.0.1:1',
+        p = subprocess.Popen([java, *options, '-Xmx1g', '-XX:+UseSerialGC', '-Dfile.encoding=UTF-8', '-Dnotes.home=' + home, '-Dnotes.emulator=127.0.0.1:1',
                               '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=1', '-Dorg.sqlite.lib.path=' + app,
                               '-Dorg.sqlite.lib.name=' + library, '-m', MAIN],
                              cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -95,6 +95,11 @@ def archive(image):
         f.write('{"version":1,"entries":{}}')
     with open(os.path.join(home, 'prefs.json'), 'w') as f:
         json.dump({'lock_setup_done': 'true'}, f)
+
+    # With a file kept open in the Editor: its page's classes are ready too.
+    os.makedirs(os.path.join(home, 'editor'), exist_ok=True)
+    with open(os.path.join(home, 'editor', '0.json'), 'w') as f:
+        json.dump({'at': 1, 'text': 'Some words', 'caret': 0}, f)
 
     classes, log = os.path.join(home, 'classes.lst'), os.path.join(home, 'load.log')
     start(java, '-XX:DumpLoadedClassList=' + classes)

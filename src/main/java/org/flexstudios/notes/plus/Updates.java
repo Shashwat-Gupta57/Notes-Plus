@@ -94,6 +94,7 @@ final class Updates {
      * (a hand-unpacked copy) the installer downloads in the browser.
      */
     static void offer(Release r) {
+        if (NotesApp.stage() == null) return; // No window to ask in: the next check does.
         String size = r.size().isEmpty() ? "" : " (" + r.size() + ")";
         java.nio.file.Path setup = installedSetup();
         Ui.dialog().title("Notes+ " + r.versionName() + " is out")
@@ -126,6 +127,7 @@ final class Updates {
             Ui.toast("Couldn't open Notes+ Setup");
             return;
         }
+        Background.leave(); // What's left to sync goes after the update.
         javafx.stage.Stage stage = NotesApp.stage();
         stage.fireEvent(new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
         stage.close();

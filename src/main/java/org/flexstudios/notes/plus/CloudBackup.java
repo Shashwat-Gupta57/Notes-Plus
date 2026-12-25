@@ -115,6 +115,24 @@ final class CloudBackup {
         // Not revoked at Google: that ends every Notes+ connection of the account, the notes' pictures' too.
         Files.deleteIfExists(VaultCrypto.dir().resolve(ACCOUNT_FILE));
         Prefs.put(PREF_LAST, null);
+        Prefs.put(PREF_STATE, null);
+    }
+
+    /** What the last whole backup carried, as a hash: {@link #changed}. */
+    private static final String PREF_STATE = "vault_drive_state";
+
+    /** Something here differs from what the last backup carried. The vault must be open. */
+    static boolean changed() throws Exception {
+        return !state(Snapshot.capture(VaultStore.get())).equals(Prefs.get(PREF_STATE));
+    }
+
+    /** Everything a backup says of this computer's vaults, but for which one it is and when. */
+    static String state(Snapshot captured) throws Exception {
+        JSONObject all = captured.toJson();
+        all.remove("id");
+        all.remove("createdAt");
+        String text = all + "\n" + new java.util.TreeSet<>(LocalVaults.uuids()) + syncLocks();
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     static long lastBackup() {
@@ -287,6 +305,7 @@ final class CloudBackup {
 
             progress.update(total, total, "Creating a restore point");
             Snapshot snapshot = Snapshot.capture(vault);
+            String state = state(snapshot);
             snapshot.keepOut(LocalVaults.uuids(), Set.of());
             // A restore point names only what is stored, with the hash recorded at upload.
             snapshot.media.removeIf(r -> !index.containsKey(r.fileName));
@@ -319,6 +338,7 @@ final class CloudBackup {
             progress.update(total, total, "Tidying up");
             collectGarbage(s, index, kept, all);
             Prefs.put(PREF_LAST, System.currentTimeMillis());
+            if (failed == 0) Prefs.put(PREF_STATE, state);
             if (failed > 0) throw new IOException(failed + " items couldn't be uploaded this time; the rest are backed up.");
             return new Backup.Result(snapshot.media.size(), stored);
         });
@@ -367,6 +387,7 @@ final class CloudBackup {
     static void syncAfterUnlock() {
         if (syncedThisRun || !connected() || !"true".equals(Prefs.get(PREF_SYNC_ON_START))) return;
         syncedThisRun = true;
+        Vault.working(true); // Left meanwhile, the vault keeps its key until this ends.
         Thread t = new Thread(() -> {
             try {
                 pullThenPush(null, new Backup.Progress() {
@@ -381,6 +402,8 @@ final class CloudBackup {
                 });
             } catch (Exception e) {
                 System.getLogger("CloudBackup").log(System.Logger.Level.WARNING, "Vault sync at start didn't finish", e);
+            } finally {
+                javafx.application.Platform.runLater(() -> Vault.working(false));
             }
         }, "vault-sync-start");
         t.setDaemon(true);

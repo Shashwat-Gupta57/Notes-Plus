@@ -118,6 +118,7 @@ final class Reminders {
     /** Clicking the notification: the window forward, on that list. */
     private static void openLast() {
         if (NotesApp.hiddenSpaceOpen()) return; // Never over one of the private spaces.
+        if (NotesApp.stage() == null) NotesApp.newWindow(); // Notes+ was in the background.
         javafx.stage.Stage stage = NotesApp.stage();
         if (stage != null) {
             stage.setIconified(false);

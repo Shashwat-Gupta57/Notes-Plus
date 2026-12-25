@@ -64,7 +64,7 @@ final class Vault {
         VaultStore.IO.execute(() -> {
             VaultCrypto.wipeShareDir();
             VaultVideo.sweep();
-            if (!CloudBackup.working() && !working) VaultCrypto.removeIncompleteWrites(); // A sync's own download may be one.
+            if (!CloudBackup.working() && jobs == 0) VaultCrypto.removeIncompleteWrites(); // A sync's own download may be one.
         });
         Capture.protect(!screenshotsAllowed());
         CloudBackup.syncAfterUnlock(); // When this computer syncs its vaults at every start.
@@ -74,7 +74,8 @@ final class Vault {
     static void close() {
         openId = -1;
         BackupFlows.vaultClosed();
-        if (working) lockAfter = true;
+        VaultSync.leaving(); // What changed goes up, and the key waits for it.
+        if (jobs > 0) lockAfter = true;
         else VaultCrypto.lock();
         Thumbs.clear();
         VaultStore.IO.execute(() -> {
@@ -89,14 +90,16 @@ final class Vault {
         expectingExternal = true;
     }
 
-    private static volatile boolean working;
+    /** Jobs that need the key. */
+    private static volatile int jobs;
     private static boolean lockAfter;
 
     /** A backup job needs the key: closing the vault shuts its screens at once, and its key goes when the job ends. */
     static void working(boolean on) {
-        working = on;
-        if (!on && lockAfter) VaultCrypto.lock();
+        jobs = Math.max(0, jobs + (on ? 1 : -1));
+        if (jobs > 0 || !lockAfter) return;
         lockAfter = false;
+        VaultCrypto.lock();
     }
 
     private static int busy;

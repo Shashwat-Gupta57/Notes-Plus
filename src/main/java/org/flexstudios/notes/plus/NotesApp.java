@@ -4,6 +4,7 @@ import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -96,6 +97,16 @@ public class NotesApp extends Application {
                 }
             });
             stage.setOnCloseRequest(this::closing);
+            // Closed, or closed by the app itself (a note withdrawn while it was open in its own window).
+            stage.setOnHidden(e -> {
+                WINDOWS.remove(this);
+                Theme.detach(scene);
+                if (active == this) {
+                    active = null;
+                    if (!WINDOWS.isEmpty()) use(WINDOWS.get(WINDOWS.size() - 1));
+                }
+                if (WINDOWS.isEmpty()) Background.lastWindowClosed();
+            });
         }
 
         Screen top() {
@@ -239,10 +250,6 @@ public class NotesApp extends Application {
                 if (Vault.isOpen()) Vault.close();
                 if (ChatSpace.isOpen()) ChatSpace.close();
             }
-            if (WINDOWS.isEmpty()) {
-                NoteSync.stopLive();
-                NoteStore.drain();
-            }
         }
 
         /** A vault or chat screen is in this window (they sit over the notes, never under an editor). */
@@ -337,6 +344,7 @@ public class NotesApp extends Application {
         }
         WINDOWS.add(w);
         use(w);
+        Background.windowOpened();
         push(w, first, false);
         w.stage.show();
         w.stage.toFront();
@@ -407,6 +415,24 @@ public class NotesApp extends Application {
     @Override
     public void start(Stage stage) {
         app = this;
+        Platform.setImplicitExit(false); // Background says when.
+        Win main = new Win(stage);
+        WINDOWS.add(main);
+        use(main);
+        // The window at once, then what's in it: together they'd show nothing for twice as long.
+        stage.getScene().addPostLayoutPulseListener(new Runnable() {
+            @Override
+            public void run() {
+                stage.getScene().removePostLayoutPulseListener(this);
+                Platform.runLater(() -> fill(main));
+            }
+        });
+        stage.show();
+    }
+
+    private void fill(Win main) {
+        Instance.listen(NotesApp::openFile, NotesApp::newWindow);
+        if (WINDOWS.isEmpty()) return; // Closed already.
         for (String face : new String[]{"Regular", "Medium", "Bold", "Light", "Italic", "BoldItalic"}) {
             try (InputStream in = NotesApp.class.getResourceAsStream("fonts/Roboto-" + face + ".ttf")) {
                 if (in != null) Font.loadFont(in, 14);
@@ -414,9 +440,6 @@ public class NotesApp extends Application {
                 // Falls back to the system font.
             }
         }
-        Win main = new Win(stage);
-        WINDOWS.add(main);
-        use(main);
         NoteStore.get().observe(NotesApp::refreshTabs);
 
         NoteStore.write(NoteStore::sweepTombstones);
@@ -434,7 +457,6 @@ public class NotesApp extends Application {
         open(new MainView());
         // The first run asks for the app's lock, as the phone does.
         if (!Vault.isSetupDone()) open(new SetupLockView());
-        stage.show();
         Updates.checkSoon();
         // The files and unsaved text the Editor had open, in tabs behind the notes.
         if (Vault.isSetupDone()) {
@@ -450,13 +472,12 @@ public class NotesApp extends Application {
             java.nio.file.Path p = java.nio.file.Path.of(arg);
             if (TextEditorView.openable(p)) openFile(p);
         }
-        Instance.listen(NotesApp::openFile, NotesApp::newWindow);
         FileLinks.syncLater();
     }
 
     /** The current window's stage (for file choosers and the like). */
     static Stage stage() {
-        return active.stage;
+        return active == null ? null : active.stage;
     }
 
     /**
@@ -464,9 +485,9 @@ public class NotesApp extends Application {
      * every window, the file gets a new window, so no note is closed to make room for it.
      */
     static void openFile(java.nio.file.Path file) {
-        if (app == null || active == null) return;
+        if (app == null) return;
         if (!Vault.isSetupDone()) return; // The first run's lock comes first.
-        Win target = active.top() instanceof MainView ? active : null;
+        Win target = active != null && active.top() instanceof MainView ? active : null;
         for (int i = WINDOWS.size() - 1; target == null && i >= 0; i--) {
             if (WINDOWS.get(i).top() instanceof MainView) target = WINDOWS.get(i);
         }

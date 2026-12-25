@@ -61,6 +61,11 @@ final class HiddenNotes {
         return p.has(uuid) ? (Boolean) p.optBoolean(uuid) : null;
     }
 
+    /** Choices the account hasn't heard of yet. */
+    static synchronized java.util.Set<String> waiting() {
+        return new HashSet<>(read().keySet());
+    }
+
     /** The account has it, unless it was changed again meanwhile. */
     static synchronized void sent(String uuid, boolean hidden) {
         JSONObject p = read();

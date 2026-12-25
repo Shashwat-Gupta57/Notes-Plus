@@ -51,6 +51,10 @@ final class Account {
         OBSERVERS.add(r);
     }
 
+    static void unobserve(Runnable r) {
+        OBSERVERS.remove(r);
+    }
+
     private static void changed() {
         Platform.runLater(() -> OBSERVERS.forEach(Runnable::run));
     }

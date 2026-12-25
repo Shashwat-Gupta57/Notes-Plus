@@ -42,6 +42,7 @@ final class Capture {
 
     /** The app's main window: this process's visible window with the stage's title. */
     private static WinDef.HWND ownWindow() {
+        if (NotesApp.stage() == null) return null;
         String title = NotesApp.stage().getTitle();
         int pid = (int) ProcessHandle.current().pid();
         WinDef.HWND[] found = new WinDef.HWND[1];

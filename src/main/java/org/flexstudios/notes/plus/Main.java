@@ -15,6 +15,10 @@ public class Main {
             AppLog.info("[INSTANCE] Handoff sent to running instance. Exiting secondary process.");
             return;
         }
+        // Ready while the window's graphics start up: the notes' database, the vault's encryption.
+        NoteStore.IO.execute(NoteStore::get);
+        NoteStore.IO.execute(Vault::isSetupDone);
         Application.launch(NotesApp.class, args);
+        System.exit(0); // The tray's thread would hold the process for a while.
     }
 }

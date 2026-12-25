@@ -6,7 +6,7 @@
 
     <groupId>org.flexstudios.notes.plus</groupId>
     <artifactId>Notes-Plus-Desktop</artifactId>
-    <version>22.6</version>
+    <version>22.7</version>
     <name>Notes+</name>
 
     <properties>
@@ -94,6 +94,12 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
+                <configuration>
+                    <compilerArgs>
+                        <!-- Joined text as plain code: built at run time instead, it cost every start some 150 small classes. -->
+                        <arg>-XDstringConcat=inline</arg>
+                    </compilerArgs>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

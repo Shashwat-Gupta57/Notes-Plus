@@ -173,6 +173,11 @@ final class Theme {
         return "-np-" + name.replace('_', '-');
     }
 
+    /** The scene's window is gone. */
+    static void detach(Scene scene) {
+        SCENES.remove(scene);
+    }
+
     /** Hooks a scene to the system's light/dark setting, now and whenever it changes. */
     static void attach(Scene scene) {
         if (SCENES.isEmpty()) {

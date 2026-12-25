@@ -59,6 +59,11 @@ final class BackupFlows {
 
     private static Running running;
 
+    /** One is under way. */
+    static boolean busy() {
+        return running != null;
+    }
+
     /** One job: its dialog, or, once sent to the background, its label in the corner. */
     private static final class Running {
         private final String title;

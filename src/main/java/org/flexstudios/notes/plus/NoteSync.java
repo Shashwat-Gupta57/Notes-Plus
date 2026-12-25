@@ -164,6 +164,20 @@ final class NoteSync {
         Prefs.put(PREF_DRIVE_ERROR, null);
     }
 
+    /** Notes with something this computer still has to send: an edit, a deletion, being hidden, a file. */
+    static int waiting(NoteStore store) {
+        String uid = Account.uid();
+        if (uid == null) return 0;
+        Set<String> notes = HiddenNotes.waiting();
+        for (NoteEntity n : store.dirtyNotes(uid)) notes.add(n.getUuid());
+        if (Account.drive() != null && driveError() == null) {
+            for (NoteEntity n : store.notesOf(uid)) {
+                if (!n.isDeleted() && !n.isReceived() && filesWaiting(n)) notes.add(n.getUuid());
+            }
+        }
+        return notes.size();
+    }
+
     static long lastSynced(String uid) {
         return Prefs.getLong(PREF_LAST_SYNC + uid);
     }

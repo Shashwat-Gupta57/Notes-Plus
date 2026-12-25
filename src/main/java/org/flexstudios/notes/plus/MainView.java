@@ -172,9 +172,11 @@ final class MainView extends Screen {
         setUpSecretGesture();
 
         NoteStore.get().observe(reloader);
-        Account.observe(this::showToolbar);
-        reload();
+        Account.observe(toolbarChanged);
+        // The notes are read when it's shown (onResume): reading them here too built every card twice.
     }
+
+    private final Runnable toolbarChanged = this::showToolbar;
 
     /** Every write, from any window or from sync, reaches every grid at once. */
     private final Runnable reloader = this::reload;
@@ -187,6 +189,7 @@ final class MainView extends Screen {
     @Override
     void onDestroy() {
         NoteStore.get().unobserve(reloader);
+        Account.unobserve(toolbarChanged);
         if (editor != null) editor.close(false);
     }
 
@@ -879,6 +882,10 @@ final class MainView extends Screen {
                 showNoteOptions(note);
             }
         };
+        // The first time, what the window can show; the rest once that's on screen.
+        boolean more = !filled && shown.size() > FIRST_CARDS;
+        if (more) shown = shown.subList(0, FIRST_CARDS);
+        filled = true;
         for (NoteEntity n : shown) {
             NoteCard card = found ? null : cards.get(n.getId());
             if (card == null || !card.note.sameContentAs(n)) card = new NoteCard(n, listener);
@@ -889,6 +896,7 @@ final class MainView extends Screen {
         cards.clear();
         cards.putAll(next);
         grid.getChildren().setAll(nodes);
+        if (more) afterShown(this::applyFilter);
 
         emptyState.setVisible(nodes.isEmpty());
         emptyText.setText(!q.isEmpty() ? "Nothing matches “" + query + "”"
@@ -901,6 +909,31 @@ final class MainView extends Screen {
                 : folder != null ? "Nothing in “" + folder + "” yet. Move notes here from their options (right-click)."
                 : filterType != null ? "No " + NoteData.kind(filterType).plural().toLowerCase(Locale.getDefault()) + " yet"
                 : "No notes yet. Click New to start.");
+    }
+
+    private static final int FIRST_CARDS = 24;
+    private boolean filled;
+
+    /** Runs {@code next} when what's in the grid now has been drawn. */
+    private void afterShown(Runnable next) {
+        javafx.scene.Scene scene = root.getScene();
+        if (scene == null) {
+            Platform.runLater(next);
+            return;
+        }
+        int[] pulses = {0};
+        scene.addPostLayoutPulseListener(new Runnable() {
+            @Override
+            public void run() {
+                if (++pulses[0] < 2) {
+                    Platform.requestNextPulse(); // The first lays them out; by the second they're drawn.
+                    return;
+                }
+                scene.removePostLayoutPulseListener(this);
+                Platform.runLater(next);
+            }
+        });
+        Platform.requestNextPulse();
     }
 
     // ========================================================= secret gesture

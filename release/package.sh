@@ -43,7 +43,7 @@ echo "== App image"
   --module notes.plus/org.flexstudios.notes.plus.Main \
   --add-modules notes.plus,java.base,java.desktop,java.sql,java.net.http,java.logging,java.naming,java.xml,java.management,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.httpserver \
   --jlink-options "--strip-debug --no-man-pages --no-header-files --compress=zip-0" \
-  --java-options "-Xmx1g -Dfile.encoding=UTF-8" \
+  --java-options "-Xmx1g -XX:+UseSerialGC -Dfile.encoding=UTF-8" \
   --add-launcher "Notes+ Setup=release/setup.properties" \
   --add-launcher "unins=release/unins.properties" \
   --dest "$OUT"

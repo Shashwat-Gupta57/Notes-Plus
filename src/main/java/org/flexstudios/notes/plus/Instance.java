@@ -50,10 +50,21 @@ final class Instance {
         }
     }
 
+    private static ServerSocket server;
+
+    /** Ending: a start from now on is a new Notes+. */
+    static void stop() {
+        try {
+            if (server != null) server.close();
+        } catch (IOException ignored) {
+            // Closed with the process, then.
+        }
+    }
+
     /** Listens for later starts; {@code open} (a file) and {@code another} (none) run on the FX thread. */
     static void listen(Consumer<Path> open, Runnable another) {
         try {
-            ServerSocket server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
+            ServerSocket server = Instance.server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
             byte[] raw = new byte[16];
             new SecureRandom().nextBytes(raw);
             String token = HexFormat.of().formatHex(raw);

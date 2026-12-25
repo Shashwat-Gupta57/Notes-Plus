@@ -6,25 +6,25 @@
   "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.4.apk",
   "sha256": "d981062e49d6726275975dcb4352eb69df1b5167ea8cc96b53bbaab8a0cd1978",
   "desktop": {
-    "versionName": "22.4",
-    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.4.exe",
-    "sha256": "8e3225e16990f87f35b10b00e8ea8544c2498d56221b674489d215efbb35bed9",
-    "size": "78 MB",
-    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.4.zip",
-    "zipSha256": "b3543ec486a3a4795ba4464de67bd1da174750d19090ad3be787cc48f548bef2",
-    "changelog": "Notes+ 22.4 for Windows: settings in a sidebar, a switch for each vault that syncs, \"Do in background\" for syncs and backups, and pictures in notes that sync more reliably."
+    "versionName": "22.5",
+    "url": "https://releases.talken.in/desktop/Notes-Plus-Setup-22.5.exe",
+    "sha256": "79642ab3431acc08ace104ad7127cb4522ca030d6b8199b09f8b325e826659c4",
+    "size": "71 MB",
+    "zip": "https://releases.talken.in/desktop/Notes-Plus-Windows-22.5.zip",
+    "zipSha256": "f2c15a2e0711e6169597704303f31280aac6ba48d1a7bb5e5781b1b59562363b",
+    "changelog": "Notes+ 22.5 for Windows: opens faster, with about a fifth less waiting, and a smaller download."
   },
   "linux": {
-    "versionName": "22.4",
+    "versionName": "22.5",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/notes-plus_22.4_amd64.deb",
-    "debSha256": "aeb3685aa3b1c4df4e045808bfe4a024b107a246ff96c7b7fbacafb0b70dcf61",
-    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.4-x86_64.AppImage",
-    "appImageSha256": "c62723da58deb5f38ea9c5d66bd92b58bc5ab6178b96958f353d2f1039563e0c",
-    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.4.tar.gz",
-    "tarGzSha256": "f880e59667bc4337d6fd6fea33cf0412b2422d4c560d71a04d042ee393974905",
-    "size": "75 MB",
-    "changelog": "Notes+ 22.4 for Linux: settings in a sidebar, a switch for each vault that syncs, \"Do in background\" for syncs and backups, and pictures in notes that sync more reliably."
+    "deb": "https://releases.talken.in/linux/notes-plus_22.5_amd64.deb",
+    "debSha256": "f4722d042fca7e0a7979252f503f43ff967ed3254634d2623e7b1ad2d7a8b707",
+    "appImage": "https://releases.talken.in/linux/Notes-Plus-22.5-x86_64.AppImage",
+    "appImageSha256": "b00e993de70d23377e26861d2711fff275020fa1e295a199c69f2923742b7661",
+    "tarGz": "https://releases.talken.in/linux/Notes-Plus-Linux-22.5.tar.gz",
+    "tarGzSha256": "dab9a7ff32a15848b174de91c8d71e60aebd39902be2fb9a0588ce37d84d8b3f",
+    "size": "67 MB",
+    "changelog": "Notes+ 22.5 for Linux: opens faster, and a smaller download."
   },
   "web": {
     "versionName": "22.4",

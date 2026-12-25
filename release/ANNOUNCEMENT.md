@@ -1,8 +1,17 @@
-## Notes+ for Windows and Linux 22.5
+## Notes+ for Windows and Linux 22.6
 
 Works with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.5
+### New in 22.6: a better Editor
+- **Every file has its own tab**, in the bar along the bottom. Opening a file no longer replaces the one you had.
+- **Unsaved text is kept.** Close Notes+ and your files and unsaved words are back next time, without a question. Closing a single tab still asks.
+- **A calmer page:** edge to edge, easier letters and spacing, a soft selection, and scrolling that glides.
+- **Find marks every match**, and Replace all keeps your place and undoes in one step.
+- **Long files** type as smoothly as short ones.
+- **Saving keeps your place**, and asks first if something else changed the file meanwhile.
+- **Ctrl+B, I and U** put Markdown marks only in `.md` files now.
+
+### From 22.5
 - **Opens faster:** about a fifth less waiting from click to window, measured on Windows. What Java used to prepare at every start now comes ready with the app, and it uses nothing while Notes+ is closed.
 - **A smaller download**, though it takes more room once installed.
 
@@ -53,5 +62,5 @@ Works with Notes+ 22.4 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.5.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.5_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-22.6.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_22.6_amd64.deb`, or make the AppImage executable and run it.

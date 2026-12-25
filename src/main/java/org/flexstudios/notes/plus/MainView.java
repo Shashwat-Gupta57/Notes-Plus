@@ -78,7 +78,30 @@ final class MainView extends Screen {
     private final StackPane notesBar = new StackPane(), editorBar = new StackPane();
     private ModeSwitch modes;
 
+    /** The notes haven't been needed yet: a tab opened on a file reads them the first time they're shown. */
+    private boolean asleep;
+
+    /** A tab on an empty Editor page. */
+    static MainView editor() {
+        MainView m = new MainView(true);
+        m.modes.select(1);
+        return m;
+    }
+
+    /** A tab on what the Editor kept, or null when there's nothing left of it. */
+    static MainView editor(EditorDrafts.Draft kept) {
+        MainView m = editor();
+        if (m.editor.restore(kept)) return m;
+        m.onDestroy();
+        return null;
+    }
+
     MainView() {
+        this(false);
+    }
+
+    private MainView(boolean asleep) {
+        this.asleep = asleep;
         root.setStyle("-fx-background-color: " + Theme.ref("gallery_background") + ";");
 
         // Toolbar: the title, or the search field while searching.
@@ -164,6 +187,7 @@ final class MainView extends Screen {
     @Override
     void onDestroy() {
         NoteStore.get().unobserve(reloader);
+        if (editor != null) editor.close(false);
     }
 
     /**
@@ -172,7 +196,9 @@ final class MainView extends Screen {
      */
     @Override
     void onResume() {
-        Platform.runLater(grid::requestFocus);
+        if (editorShown) editor.focus();
+        else Platform.runLater(grid::requestFocus);
+        if (asleep) return;
         NoteStore.load(this::read, notes -> {
             setNotes(notes);
             cards.clear();
@@ -206,13 +232,22 @@ final class MainView extends Screen {
 
     // ============================================================ notes | editor
 
-    /** Shows the Editor tab, opening {@code file} in it when given. */
+    /** Shows the Editor, opening {@code file} in it when given. */
     void showEditor(java.nio.file.Path file) {
         modes.select(1);
         if (file != null) editor.openPath(file);
     }
 
-    /** The Editor's unsaved text, before the window closes: true when it may close now. */
+    /** The Editor when it's what this tab shows, else null. */
+    TextEditorView shownEditor() {
+        return editorShown ? editor : null;
+    }
+
+    boolean holds(java.nio.file.Path file) {
+        return editor != null && editor.holds(file);
+    }
+
+    /** The Editor's unsaved text, before its tab closes: true when it may close now. */
     boolean mayClose(Runnable closeAgain) {
         if (editor == null || !editor.dirty()) return true;
         modes.select(1);
@@ -221,6 +256,11 @@ final class MainView extends Screen {
             closeAgain.run();
         });
         return false;
+    }
+
+    /** The tab closes for good: its file isn't back at the next start. */
+    void forgetEditor() {
+        if (editor != null) editor.close(true);
     }
 
     private void showMode(int mode) {
@@ -236,7 +276,12 @@ final class MainView extends Screen {
             root.setTop(notesTop);
             root.setCenter(notesArea);
             Platform.runLater(grid::requestFocus);
+            if (asleep) {
+                asleep = false;
+                reload();
+            }
         }
+        NotesApp.refreshTabs();
     }
 
     /**
@@ -274,7 +319,7 @@ final class MainView extends Screen {
             pill.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
             StackPane.setAlignment(pill, Pos.CENTER);
             pill.layoutBoundsProperty().addListener((o, a, b) -> place(false));
-            for (Label l : labels) l.widthProperty().addListener((o, a, b) -> place(false));
+            for (Label l : labels) l.boundsInParentProperty().addListener((o, a, b) -> place(false)); // Its place comes after its width.
             Platform.runLater(() -> place(false));
             paint();
         }
@@ -597,6 +642,7 @@ final class MainView extends Screen {
     // ================================================================ content
 
     private void reload() {
+        if (asleep) return;
         NoteStore.load(this::read, notes -> {
             setNotes(notes);
             buildChips();

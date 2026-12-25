@@ -1011,32 +1011,6 @@ final class Ui {
         return null;
     }
 
-    /**
-     * Left and Right move one character back or forward in the text, as Notepad does. JavaFX
-     * moves the caret by what's on screen instead, and with right-to-left letters or direction
-     * marks in a text it gets stuck or jumps between line ends. Ctrl (word) moves stay its own.
-     */
-    static void logicalArrows(javafx.scene.control.TextInputControl area) {
-        area.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-            if (e.isShortcutDown() || e.isAltDown() || e.isMetaDown()) return;
-            boolean left = e.getCode() == javafx.scene.input.KeyCode.LEFT, right = e.getCode() == javafx.scene.input.KeyCode.RIGHT;
-            if (!left && !right) return;
-            e.consume();
-            if (e.isShiftDown()) {
-                if (left) area.selectBackward();
-                else area.selectForward();
-            } else if (area.getSelection().getLength() > 0) {
-                int to = left ? area.getSelection().getStart() : area.getSelection().getEnd();
-                area.deselect();
-                area.positionCaret(to);
-            } else if (left) {
-                area.backward();
-            } else {
-                area.forward();
-            }
-        });
-    }
-
     /** Keeps the caret of a growing TextArea inside the page's scroll viewport while typing. */
     static void followCaret(TextArea area, ScrollPane scroll) {
         area.caretPositionProperty().addListener((o, a, b) -> javafx.application.Platform.runLater(() -> {

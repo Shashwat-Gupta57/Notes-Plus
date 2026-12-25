@@ -156,6 +156,11 @@ public class NotesApp extends Application {
             show(tab);
         }
 
+        /** Another tab like this one: an empty page beside a file, else the notes. */
+        void another() {
+            addTab(top() instanceof MainView m && m.shownEditor() != null ? MainView.editor() : new MainView());
+        }
+
         /** Closes tab {@code i}: its screens are left, as closing a window leaves them. The last tab closes the window. */
         void closeTab(int i) {
             if (i < 0 || i >= tabs.size()) return;
@@ -168,6 +173,7 @@ public class NotesApp extends Application {
             if (tab.peekLast() instanceof MainView m && !m.mayClose(() -> closeTab(tabs.indexOf(tab)))) return;
             Deque<Screen> next = tab == stack ? tabs.get(i == 0 ? 1 : i - 1) : stack;
             tabs.remove(i);
+            if (tab.peekLast() instanceof MainView m) m.forgetEditor();
             if (tab == stack) Ui.closeSnack(false);
             for (Screen s : tab) {
                 s.onPause();
@@ -205,15 +211,18 @@ public class NotesApp extends Application {
          * new note is thrown away. The last window also lets the writes land before the end.
          */
         private void closing(WindowEvent e) {
-            // Unsaved text in the Editor: ask first; closing again after the answer.
+            // The last window: what the Editor has open is kept for the next start. Otherwise unsaved text
+            // asks first; closing again after the answer.
+            boolean kept = WINDOWS.size() == 1 && TextEditorView.keepAll();
             for (Deque<Screen> t : tabs) {
-                if (t.peekLast() instanceof MainView m
+                if (!kept && t.peekLast() instanceof MainView m
                         && !m.mayClose(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)))) {
                     e.consume();
                     if (t != stack) select(tabs.indexOf(t)); // The one that asked.
                     return;
                 }
             }
+            if (!kept) for (Deque<Screen> t : tabs) if (t.peekLast() instanceof MainView m) m.forgetEditor();
             Ui.closeSnack(false);
             boolean hidden = holdsHiddenSpace();
             for (Screen s : all()) {
@@ -260,7 +269,7 @@ public class NotesApp extends Application {
             // Tabs: Ctrl+T another, Ctrl+Tab the next, Ctrl+Shift+Tab the one before.
             if (e.isShortcutDown() && e.getCode() == KeyCode.T && !e.isShiftDown() && !holdsHiddenSpace()) {
                 e.consume();
-                addTab(new MainView());
+                another();
                 return;
             }
             if (e.isControlDown() && e.getCode() == KeyCode.TAB && tabbed()) {
@@ -391,6 +400,7 @@ public class NotesApp extends Application {
 
     @Override
     public void stop() {
+        TextEditorView.keepAll(); // Quit with windows still open (an update): the same as closing them.
         Reminders.stop();
     }
 
@@ -426,6 +436,15 @@ public class NotesApp extends Application {
         if (!Vault.isSetupDone()) open(new SetupLockView());
         stage.show();
         Updates.checkSoon();
+        // The files and unsaved text the Editor had open, in tabs behind the notes.
+        if (Vault.isSetupDone()) {
+            for (EditorDrafts.Draft d : EditorDrafts.all()) {
+                MainView m = MainView.editor(d);
+                if (m != null) main.tabs.add(new ArrayDeque<>(List.of(m)));
+                else EditorDrafts.drop(d.id());
+            }
+            main.bar.refresh();
+        }
         // A text file double-clicked in Explorer (or "Open with Notes+").
         for (String arg : getParameters().getRaw()) {
             java.nio.file.Path p = java.nio.file.Path.of(arg);
@@ -459,7 +478,29 @@ public class NotesApp extends Application {
         s.requestFocus();
         use(target);
         if (NoteExport.isExport(file)) NoteExport.importFile(file); // An exported note comes back as a note.
-        else target.home().showEditor(file);
+        else openInEditor(file);
+    }
+
+    /** Shows {@code file} in the Editor: its own tab if it's open, an empty Editor page if that's showing, else a new tab. */
+    static void openInEditor(java.nio.file.Path file) {
+        for (Win w : WINDOWS) {
+            for (Deque<Screen> t : w.tabs) {
+                if (t.size() != 1 || w.holdsHiddenSpace() || !(t.peek() instanceof MainView m) || !m.holds(file)) continue;
+                w.select(w.tabs.indexOf(t));
+                m.showEditor(null);
+                w.stage.toFront();
+                w.stage.requestFocus();
+                return;
+            }
+        }
+        TextEditorView here = active.top() instanceof MainView m ? m.shownEditor() : null;
+        if (here == null || !here.pristine()) {
+            MainView tab = MainView.editor();
+            active.addTab(tab);
+            tab.showEditor(file);
+        } else {
+            here.openPath(file);
+        }
     }
 
     /** The screen on top of the current window, or null. */

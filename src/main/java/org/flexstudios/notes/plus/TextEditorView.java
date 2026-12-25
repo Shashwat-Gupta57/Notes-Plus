@@ -1,36 +1,53 @@
 package org.flexstudios.notes.plus;
 
+import javafx.animation.AnimationTimer;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
+import org.fxmisc.flowless.VirtualizedScrollPane;
+import org.fxmisc.richtext.CodeArea;
+import org.fxmisc.richtext.LineNumberFactory;
+import org.fxmisc.richtext.model.StyleSpansBuilder;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.Future;
 
 /**
  * The Editor tab: Notepad in Notes+ clothes. New, open, save, save as, find and replace,
  * word wrap and zoom, with the line, column and file form in a status bar. Files keep their
  * charset, BOM and line endings.
+ *
+ * One of these is one file: each has a tab of its own along the window's bottom edge ({@link TabBar}).
+ * What's open, unsaved words included, is kept ({@link EditorDrafts}) and back at the next start, so closing
+ * Notes+ never asks; closing one tab still does.
  *
  * "Save to notes" turns the file into a text note linked to it ({@link FileLinks}): from then
  * on the note can have a colour, pictures and a lock, sync to the phone, and every change on
@@ -40,8 +57,8 @@ import java.util.Locale;
 final class TextEditorView {
 
     private final BorderPane root = new BorderPane();
-    private final TextArea area = new TextArea();
-    private final LineNumbers lines = new LineNumbers(area);
+    /** Only the lines on screen are laid out, so a long file types like a short one. */
+    private final CodeArea area = new CodeArea();
     private final StackPane page = new StackPane();
     private final Label fileName = new Label("Untitled");
     private final Label filePath = new Label();
@@ -49,8 +66,6 @@ final class TextEditorView {
     private final Label status = new Label();
     private final Button notesButton = new Button();
     private final StackPane center = new StackPane();
-    private final VBox renderedBox = new VBox();
-    private boolean isRendered = false;
     private final VBox findBar = new VBox(6);
     private final TextField findField = new TextField(), replaceField = new TextField();
     private final Label findCount = new Label();
@@ -58,9 +73,22 @@ final class TextEditorView {
     private Path file;
     private FileLinks.Text form;
     private String savedText = "";
-    private boolean wrap = true;
-    private double zoom = 1;
-    private boolean loading;
+    private boolean wrap = !"false".equals(Prefs.get("editor_wrap"));
+    private double zoom = readZoom();
+    private boolean loading, shownDirty, marked;
+
+    /** Every file open in any tab of any window. */
+    private static final List<TextEditorView> OPEN = new ArrayList<>();
+    private static final double SIZE = 16;
+    private static final String FONT = List.of("Consolas", "DejaVu Sans Mono", "Liberation Mono").stream()
+            .filter(f -> Font.font(f, 12).getFamily().equals(f)).findFirst().orElse("monospace");
+    /** Its name among the {@link EditorDrafts}, and when it was opened (their order). */
+    private String draftId = UUID.randomUUID().toString();
+    private long openedAt = System.currentTimeMillis();
+    /** The hash of the file as last read or written here: another there means it changed elsewhere. */
+    private String base;
+    private final PauseTransition keepSoon = new PauseTransition(Duration.seconds(1.5));
+    private final PauseTransition markSoon = new PauseTransition(Duration.millis(150));
 
     TextEditorView() {
         root.getStyleClass().add("text-editor");
@@ -71,6 +99,7 @@ final class TextEditorView {
         filePath.setStyle("-fx-font-size: 12px;");
         dirtyDot.setStyle("-fx-text-fill: " + Theme.ref("brand_yellow") + "; -fx-font-size: 12px;");
         dirtyDot.setVisible(false);
+        Ui.tooltip(dirtyDot, "Not saved");
         HBox nameRow = new HBox(8, fileName, dirtyDot);
         nameRow.setAlignment(Pos.CENTER_LEFT);
         VBox names = new VBox(1, nameRow, filePath);
@@ -80,6 +109,7 @@ final class TextEditorView {
 
         notesButton.getStyleClass().setAll("filled-button", "small");
         notesButton.setOnAction(e -> notesAction());
+        notesButton.setMinWidth(Button.USE_PREF_SIZE);
 
         Button more = Ui.iconButton(Icons.MORE, "text_primary", "More", () -> {});
         more.setOnAction(e -> moreMenu(more));
@@ -91,44 +121,34 @@ final class TextEditorView {
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("editor-bar");
 
-        HBox formatBar = createFormatBar();
-        VBox topHeader = new VBox(bar, formatBar);
-        root.setTop(topHeader);
-
         // ---------------------------------------------------------------- page
         area.getStyleClass().add("editor-area");
-        area.setWrapText(true);
-        Ui.logicalArrows(area);
-        area.textProperty().addListener((o, a, b) -> {
-            if (!loading) showDirty();
-            updateStatus();
+        area.setWrapText(wrap);
+        area.setUseInitialStyleForInsertion(true); // Typing beside a found word isn't marked with it.
+        area.setParagraphGraphicFactory(LineNumberFactory.get(area));
+        area.setContextMenu(menu());
+        applySize();
+        area.plainTextChanges().subscribe(c -> {
+            if (loading) return;
+            showDirty();
+            keepSoon.playFromStart();
+            if (findBar.isVisible()) markSoon.playFromStart();
         });
+        keepSoon.setOnFinished(e -> keep());
+        markSoon.setOnFinished(e -> markMatches());
         area.caretPositionProperty().addListener((o, a, b) -> updateStatus());
         area.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.isShortcutDown()) {
-                if (e.getCode() == KeyCode.B) {
-                    e.consume();
-                    wrapSelection("**", "**");
-                } else if (e.getCode() == KeyCode.I) {
-                    e.consume();
-                    wrapSelection("*", "*");
-                } else if (e.getCode() == KeyCode.U) {
-                    e.consume();
-                    wrapSelection("<u>", "</u>");
-                } else if (e.getCode() == KeyCode.X && e.isShiftDown()) {
-                    e.consume();
-                    wrapSelection("~~", "~~");
-                }
-            }
+            // Markdown's marks, in a Markdown file only: anywhere else they'd just be stray signs.
+            if (!e.isShortcutDown() || file == null || !file.toString().toLowerCase(Locale.ROOT).endsWith(".md")) return;
+            if (e.getCode() == KeyCode.B) wrapSelection("**", "**");
+            else if (e.getCode() == KeyCode.I) wrapSelection("*", "*");
+            else if (e.getCode() == KeyCode.U) wrapSelection("<u>", "</u>");
+            else if (e.getCode() == KeyCode.X && e.isShiftDown()) wrapSelection("~~", "~~");
+            else return;
+            e.consume();
         });
-        area.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
-            if (e.isShortcutDown()) {
-                e.consume();
-                zoom(e.getDeltaY() > 0 ? 0.1 : -0.1);
-            }
-        });
-        HBox.setHgrow(area, Priority.ALWAYS);
-        page.getChildren().setAll(new HBox(lines, area));
+        area.addEventFilter(ScrollEvent.SCROLL, this::scrolled);
+        page.getChildren().setAll(new VirtualizedScrollPane<>(area));
         page.getStyleClass().add("editor-page");
         center.getChildren().setAll(page);
         // Drop a file on the page to open it.
@@ -137,7 +157,7 @@ final class TextEditorView {
         });
         center.setOnDragDropped(e -> {
             List<File> files = e.getDragboard().getFiles();
-            if (!files.isEmpty()) confirmLeave(() -> load(files.get(0).toPath()));
+            for (File f : files) if (f.isFile()) Platform.runLater(() -> NotesApp.openInEditor(f.toPath()));
             e.setDropCompleted(true);
         });
 
@@ -148,7 +168,7 @@ final class TextEditorView {
             f.getStyleClass().setAll("text-input", "text-field", "search-field");
             HBox.setHgrow(f, Priority.ALWAYS);
         }
-        findField.textProperty().addListener((o, a, b) -> countMatches());
+        findField.textProperty().addListener((o, a, b) -> markSoon.playFromStart());
         findField.setOnAction(e -> find(true));
         findCount.getStyleClass().add("secondary");
         findCount.setMinWidth(70);
@@ -174,8 +194,92 @@ final class TextEditorView {
         root.setCenter(center);
         root.setBottom(statusBar);
 
-        FileLinks.onFileWritten = this::fileRewritten;
+        FileLinks.onFileWritten = p -> List.copyOf(OPEN).forEach(v -> v.fileRewritten(p));
+        OPEN.add(this);
         newDocument();
+    }
+
+    private static double readZoom() {
+        try {
+            return Math.max(0.5, Math.min(3, Double.parseDouble(Prefs.get("editor_zoom"))));
+        } catch (Exception e) {
+            return 1;
+        }
+    }
+
+    // ================================================================== kept
+
+    /** Nothing in it yet: a file opens here rather than in another tab. */
+    boolean pristine() {
+        return file == null && area.getLength() == 0;
+    }
+
+    boolean holds(Path path) {
+        return file != null && same(file, path);
+    }
+
+    private static boolean same(Path a, Path b) {
+        return a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
+    }
+
+    /** Its tab's name; a dot before it while there's something unsaved. */
+    String tabName() {
+        return (shownDirty ? "\u2022 " : "") + displayName();
+    }
+
+    private Future<Boolean> keep() {
+        keepSoon.stop();
+        if (pristine()) return EditorDrafts.drop(draftId);
+        return EditorDrafts.keep(new EditorDrafts.Draft(draftId, openedAt, file == null ? null : file.toString(),
+                dirty() ? area.getText() : null, base, area.getCaretPosition()));
+    }
+
+    /** Everything open, written now (Notes+ is closing). False when some of it couldn't be. */
+    static boolean keepAll() {
+        List<Future<Boolean>> writes = new ArrayList<>();
+        for (TextEditorView v : OPEN) if (!v.pristine()) writes.add(v.keep());
+        boolean all = true;
+        for (Future<Boolean> w : writes) {
+            try {
+                all &= w.get();
+            } catch (Exception e) {
+                all = false;
+            }
+        }
+        return all;
+    }
+
+    /** Its tab is gone; {@code forget} also what was kept of it. */
+    void close(boolean forget) {
+        keepSoon.stop();
+        glide.stop();
+        OPEN.remove(this);
+        if (forget) EditorDrafts.drop(draftId);
+    }
+
+    /** Puts back what was open; false when there's nothing left of it (its file went, with nothing unsaved). */
+    boolean restore(EditorDrafts.Draft d) {
+        draftId = d.id();
+        openedAt = d.at();
+        Path path = d.path() == null ? null : Path.of(d.path());
+        String text = d.text(), disk = null;
+        if (path != null && Files.isRegularFile(path)) {
+            try {
+                form = FileLinks.read(path);
+                disk = FileLinks.normalize(form.text());
+            } catch (Exception e) {
+                if (text == null) return false;
+            }
+        }
+        if (text == null && (disk == null || FileLinks.isArmored(disk))) return false;
+        file = path;
+        base = text == null ? FileLinks.hash(disk) : d.base();
+        setText(text == null ? disk : text);
+        savedText = disk == null ? "" : disk;
+        area.moveTo(Math.min(d.caret(), area.getLength()));
+        area.requestFollowCaret();
+        showFile();
+        return true;
     }
 
     Node view() {
@@ -198,6 +302,9 @@ final class TextEditorView {
             openFind(e.getCode() == KeyCode.H);
         } else if (e.isShortcutDown() && e.getCode() == KeyCode.L && !e.isShiftDown() && !e.isAltDown()) {
             goToLine();
+        } else if (e.isShortcutDown() && e.getCode() == KeyCode.W) { // The only tab: its file closes, the window stays.
+            if (pristine()) return false;
+            confirmLeave(this::newDocument);
         } else if (e.getCode() == KeyCode.F3) {
             find(!e.isShiftDown());
         } else if (e.getCode() == KeyCode.ESCAPE && findBar.isVisible()) {
@@ -218,43 +325,43 @@ final class TextEditorView {
     // ================================================================= files
 
     boolean dirty() {
-        return !FileLinks.normalize(area.getText()).equals(savedText);
+        return area.getLength() != savedText.length() || !area.getText().equals(savedText);
     }
 
     /** Forgets unsaved changes (the window is closing without them). */
     void discard() {
-        savedText = FileLinks.normalize(area.getText());
+        savedText = area.getText();
         file = file == null && savedText.isEmpty() ? null : file;
         showDirty();
     }
 
     private void newFile() {
-        confirmLeave(this::newDocument);
+        if (pristine()) focus();
+        else NotesApp.newTab(MainView.editor());
     }
 
     private void newDocument() {
         file = null;
         form = null;
+        base = null;
         setText("");
         savedText = "";
         showFile();
     }
 
     private void open() {
-        confirmLeave(() -> {
-            FileChooser chooser = new FileChooser();
-            chooser.setTitle("Open");
-            chooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("Text files", "*.txt"),
-                    new FileChooser.ExtensionFilter("All files", "*.*"));
-            if (file != null && file.getParent() != null) chooser.setInitialDirectory(file.getParent().toFile());
-            File f = chooser.showOpenDialog(NotesApp.stage());
-            if (f != null) load(f.toPath());
-        });
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Open");
+        chooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("Text files", "*.txt"),
+                new FileChooser.ExtensionFilter("All files", "*.*"));
+        if (file != null && file.getParent() != null && Files.isDirectory(file.getParent())) chooser.setInitialDirectory(file.getParent().toFile());
+        List<File> files = chooser.showOpenMultipleDialog(NotesApp.stage());
+        if (files != null) for (File f : files) NotesApp.openInEditor(f.toPath());
     }
 
-    /** Opens a file here (double-clicked in Explorer, dropped, or picked). */
+    /** Opens a file here, in an empty tab ({@link NotesApp#openInEditor} finds one). */
     void openPath(Path path) {
-        confirmLeave(() -> load(path));
+        load(path);
     }
 
     private void load(Path path) {
@@ -269,7 +376,8 @@ final class TextEditorView {
             form = t;
             Diag.textReport("Editor opened " + path.getFileName(), text);
             setText(text);
-            savedText = text;
+            savedText = area.getText();
+            base = FileLinks.hash(text);
             showFile();
             focus();
         } catch (Exception e) {
@@ -291,9 +399,22 @@ final class TextEditorView {
             target = f.toPath();
         }
         try {
-            String text = FileLinks.normalize(area.getText());
+            if (target.equals(file) && base != null && Files.exists(target)
+                    && !FileLinks.hash(FileLinks.normalize(FileLinks.read(target).text())).equals(base)) {
+                Ui.dialog().title(displayName() + " changed elsewhere")
+                        .message("Something else wrote to this file since you opened it. Saving replaces that with what's here.")
+                        .positive("Replace it", () -> {
+                            base = null;
+                            save(null);
+                        })
+                        .neutral("Save as\u2026", () -> save(Boolean.TRUE))
+                        .negative("Cancel", null).width(440).show();
+                return false;
+            }
+            String text = area.getText();
             FileLinks.write(target, text, target.equals(file) ? form : null);
             form = FileLinks.read(target);
+            base = FileLinks.hash(text);
             file = target;
             savedText = text;
             showFile();
@@ -328,9 +449,16 @@ final class TextEditorView {
 
     /** A linked file was rewritten from its note (a phone edit, say): shown here if untouched. */
     private void fileRewritten(Path p) {
-        if (file == null || !p.toAbsolutePath().normalize().equals(file.toAbsolutePath().normalize())) return;
-        if (dirty()) return; // Their unsaved edit wins when saved; the note takes it then.
+        if (!holds(p) || dirty()) return; // Their unsaved edit stays; saving says the file changed.
+        try {
+            if (FileLinks.normalize(FileLinks.read(p).text()).equals(savedText)) return; // Our own save.
+        } catch (Exception e) {
+            return;
+        }
+        int caret = area.getCaretPosition();
         load(p);
+        area.moveTo(Math.min(caret, area.getLength()));
+        area.requestFollowCaret();
     }
 
     // ================================================================= notes
@@ -345,7 +473,7 @@ final class TextEditorView {
             // A note links to a file, so the text is saved to one first.
             if (!save(null)) return;
         }
-        String text = FileLinks.normalize(area.getText());
+        String text = area.getText();
         Path linked = file;
         String name = linked.getFileName().toString();
         String suggested = name.toLowerCase(Locale.ROOT).endsWith(".txt") ? name.substring(0, name.length() - 4) : name;
@@ -444,11 +572,13 @@ final class TextEditorView {
             findField.requestFocus();
             findField.selectAll();
         });
+        markMatches();
     }
 
     private void closeFind() {
         findBar.setVisible(false);
         findBar.setManaged(false);
+        markMatches();
         focus();
     }
 
@@ -472,18 +602,28 @@ final class TextEditorView {
             return;
         }
         area.selectRange(at, at + q.length());
+        area.requestFollowCaret();
     }
 
-    private void countMatches() {
-        String q = findField.getText().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) {
-            findCount.setText("");
-            return;
+    /** Every match marked in the page (while the find bar is open), and counted. */
+    private void markMatches() {
+        markSoon.stop();
+        String q = findBar.isVisible() ? findField.getText() : "";
+        List<int[]> at = FindBar.occurrences(area.getText(), q);
+        findCount.setText(q.isEmpty() ? "" : at.isEmpty() ? "No matches" : at.size() + (at.size() == 1 ? " match" : " matches"));
+        // shortcut: past 5,000 matches only the first 5,000 are marked (Find still reaches them all); mark just the lines on screen if that's ever missed.
+        if (at.size() > 5000) at = at.subList(0, 5000);
+        if (area.getLength() == 0 || at.isEmpty() && !marked) return;
+        StyleSpansBuilder<Collection<String>> spans = new StyleSpansBuilder<>();
+        int from = 0;
+        for (int[] m : at) {
+            spans.add(List.of(), m[0] - from);
+            spans.add(List.of("match"), m[1] - m[0]);
+            from = m[1];
         }
-        String text = area.getText().toLowerCase(Locale.ROOT);
-        int n = 0;
-        for (int i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length())) n++;
-        findCount.setText(n == 0 ? "No matches" : n + (n == 1 ? " match" : " matches"));
+        spans.add(List.of(), area.getLength() - from);
+        area.setStyleSpans(0, spans.create());
+        marked = !at.isEmpty();
     }
 
     private void replaceOne() {
@@ -491,24 +631,50 @@ final class TextEditorView {
         if (q.isEmpty()) return;
         if (area.getSelectedText().equalsIgnoreCase(q)) area.replaceSelection(replaceField.getText());
         find(true);
-        countMatches();
+        markMatches();
     }
 
+    /** One undo step, with the page and the caret left where they were. */
     private void replaceAll() {
-        String q = findField.getText();
-        if (q.isEmpty()) return;
-        String replaced = area.getText().replaceAll("(?i)" + java.util.regex.Pattern.quote(q),
-                java.util.regex.Matcher.quoteReplacement(replaceField.getText()));
-        if (!replaced.equals(area.getText())) area.setText(replaced);
-        countMatches();
+        String q = findField.getText(), with = replaceField.getText();
+        List<int[]> at = FindBar.occurrences(area.getText(), q);
+        if (at.isEmpty()) return;
+        int caret = movedCaret(at, area.getCaretPosition(), with.length());
+        double scroll = area.getEstimatedScrollY();
+        area.replaceText(0, area.getLength(), replaced(area.getText(), at, with));
+        area.moveTo(caret);
+        Platform.runLater(() -> area.scrollYToPixel(scroll));
+        markMatches();
+        Ui.toast(at.size() == 1 ? "1 replaced" : String.format("%,d", at.size()) + " replaced");
+    }
+
+    static String replaced(String text, List<int[]> at, String with) {
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        for (int[] m : at) {
+            out.append(text, from, m[0]).append(with);
+            from = m[1];
+        }
+        return out.append(text, from, text.length()).toString();
+    }
+
+    /** Where the caret's place is once every match is {@code length} long (inside one: its end). */
+    static int movedCaret(List<int[]> at, int caret, int length) {
+        int moved = caret;
+        for (int[] m : at) {
+            if (m[0] >= caret) break;
+            moved += length - (Math.min(m[1], caret) - m[0]);
+        }
+        return moved;
     }
 
     /** Ctrl+L: how many lines there are, and which one to go to. */
     private void goToLine() {
         if (area.getScene() == null) return; // A locked note's file is showing instead.
-        LineNumbers.ask(lines.lineAt(area.getCaretPosition()), lines.count(), line -> {
+        LineNumbers.ask(area.getCurrentParagraph() + 1, area.getParagraphs().size(), line -> {
             area.requestFocus();
-            area.positionCaret(lines.start(line));
+            area.moveTo(line - 1, 0);
+            area.showParagraphAtCenter(line - 1);
         });
     }
 
@@ -529,6 +695,7 @@ final class TextEditorView {
         actions.add(() -> {
             wrap = !wrap;
             area.setWrapText(wrap);
+            Prefs.put("editor_wrap", String.valueOf(wrap));
         });
         labels.add("Zoom in  (Ctrl +)");
         actions.add(() -> zoom(0.1));
@@ -558,14 +725,78 @@ final class TextEditorView {
 
     private void zoom(double by) {
         zoom = Math.max(0.5, Math.min(3, Math.round((zoom + by) * 10) / 10.0));
-        area.setStyle("-fx-font-size: " + Math.round(15 * zoom) + "px;");
+        applySize();
+        Prefs.put("editor_zoom", String.valueOf(zoom));
         updateStatus();
+    }
+
+    private void applySize() {
+        area.setStyle("-fx-font-family: '" + FONT + "'; -fx-font-size: " + Math.round(SIZE * zoom) + "px;");
+    }
+
+    /** How far the page still has to glide. */
+    private double left;
+    private final AnimationTimer glide = new AnimationTimer() {
+        private long last;
+
+        @Override
+        public void start() {
+            last = 0;
+            super.start();
+        }
+
+        @Override
+        public void handle(long now) {
+            double ms = last == 0 ? 16 : Math.min(50, (now - last) / 1e6);
+            last = now;
+            double step = Math.abs(left) < 1 ? left : left * (1 - Math.exp(-ms / 55));
+            left -= step;
+            area.scrollYBy(step);
+            if (left == 0) stop();
+        }
+    };
+
+    /** The wheel: Ctrl zooms; a notch glides instead of jumping. A touchpad's small steps are smooth already. */
+    private void scrolled(ScrollEvent e) {
+        if (e.isShortcutDown()) {
+            e.consume();
+            if (e.getDeltaY() != 0) zoom(e.getDeltaY() > 0 ? 0.1 : -0.1);
+            return;
+        }
+        if (Math.abs(e.getDeltaY()) < 30 || e.isDirect() || e.isInertia()) return;
+        e.consume();
+        double by = -e.getDeltaY() * 1.7;
+        boolean still = left == 0;
+        left = left * by < 0 ? by : left + by;
+        if (still) glide.start();
+    }
+
+    private ContextMenu menu() {
+        MenuItem undo = new MenuItem("Undo"), cut = new MenuItem("Cut"), copy = new MenuItem("Copy"), paste = new MenuItem("Paste"),
+                all = new MenuItem("Select all");
+        undo.setOnAction(e -> area.undo());
+        cut.setOnAction(e -> area.cut());
+        copy.setOnAction(e -> area.copy());
+        paste.setOnAction(e -> area.paste());
+        all.setOnAction(e -> area.selectAll());
+        ContextMenu m = new ContextMenu(undo, new SeparatorMenuItem(), cut, copy, paste, new SeparatorMenuItem(), all);
+        m.setOnShowing(e -> {
+            boolean sel = area.getSelection().getLength() > 0;
+            undo.setDisable(!area.isUndoAvailable());
+            cut.setDisable(!sel);
+            copy.setDisable(!sel);
+            paste.setDisable(!Clipboard.getSystemClipboard().hasString());
+        });
+        return m;
     }
 
     private void setText(String text) {
         loading = true;
-        area.setText(text);
-        area.positionCaret(0);
+        area.replaceText(text);
+        area.getUndoManager().forgetHistory();
+        area.moveTo(0);
+        area.requestFollowCaret();
+        marked = false;
         loading = false;
         center.getChildren().setAll(page);
     }
@@ -582,29 +813,22 @@ final class TextEditorView {
                 : "Keep this file as a note: synced to your phone, and every change reaches this file");
         showDirty();
         updateStatus();
+        NotesApp.refreshTabs();
+        keep();
     }
 
     private void showDirty() {
         boolean d = dirty();
+        if (d == shownDirty) return;
+        shownDirty = d;
         dirtyDot.setVisible(d);
-        Ui.tooltip(dirtyDot, "Not saved");
+        NotesApp.refreshTabs();
     }
 
     private void updateStatus() {
-        String text = area.getText();
-        int caret = Math.min(area.getCaretPosition(), text.length());
-        int line = 1, col = 1;
-        for (int i = 0; i < caret; i++) {
-            if (text.charAt(i) == '\n') {
-                line++;
-                col = 1;
-            } else {
-                col++;
-            }
-        }
         String charset = form == null ? "UTF-8" : form.charset().equals(StandardCharsets.UTF_8) ? (form.bom() ? "UTF-8 with BOM" : "UTF-8") : "Windows-1252";
         String endings = form == null || form.crlf() ? "Windows (CRLF)" : "Unix (LF)";
-        status.setText("Ln " + line + ", Col " + col + "    ·    " + String.format("%,d", text.length()) + " characters    ·    "
+        status.setText("Ln " + (area.getCurrentParagraph() + 1) + ", Col " + (area.getCaretColumn() + 1) + "    ·    " + String.format("%,d", area.getLength()) + " characters    ·    "
                 + Math.round(zoom * 100) + "%    ·    " + endings + "    ·    " + charset);
     }
 
@@ -623,80 +847,6 @@ final class TextEditorView {
         return p != null && Files.isRegularFile(p);
     }
 
-    private HBox createFormatBar() {
-        Button bold = tool(Icons.BOLD, "Bold (Ctrl+B)", () -> wrapSelection("**", "**"));
-        Button italic = tool(Icons.ITALIC, "Italic (Ctrl+I)", () -> wrapSelection("*", "*"));
-        Button underline = tool(Icons.UNDERLINE, "Underline (Ctrl+U)", () -> wrapSelection("<u>", "</u>"));
-        Button strike = tool(Icons.STRIKETHROUGH, "Strikethrough (Ctrl+Shift+X)", () -> wrapSelection("~~", "~~"));
-
-        Button colorBtn = tool(Icons.PALETTE, "Font / Text Color", () -> {});
-        colorBtn.setOnAction(e -> {
-            List<String> colors = List.of("Default", "Gold (#FFCC00)", "Blue (#0A84FF)", "Green (#30D158)", "Purple (#BF5AF2)", "Red (#FF453A)");
-            List<String> hexes = List.of("-fx-text-inner-color", "#FFCC00", "#0A84FF", "#30D158", "#BF5AF2", "#FF453A");
-            List<Runnable> acts = new ArrayList<>();
-            for (String hx : hexes) acts.add(() -> area.setStyle(area.getStyle() + " -fx-text-fill: " + hx + ";"));
-            Ui.menu(colorBtn, colors, acts);
-        });
-
-        Button leadingBtn = tool(Icons.FORMAT_LINE_SPACING, "Line Spacing (Leading)", () -> {});
-        leadingBtn.setOnAction(e -> {
-            List<String> opts = List.of("Compact (2px)", "Normal (5px)", "Relaxed (8px)", "Spacious (12px)");
-            List<Double> vals = List.of(2.0, 5.0, 8.0, 12.0);
-            List<Runnable> acts = new ArrayList<>();
-            for (Double v : vals) acts.add(() -> area.setStyle(area.getStyle() + " -fx-line-spacing: " + v + "px;"));
-            Ui.menu(leadingBtn, opts, acts);
-        });
-
-        Button kerningBtn = tool(Icons.FORMAT_LETTER_SPACING, "Letter Spacing (Kerning)", () -> {});
-        kerningBtn.setOnAction(e -> {
-            List<String> opts = List.of("Tight (-0.5px)", "Normal (0px)", "Wide (1px)", "Expanded (2px)");
-            List<String> vals = List.of("-0.5px", "0px", "1px", "2px");
-            List<Runnable> acts = new ArrayList<>();
-            for (String v : vals) acts.add(() -> area.setStyle(area.getStyle() + " -fx-letter-spacing: " + v + ";"));
-            Ui.menu(kerningBtn, opts, acts);
-        });
-
-        Button bulletBtn = Ui.textButton("• List", () -> prefixLines("• "));
-        Button numBtn = Ui.textButton("1. List", () -> prefixLines("1. "));
-        Button headBtn = Ui.textButton("Heading", () -> {});
-        headBtn.setOnAction(e -> {
-            Ui.menu(headBtn,
-                List.of("Heading 1 (#)", "Heading 2 (##)", "Heading 3 (###)", "Normal Body"),
-                List.of(() -> prefixLines("# "), () -> prefixLines("## "), () -> prefixLines("### "), () -> prefixLines(""))
-            );
-        });
-
-        Button toggleRenderBtn = Ui.textButton("👁️ Render View", () -> {});
-        toggleRenderBtn.setOnAction(e -> {
-            isRendered = !isRendered;
-            toggleRenderBtn.setText(isRendered ? "✏️ Edit Mode" : "👁️ Render View");
-            toggleRenderBtn.setStyle(isRendered ? "-fx-background-color: #30D158; -fx-text-fill: white;" : "");
-            if (isRendered) {
-                renderedBox.getChildren().clear();
-                renderedBox.getChildren().add(MarkdownRenderer.render(area.getText(), 15, "#f8fafc", 6));
-                area.setVisible(false);
-                area.setManaged(false);
-                if (!center.getChildren().contains(renderedBox)) center.getChildren().add(renderedBox);
-                renderedBox.setVisible(true);
-                renderedBox.setManaged(true);
-            } else {
-                renderedBox.setVisible(false);
-                renderedBox.setManaged(false);
-                area.setVisible(true);
-                area.setManaged(true);
-            }
-        });
-
-        Region fspring = new Region();
-        HBox.setHgrow(fspring, Priority.ALWAYS);
-
-        HBox fbar = new HBox(4, bold, italic, underline, strike, gap(6), colorBtn, leadingBtn, kerningBtn, gap(6), headBtn, bulletBtn, numBtn, fspring, toggleRenderBtn);
-        fbar.setAlignment(Pos.CENTER_LEFT);
-        fbar.setPadding(new Insets(2, 8, 4, 8));
-        fbar.getStyleClass().add("editor-bar");
-        return fbar;
-    }
-
     private void wrapSelection(String before, String after) {
         javafx.scene.control.IndexRange sel = area.getSelection();
         int start = sel.getStart(), end = sel.getEnd();
@@ -713,37 +863,8 @@ final class TextEditorView {
             }
         } else {
             area.insertText(start, before + after);
-            area.positionCaret(start + before.length());
+            area.moveTo(start + before.length());
         }
-        area.requestFocus();
-    }
-
-    private void prefixLines(String prefix) {
-        javafx.scene.control.IndexRange sel = area.getSelection();
-        int start = sel.getStart(), end = sel.getEnd();
-        String text = area.getText();
-        int lineStart = text.lastIndexOf('\n', start - 1) + 1;
-        int lineEnd = text.indexOf('\n', end);
-        if (lineEnd == -1) lineEnd = text.length();
-        String chunk = text.substring(lineStart, lineEnd);
-        String[] lines = chunk.split("\n", -1);
-        boolean allPrefixed = true;
-        for (String l : lines) {
-            if (!l.startsWith(prefix)) { allPrefixed = false; break; }
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < lines.length; i++) {
-            if (i > 0) sb.append('\n');
-            String l = lines[i];
-            if (allPrefixed && !prefix.isEmpty()) {
-                sb.append(l.substring(prefix.length()));
-            } else {
-                String cleaned = l.replaceFirst("^(?:•\\s*|\\d+[.)]\\s*|- \\[[ x]\\]\\s*|#+\\s*|> )", "");
-                sb.append(prefix).append(cleaned);
-            }
-        }
-        area.replaceText(lineStart, lineEnd, sb.toString());
-        area.selectRange(lineStart, lineStart + sb.length());
         area.requestFocus();
     }
 }

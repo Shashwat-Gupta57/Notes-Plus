@@ -655,34 +655,30 @@
 }
 
 /* ------------------------------------------------------------------- the Editor */
-.text-editor { -fx-background-color: -np-gallery-background; -fx-padding: 0 12 0 12; }
-.editor-bar { -fx-padding: 8 0 8 0; -fx-spacing: 4; }
+.text-editor { -fx-background-color: -np-gallery-background; }
+.editor-bar { -fx-padding: 8 14 8 12; -fx-spacing: 4; }
 .editor-file-name { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: -np-text-primary; }
+/* The words, edge to edge: no card around them. */
 .editor-page {
-    -fx-background-color: -np-divider, -np-app-surface;
-    -fx-background-insets: 0, 1;
-    -fx-background-radius: 18;
-    -fx-padding: 6;
+    -fx-background-color: -np-app-surface;
+    -fx-border-color: -np-divider transparent -np-divider transparent;
 }
-.editor-area {
-    -fx-font-family: "Cascadia Mono", "Consolas", monospace;
-    -fx-font-size: 15px;
-    -fx-text-fill: -np-text-primary;
-    -fx-background-color: transparent;
-    -fx-highlight-fill: -np-brand-yellow;
-    -fx-highlight-text-fill: -np-black;
+.editor-area { -fx-background-color: transparent; -fx-padding: 12 0 12 0; }
+.editor-area .paragraph-box { -fx-padding: 0 20 0 0; }
+.editor-area .paragraph-box .paragraph-text { -fx-line-spacing: 4px; -fx-padding: 2 0 2 0; }
+.editor-area .paragraph-text .text { -fx-fill: -np-text-primary; }
+.editor-area .paragraph-text .match { -rtfx-background-color: rgba(255, 204, 0, 0.35); }
+.editor-area .caret { -fx-stroke: -np-text-primary; -fx-stroke-width: 1.4; }
+.editor-area .selection { -fx-fill: rgba(10, 132, 255, 0.32); }
+.editor-area .lineno {
+    -fx-background-color: transparent; -fx-text-fill: -np-text-secondary; -fx-opacity: 0.6;
+    -fx-font-style: normal; -fx-font-size: 0.8em; -fx-padding: 4 16 0 16;
 }
-.editor-area .content { -fx-background-color: transparent; -fx-padding: 14 18 14 18; -fx-cursor: text; }
-.editor-area .scroll-pane { -fx-background-color: transparent; }
-.editor-area .scroll-pane .viewport { -fx-background-color: transparent; }
-.editor-area .scroll-pane > .corner { -fx-background-color: transparent; }
-.editor-area:focused { -fx-background-color: transparent; -fx-faint-focus-color: transparent; -fx-focus-color: transparent; }
-.line-number { -fx-text-fill: -np-text-secondary; -fx-opacity: 0.7; }
 .editor-find {
-    -fx-padding: 6 4 8 4;
+    -fx-padding: 2 14 8 14;
     -fx-spacing: 6;
 }
-.editor-status { -fx-padding: 6 6 8 6; }
+.editor-status { -fx-padding: 6 18 8 18; }
 
 /* Compact buttons: dialogs, the Editor's bar, Setup. The big pill stays for primary screens. */
 .filled-button.compact, .tonal-button.compact {

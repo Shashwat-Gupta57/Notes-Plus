@@ -36,11 +36,12 @@ final class TabBar extends HBox {
         getChildren().clear();
         if (!show) return;
         for (int i = 0; i < win.tabCount(); i++) getChildren().add(chip(i));
-        Button add = Ui.iconButton(Icons.ADD, 32, 18, "text_secondary", "New tab (Ctrl+T)", () -> win.addTab(new MainView()));
+        Button add = Ui.iconButton(Icons.ADD, 32, 18, "text_secondary", "New tab (Ctrl+T)", win::another);
         getChildren().add(add);
     }
 
     static String name(Screen s) {
+        if (s instanceof MainView m && m.shownEditor() != null) return m.shownEditor().tabName();
         if (!(s instanceof NoteEditor e)) return "Notes";
         NoteEntity n = e.note;
         if (n == null || n.isHidden()) return "Note";
@@ -49,6 +50,7 @@ final class TabBar extends HBox {
     }
 
     private static Icons.Icon icon(Screen s) {
+        if (s instanceof MainView m && m.shownEditor() != null) return Icons.EDIT;
         return s instanceof NoteEditor e && e.note != null ? NoteData.kind(e.note.getType()).icon() : Icons.NOTE_TEXT;
     }
 

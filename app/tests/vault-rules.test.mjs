@@ -41,6 +41,15 @@ const cases = {
     assert.deepEqual(names(again), ['IMG_A', 'IMG_D']);
     assert.equal(again.vaults.length, 2);
   },
+  theNewestDateChangeWins() {
+    const was = { media: [{ fileName: 'IMG_A', dateTaken: 100, dateAt: 7 }] };
+    const mine = snap({ media: [{ fileName: 'IMG_A', dateTaken: 50 }] });
+    settle(mine, snap(was), all, {}, new Set(), false, NOW);
+    assert.deepEqual([mine.media[0].dateTaken, mine.media[0].dateAt], [100, 7]);
+    const newer = snap({ media: [{ fileName: 'IMG_A', dateTaken: 200, dateAt: 9 }] });
+    settle(newer, snap(was), all, {}, new Set(), false, NOW);
+    assert.equal(newer.media[0].dateTaken, 200);
+  },
   anItemDeletedHereStaysDeleted() {
     const mine = snap({ vaults: [{ uuid: 'm', isMain: true, lockType: 'PIN', lockValue: '1111', lockAt: 5 }], media: [{ fileName: 'IMG_A', vaultUuid: 'm' }] });
     settle(mine, snap(PREVIOUS), new Set(['IMG_A', 'IMG_B']), { IMG_B: NOW }, new Set(), false, NOW);

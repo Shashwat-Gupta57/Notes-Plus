@@ -3,7 +3,7 @@
 //   vaults     {uuid, name, lockType, isMain, sortOrder, lockChangedAt, bgType, bgValue, wrap}
 //              wrap: the data key under this vault's lock (vault-crypto localWrap)
 //   secrets    {fileName, vaultUuid, albumUuid, isVideo, isFavourite, dateTaken, dateAdded,
-//               originalPath, sha256, size, durationMs, mime}
+//               originalPath, sha256, size, durationMs, mime, dateEditedAt}
 //   albums     {uuid, name, vaultUuid}
 //   vaultData  "m/<fileName>": the item, encrypted (the backup's own format, so Drive gets these
 //              bytes as they are); "t/<fileName>": its thumbnail, encrypted the same way

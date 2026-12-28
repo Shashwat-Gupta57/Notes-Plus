@@ -314,6 +314,7 @@ async function capture(session) {
     media: (await store.secrets()).map(s => ({
       fileName: s.fileName, vaultUuid: s.vaultUuid, albumUuid: s.albumUuid || null, isVideo: !!s.isVideo, isFavourite: !!s.isFavourite,
       dateTaken: s.dateTaken || 0, dateAdded: s.dateAdded || 0, originalPath: s.originalPath || null, sha256: s.sha256 || null,
+      ...(s.dateEditedAt ? { dateAt: s.dateEditedAt } : {}),
     })),
   });
 }
@@ -358,11 +359,13 @@ async function apply(session, snap, { replaceLocal = false, syncLocks = false, r
   }
   const main = await store.mainVault();
   for (const m of snap.media) {
-    if ((await store.secret(m.fileName)) || !(await store.media(m.fileName))) continue;
+    const here = await store.secret(m.fileName);
+    if (here && (m.dateAt || 0) > (here.dateEditedAt || 0)) await store.putSecret({ ...here, dateTaken: m.dateTaken, dateEditedAt: m.dateAt });
+    if (here || !(await store.media(m.fileName))) continue;
     await store.putSecret({
       fileName: m.fileName, vaultUuid: map.get(m.vaultUuid) || (main && main.uuid), albumUuid: known.has(m.albumUuid) ? m.albumUuid : null,
       isVideo: !!m.isVideo, isFavourite: !!m.isFavourite, dateTaken: m.dateTaken || 0, dateAdded: m.dateAdded || Date.now(),
-      originalPath: m.originalPath || null, sha256: m.sha256 || null, durationMs: 0,
+      originalPath: m.originalPath || null, sha256: m.sha256 || null, durationMs: 0, dateEditedAt: m.dateAt || 0,
       size: ((await store.media(m.fileName)) || { size: 0 }).size,
     });
   }

@@ -349,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">22.9</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">23.0</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -552,7 +552,7 @@
             <li><strong>Hidden notes:</strong> with your notes at the very top, pull them <strong>down</strong> and hold for a little over a second. With a mouse, press and drag down and hold, or keep scrolling up at the top for a moment.</li>
             <li><strong>The lock:</strong> a PIN (4+ digits), a password or a pattern (4+ dots). The lock screen has a page for each; swipe between them, or use ← and → on a computer. The photo vault's first visit asks you to choose its lock.</li>
             <li><strong>Separate locks:</strong> the chat and hidden notes start with the lock the main photo vault had when you first opened them (or ask for one), and each offers a lock of its own. After that, changing one never changes another.</li>
-            <li><strong>Several vaults, one lock screen:</strong> whichever vault's lock you enter is the one that opens. The lock screen never says how many there are.</li>
+            <li><strong>Several vaults, one lock screen:</strong> whichever vault's lock you enter is the one that opens. The lock screen never says how many there are. If two vaults have the same lock (made on two devices, then synced), it asks which one to open; give one of them a new lock to keep them apart.</li>
             <li><strong>Closing:</strong> they lock when you leave, or after a delay you choose in their settings. On Android their screens can't be captured in a screenshot unless you turn on <em>Allow screenshots</em>.</li>
             <li><strong>One note on its own:</strong> <em>Lock</em> in a note's options encrypts just that note with its own PIN, password or pattern. It stays in the list, showing only its title.</li>
           </ul>
@@ -594,7 +594,9 @@
           <ul>
             <li><strong>Browse:</strong> photos and videos by day, favourites, albums, and a full-screen viewer. Pinch (or Ctrl + scroll) for bigger or smaller pictures; press and drag to select many.</li>
             <li><strong>Add</strong> from your phone's gallery or files. On Android, Notes+ then asks the phone to delete the originals; if it can't, it tells you.</li>
-            <li><strong>Take out:</strong> puts photos back where you can see them outside the vault, and removes them from it.</li>
+            <li><strong>Take out:</strong> puts photos back where you can see them outside the vault, and removes them from it. On Android (23.0) it asks where: the place they came from, or any album in your phone's gallery, a new one included. They keep the date they were taken, so your gallery shows them where they belong, not under today.</li>
+            <li><strong>Change a date (Android, 23.0):</strong> open a photo or video, tap the details button, then <em>Change date…</em>, and pick a day and a time. It moves to that day in the vault, on your other devices at their next sync, and in your phone's gallery once you take it out: the new date is written into the photo or video itself.</li>
+            <li><strong>Where a photo was taken</strong> stays in it. The first time you add photos after updating, Android may ask to let Notes+ access your photos: without that, Android removes the location from what Notes+ reads. If you refuse, they're added all the same.</li>
             <li><strong>More vaults:</strong> in the main vault's settings. Each has a name, a lock and a wallpaper. Only the main vault's settings list the others.</li>
           </ul>
 
@@ -653,7 +655,7 @@
           <p>
             It runs when you tap <em>Sync now</em> in the vault's settings, and (if <em>Sync when unlocked</em> / <em>Sync every time Notes+ starts</em> is on) when you open it.
             On Windows and Linux, leaving the vault also backs up what changed in it, by itself, when Drive is connected. On Android, <em>Back up automatically</em> does so after each change.
-            <strong>On Android, Windows and Linux</strong> a photo not backed up yet has a small cloud on it. The vault's Settings → Sync shows the last backup, how much is backed up and what is still waiting. If the backup stops, it says why, with a button to fix it. <em>Sync log</em>, on the same page, lists what every sync did and how long it took; it never names your photos, locks or account.
+            <strong>On Android, Windows and Linux</strong> a photo not backed up yet has a small cloud on it. The vault's Settings → Sync shows the last backup, how much is backed up, what is still waiting, and how much is kept only for older restore points (deleted items stay there until those points age out). If the backup stops, it says why, with a button to fix it. <em>Sync log</em>, on the same page, lists what every sync did and how long it took; it never names your photos, locks or account.
             On Drive it all lives in <code>Notes-plus/Saved-Notes/Cloud/Remote/Backup</code>: <code>objects/</code> (one encrypted file per photo or video), <code>objects_index.json</code>, <code>snapshots/</code> (restore points) and <code>keyring.json</code>.
             Files are encrypted with AES-256-GCM in 256 KB segments (Tink's streaming format), each with its own key derived by HKDF-SHA256.
             Restore points are kept by device: the 3 newest, plus one a day for 30 days.
@@ -677,7 +679,7 @@
           <ul>
             <li><strong>Off:</strong> each device keeps its own locks. Changing a lock on your phone changes it only there. A device that gets a vault for the first time takes the lock it had in the backup.</li>
             <li><strong>On:</strong> changing a vault's lock on this device sends it with the next sync, and a newer lock changed on another device (with this switch on) replaces this device's at the next sync. The most recent change always wins.</li>
-            <li>If the incoming lock is one another vault on this device already uses, it is skipped: two vaults never share a lock.</li>
+            <li>If the incoming lock is one another vault on this device already uses, it is skipped. A vault made on another device still arrives with the lock it was given there, even if one here has the same.</li>
             <li>A lock never leaves a device in the clear: the restore points and the keyring that carry it are encrypted. On Android, the photo vaults' locks are kept in the app's own private storage, which other apps can't read, but which isn't itself encrypted by Notes+.</li>
           </ul>
 

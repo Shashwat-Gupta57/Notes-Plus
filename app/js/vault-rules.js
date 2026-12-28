@@ -3,7 +3,8 @@
 // A restore point: {formatVersion, id, createdAt, device, installId, lockSettings,
 //   vaults: [{uuid, name, lockType, lockValue, isMain, sortOrder, bgType, bgValue, lockAt}],
 //   albums: [{uuid, name, vaultUuid, coverFileName}],
-//   media: [{fileName, vaultUuid, albumUuid, isVideo, isFavourite, dateTaken, dateAdded, originalPath, sha256}],
+//   media: [{fileName, vaultUuid, albumUuid, isVideo, isFavourite, dateTaken, dateAdded, originalPath, sha256,
+//     dateAt: when dateTaken was changed by hand, if it was; the newest change wins}],
 //   removed: {fileName | "album:"uuid | "vault:"uuid: removedAt}}
 
 export const FORMAT_VERSION = 3;
@@ -73,6 +74,11 @@ export function settle(s, previous, stored, marks, revived, syncLocks, now) {
       const p = before.get(v.uuid);
       if (!p || !p.lockType || !p.lockValue) continue;
       if (!syncLocks || p.lockAt > v.lockAt) Object.assign(v, { lockType: p.lockType, lockValue: p.lockValue, lockAt: p.lockAt });
+    }
+    const dated = new Map(previous.media.filter(m => m.dateAt).map(m => [m.fileName, m]));
+    for (const m of s.media) {
+      const p = dated.get(m.fileName);
+      if (p && p.dateAt > (m.dateAt || 0)) Object.assign(m, { dateTaken: p.dateTaken, dateAt: p.dateAt });
     }
     mergeFrom(s, previous, stored);
   }

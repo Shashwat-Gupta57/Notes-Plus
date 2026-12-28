@@ -243,10 +243,12 @@ export function vaultScreen(close) {
         return;
       }
       note.textContent = 'Checking…';
+      const matched = [];
       for (const v of await store.vaults()) {
         const bundle = await vc.localUnwrap(v.wrap, v.uuid, type, value);
-        if (!bundle) continue;
-        await store.setKv('lockout', { fails: 0, until: 0 });
+        if (bundle) matched.push({ v, bundle });
+      }
+      const openVault = async ({ v, bundle }) => {
         session = { ...bundle, vault: v };
         gallery(v);
         const s = await store.settings();
@@ -255,6 +257,17 @@ export function vaultScreen(close) {
           if (vsync.hasToken()) runSync(false);
           else snackbar('Sync your vault with Google Drive?', 'Sync', () => runSync(true));
         }
+      };
+      if (matched.length) {
+        await store.setKv('lockout', { fails: 0, until: 0 });
+        if (matched.length === 1) { await openVault(matched[0]); return; }
+        // Made on two devices with one lock, and brought together by a sync. Taking the first would hide the others.
+        note.textContent = '';
+        const d = dialog({
+          title: `This lock opens ${matched.length} vaults`,
+          content: h('div', matched.map((m) => h('button.menu-item', { type: 'button', onClick: () => { d.close(); openVault(m); } }, m.v.name))),
+          buttons: [{ text: 'Cancel', onClick: () => unlockScreenEntryReset() }], cancel: () => unlockScreenEntryReset(),
+        });
         return;
       }
       const fails = lo.fails + 1;

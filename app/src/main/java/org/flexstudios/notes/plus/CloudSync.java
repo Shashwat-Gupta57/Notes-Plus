@@ -76,7 +76,10 @@ public class CloudSync {
 
     /** What this phone and the backup held when they last matched ({@link #state}). */
     static final String PREF_MATCHED = "drive_matched";
-    /** The keyring this phone last wrote: its locks, and the checksum Drive gave it. */
+    /**
+     * The locks this phone last wrote a keyring for, as a hash. Another device's keyring opens the same
+     * backup: writing ours over it at every sync made each device's sync news to the other.
+     */
     private static final String PREF_KEYRING = "drive_keyring";
     private static final String PREF_LAST_TIDY = "drive_last_tidy";
     private static final String PREF_WALLPAPERS = "drive_wallpapers";
@@ -185,8 +188,7 @@ public class CloudSync {
         if (!found) {
             // Without the lists' checksums nothing could be compared, so the look is taken again from there.
             log("Found the backup's folders step by step");
-            store.pin(rootId, objectsId, snapshotsId);
-            store.look(inRoot, inSnapshots);
+            store.pin(rootId, objectsId, snapshotsId, inRoot, inSnapshots);
         }
         lookedAt = System.currentTimeMillis();
         lap("look");
@@ -196,8 +198,8 @@ public class CloudSync {
         return SecurityHelper.getAppPrefs(context);
     }
 
-    int requests() {
-        return store.requests.get();
+    String asked() {
+        return store.asked();
     }
 
     /** Where the time went, for the sync log: "look 0.8, lists 1.9, ...". */
@@ -233,10 +235,16 @@ public class CloudSync {
     static final class Known {
         final Plan plan;
         final List<Snapshot.Summary> points;
+        /** In the newest restore point: what the vaults hold. The rest is only kept for older points. */
+        final int items;
+        /** -1 when this phone doesn't have that point's own list. */
+        final long bytes;
 
-        Known(Plan plan, List<Snapshot.Summary> points) {
+        Known(Plan plan, List<Snapshot.Summary> points, int items, long bytes) {
             this.plan = plan;
             this.points = points;
+            this.items = items;
+            this.bytes = bytes;
         }
     }
 
@@ -244,8 +252,19 @@ public class CloudSync {
         JSONObject index = DriveStore.keptDocument(context, ObjectIndex.FILE_NAME);
         if (index == null) return null;
         try {
-            Plan plan = plan(context, ObjectIndex.fromJson(index));
-            return new Known(plan, summaries(DriveStore.keptDocument(context, SNAPSHOT_INDEX)));
+            ObjectIndex stored = ObjectIndex.fromJson(index);
+            List<Snapshot.Summary> points = summaries(DriveStore.keptDocument(context, SNAPSHOT_INDEX));
+            int items = points.isEmpty() ? 0 : points.get(0).itemCount;
+            long bytes = points.isEmpty() ? 0 : -1;
+            JSONObject newest = points.isEmpty() ? null : DriveStore.keptDocument(context, points.get(0).id + ".json");
+            if (newest != null) {
+                bytes = 0;
+                for (String name : Snapshot.fromJson(newest).mediaFileNames()) {
+                    ObjectIndex.Entry entry = stored.get(name);
+                    if (entry != null) bytes += entry.size;
+                }
+            }
+            return new Known(plan(context, stored), points, items, bytes);
         } catch (Exception e) {
             Log.w(TAG, "Couldn't read what was kept of the backup", e);
             return null;
@@ -492,7 +511,10 @@ public class CloudSync {
                 return null;
             });
             writes.add(() -> {
-                if (index.isChanged() || store.checksum(ObjectIndex.FILE_NAME, rootId).isEmpty()) index.save(store, rootId);
+                if (index.isChanged() || store.checksum(ObjectIndex.FILE_NAME, rootId).isEmpty()) {
+                    if (store.changedMeanwhile(ObjectIndex.FILE_NAME, rootId)) index.addMissing(loadIndex());
+                    index.save(store, rootId);
+                }
                 prefs().edit().remove(PREF_UPLOADING).apply();
                 return null;
             });
@@ -506,6 +528,7 @@ public class CloudSync {
             });
             lanes(writes, writes.size(), Operation::run);
             lap("write");
+            boolean crossed = false;
             if (same) {
                 log("The newest restore point already holds all of this");
             } else {
@@ -516,6 +539,13 @@ public class CloudSync {
                 summary.installId = snapshot.installId;
                 summary.itemCount = snapshot.media.size();
                 summary.totalBytes = index.totalBytes();
+                if (store.changedMeanwhile(SNAPSHOT_INDEX, snapshotsId)) {
+                    // Another device published while this one worked: its point stays on the list, and the
+                    // next sync brings the two together.
+                    crossed = true;
+                    log("Another device backed up at the same time; the next sync joins the two");
+                    summaries = readSnapshotIndex();
+                }
                 summaries.add(summary);
                 retained = applyRetention(summaries, System.currentTimeMillis());
                 writeSnapshotIndex(retained);
@@ -531,7 +561,7 @@ public class CloudSync {
                 collectGarbage(index, snapshot.mediaFileNames(), retained);
             }
             failedItems += failed;
-            matched(failed == 0);
+            matched(failed == 0 && !crossed);
             if (failed > 0) log("! " + failed + " items could not be uploaded this time");
             stage(progress, "Done");
             return snapshot;
@@ -639,8 +669,18 @@ public class CloudSync {
     /** The newest restore point, or null (none yet, or a damaged one). */
     private Snapshot newestRemote(List<Snapshot.Summary> summaries, VaultCrypto.KeyResolver resolver) throws IOException {
         if (summaries.isEmpty()) return null;
+        String name = summaries.get(0).id + ".json";
         try {
-            JSONObject document = store.readEncrypted(summaries.get(0).id + ".json", snapshotsId, resolver);
+            JSONObject document;
+            try {
+                document = store.readEncrypted(name, snapshotsId, resolver);
+            } catch (IOException network) {
+                throw network;
+            } catch (Exception stale) {
+                // The copy here may be from before another device gave the backup a new key.
+                if (!store.forgetKept(name)) throw stale;
+                document = store.readEncrypted(name, snapshotsId, resolver);
+            }
             return document == null ? null : Snapshot.fromJson(document);
         } catch (IOException network) {
             // Not "there is none": going on would publish a restore point without what others stored.
@@ -1170,11 +1210,9 @@ public class CloudSync {
     private void publishKeyring(boolean always) throws Exception {
         List<VaultEntity> vaults = syncedVaults();
         String locks = VaultCrypto.keyringState(context, vaults);
-        if (!always && hash(locks + store.checksum(VaultCrypto.KEYRING_FILE, rootId))
-                .equals(prefs().getString(PREF_KEYRING, null))) return;
+        if (!always && hash(locks).equals(prefs().getString(PREF_KEYRING, null))) return;
         store.writePlain(VaultCrypto.KEYRING_FILE, rootId, VaultCrypto.buildKeyring(context, vaults));
-        prefs().edit().putString(PREF_KEYRING,
-                hash(locks + store.checksum(VaultCrypto.KEYRING_FILE, rootId))).apply();
+        prefs().edit().putString(PREF_KEYRING, hash(locks)).apply();
     }
 
     /**

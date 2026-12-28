@@ -72,6 +72,7 @@ public class ShareToVaultActivity extends AppCompatActivity {
             out.add(Manifest.permission.READ_MEDIA_IMAGES);
             out.add(Manifest.permission.READ_MEDIA_VIDEO);
         }
+        if (VaultMedia.askForLocation(this)) out.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
         out.removeIf(p -> checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED);
         return out.toArray(new String[0]);
     }

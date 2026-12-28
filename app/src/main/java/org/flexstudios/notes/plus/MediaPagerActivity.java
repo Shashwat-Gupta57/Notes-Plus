@@ -119,7 +119,7 @@ public class MediaPagerActivity extends VaultActivity implements MediaPagerAdapt
             }
         });
 
-        loadItems();
+        loadItems(getIntent().getStringExtra(EXTRA_INITIAL_FILE), null);
     }
 
     private void drawEdgeToEdge() {
@@ -140,15 +140,16 @@ public class MediaPagerActivity extends VaultActivity implements MediaPagerAdapt
         });
     }
 
-    private void loadItems() {
+    /** Opens at {@code initialFile}, leaving out {@code gone}, which is being deleted. */
+    private void loadItems(String initialFile, String gone) {
         int albumId = getIntent().getIntExtra(EXTRA_ALBUM_ID, -1);
         boolean favourites = getIntent().getBooleanExtra(EXTRA_FAVOURITES, false);
-        String initialFile = getIntent().getStringExtra(EXTRA_INITIAL_FILE);
         AppDatabase.IO.execute(() -> {
             SecretDao dao = database.secretDao();
             List<SecretItem> rows = favourites ? dao.favouriteRows(vaultId)
                     : albumId >= 0 ? dao.albumRows(vaultId, albumId)
                     : dao.galleryRows(vaultId);
+            rows.removeIf(r -> r.fileName.equals(gone));
             int initial = 0;
             for (int i = 0; i < rows.size(); i++) {
                 if (rows.get(i).fileName.equals(initialFile)) {
@@ -164,6 +165,7 @@ public class MediaPagerActivity extends VaultActivity implements MediaPagerAdapt
                     finish();
                     return;
                 }
+                if (adapter != null) adapter.releaseAll();
                 adapter = new MediaPagerAdapter(this, items, AppDatabase.IO, this);
                 int position = Math.min(start, items.size() - 1);
                 adapter.onPageSelected(position);
@@ -412,12 +414,22 @@ public class MediaPagerActivity extends VaultActivity implements MediaPagerAdapt
     private void moveCurrentToGallery() {
         SecretItem item = current();
         if (item == null) return;
-        int position = viewPager.getCurrentItem();
+        AppDatabase.IO.execute(() -> {
+            SecretEntity entity = database.secretDao().getSecretByFileName(item.fileName);
+            if (entity == null) return;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) askWhereTo(Collections.singletonList(entity), dir -> moveToGallery(item, dir));
+            });
+        });
+    }
+
+    private void moveToGallery(SecretItem item, String dir) {
+        int position = items.indexOf(item);
         AppDatabase.IO.execute(() -> {
             try {
                 SecretEntity entity = database.secretDao().getSecretByFileName(item.fileName);
                 if (entity == null) return;
-                VaultMedia.restoreToDevice(this, entity);
+                VaultMedia.restoreToDevice(this, entity, dir);
                 runOnUiThread(() -> {
                     removePage(position, item);
                     Snackbar.make(root, "Moved back to your gallery", Snackbar.LENGTH_SHORT).show();
@@ -504,7 +516,36 @@ public class MediaPagerActivity extends VaultActivity implements MediaPagerAdapt
                     .setTitle("Details")
                     .setMessage(info.toString())
                     .setPositiveButton("Done", null)
+                    .setNeutralButton("Change date…", (d, w) -> askDate(entity))
                     .show());
+        });
+    }
+
+    /** A new day, then a new time. The seconds stay, so photos of one minute keep their order. */
+    private void askDate(SecretEntity entity) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(entity.getDateTaken());
+        new android.app.DatePickerDialog(this, (picker, y, m, day) ->
+                new android.app.TimePickerDialog(this, (clock, hour, minute) -> {
+                    c.set(y, m, day, hour, minute);
+                    setDate(entity.getFileName(), c.getTimeInMillis());
+                }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE),
+                        android.text.format.DateFormat.is24HourFormat(this)).show(),
+                c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).show();
+    }
+
+    private void setDate(String fileName, long taken) {
+        String gone = pendingDelete == null ? null : pendingDelete.fileName;
+        commitPendingDelete();
+        if (undoBar != null) undoBar.dismiss();
+        AppDatabase.IO.execute(() -> {
+            database.secretDao().setDateTaken(fileName, taken, System.currentTimeMillis());
+            if (SecurityHelper.isAutoSyncEnabled(this)) SyncWorker.requestBackup(this);
+            runOnUiThread(() -> {
+                savedPosition = -1;
+                loadItems(fileName, gone); // It has moved among the others.
+                Snackbar.make(root, "Date changed", Snackbar.LENGTH_SHORT).show();
+            });
         });
     }
 

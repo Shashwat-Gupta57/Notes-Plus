@@ -790,7 +790,7 @@ public final class VaultCrypto {
     private static final String[] LEGACY_PREFIXES = {
             "thumb_", "thumb_album_", "pager_", "share_", "temp_view_", "temp_play_",
             "restore_", "cloud_", "v_", "tmp_", "up_", "backup_temp", "restore_temp",
-            "migrate_", "local_restore"
+            "migrate_", "local_restore", "temp" // ExifInterface's, while it saves a date
     };
 
     /** Decrypted copies handed to other apps through the FileProvider. */

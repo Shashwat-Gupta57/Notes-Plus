@@ -204,12 +204,9 @@ public class UnlockActivity extends AppCompatActivity implements UnlockPagerAdap
             return;
         }
 
-        VaultEntity matchedVault = null;
+        List<VaultEntity> matched = new java.util.ArrayList<>();
         for (VaultEntity v : allVaults) {
-            if (type.equals(v.getLockType()) && value.equals(v.getLockValue())) {
-                matchedVault = v;
-                break;
-            }
+            if (type.equals(v.getLockType()) && value.equals(v.getLockValue())) matched.add(v);
         }
 
         if (notes) {
@@ -267,24 +264,38 @@ public class UnlockActivity extends AppCompatActivity implements UnlockPagerAdap
             return;
         }
 
-        if (matchedVault != null) {
-            SecurityHelper.getAppPrefs(this).edit()
-                    .remove(KEY_FAILURES).remove(KEY_LOCKED_UNTIL).apply();
-            SecurityHelper.updateLastActiveTime(this);
-            if (verifyOnly) {
-                setResult(RESULT_OK);
-            } else {
-                Intent intent = new Intent(this, SecretGalleryActivity.class);
-                intent.putExtra(EXTRA_UNLOCKED_FLAG, true);
-                intent.putExtra(EXTRA_VAULT_ID, matchedVault.getId());
-                java.util.ArrayList<Uri> shared = ShareToVaultActivity.shared(getIntent());
-                if (shared != null) ShareToVaultActivity.forward(intent, shared);
-                startActivity(intent);
-            }
-            finish();
-        } else {
+        if (matched.isEmpty()) {
             handleFailedAttempt();
+            return;
         }
+        SecurityHelper.getAppPrefs(this).edit().remove(KEY_FAILURES).remove(KEY_LOCKED_UNTIL).apply();
+        if (verifyOnly) {
+            SecurityHelper.updateLastActiveTime(this);
+            setResult(RESULT_OK);
+            finish();
+        } else if (matched.size() == 1) {
+            openVault(matched.get(0));
+        } else {
+            // Made on two devices with one lock, and brought together by a sync. Taking the first would hide the others.
+            String[] names = new String[matched.size()];
+            for (int i = 0; i < names.length; i++) names[i] = matched.get(i).getName();
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("This lock opens " + names.length + " vaults")
+                    .setItems(names, (d, which) -> openVault(matched.get(which)))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }
+    }
+
+    private void openVault(VaultEntity vault) {
+        SecurityHelper.updateLastActiveTime(this);
+        Intent intent = new Intent(this, SecretGalleryActivity.class);
+        intent.putExtra(EXTRA_UNLOCKED_FLAG, true);
+        intent.putExtra(EXTRA_VAULT_ID, vault.getId());
+        java.util.ArrayList<Uri> shared = ShareToVaultActivity.shared(getIntent());
+        if (shared != null) ShareToVaultActivity.forward(intent, shared);
+        startActivity(intent);
+        finish();
     }
 
     /**

@@ -1,33 +1,33 @@
 {
-  "versionCode": 55,
-  "versionName": "22.9",
+  "versionCode": 56,
+  "versionName": "23.0",
   "forced": false,
-  "changelog": "Notes+ 22.9: the vault's Google Drive sync no longer slows down when your Drive holds two folders with the same name, and always notices what your computer added. The sync log names slow steps. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-22.9.apk",
-  "sha256": "8ee39d47885fe1b06b5ad0eab88facda2524cd7f51254d0bf89e0afcf73b40b6",
+  "changelog": "Notes+ 23.0: change the date of a photo or video in the vault. Photos you move back to your gallery keep the date they were taken, and you choose the album. When one lock opens two vaults, it asks which one. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.0.apk",
+  "sha256": "cc65a21e89b6ccc571a6553f89300db4f5cab22361a99b58bd412f600b501619",
   "desktop": {
-    "versionName": "22.9",
-    "url": "https://releases.talken.in/desktop/22.9/Notes-Plus-Setup-22.9.exe",
-    "sha256": "404084801e8680def6d10eec28ad48d9603ac43b613b9a382971f9e68d79854b",
+    "versionName": "23.0",
+    "url": "https://releases.talken.in/desktop/23.0/Notes-Plus-Setup-23.0.exe",
+    "sha256": "ae979814971431d4fa55b3a3ba1258cf844fb9e26d545e5176f3e3670426a77b",
     "size": "72 MB",
-    "zip": "https://releases.talken.in/desktop/22.9/Notes-Plus-Windows-22.9.zip",
-    "zipSha256": "207b9d86d7920801e4a60db9762d735601acda53eec869d0a0f2e4c6d6d845ed",
-    "changelog": "Notes+ 22.9 for Windows: the photo vault's Google Drive sync is much faster, and says what is backed up, what is waiting and why it stopped, with a sync log. Photos not backed up yet have a small cloud. Restore points are a short list."
+    "zip": "https://releases.talken.in/desktop/23.0/Notes-Plus-Windows-23.0.zip",
+    "zipSha256": "45a2a626b4b334ba37e1dbfa181d6c22798c26a24fd29a309c3c87e3942c4eb6",
+    "changelog": "Notes+ 23.0 for Windows: when one lock opens two photo vaults, it asks which one instead of hiding the other. The vault's sync notices your phone's changes at once, and dates you change on the phone show here too."
   },
   "linux": {
-    "versionName": "22.9",
+    "versionName": "23.0",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/22.9/notes-plus_22.9_amd64.deb",
-    "debSha256": "9ab6f21cde2133aa2c3d95031e5ab98b37e58a55eb604e0e1e53213c4fdaa0bf",
-    "appImage": "https://releases.talken.in/linux/22.9/Notes-Plus-22.9-x86_64.AppImage",
-    "appImageSha256": "a81127533663aa7c0031b31456155061f0853ef1af268b44d4d43f896ad9c957",
-    "tarGz": "https://releases.talken.in/linux/22.9/Notes-Plus-Linux-22.9.tar.gz",
-    "tarGzSha256": "1b1f29e77667de536f303c3f7c30f09bd2c447fea862e69067a120cd3e928621",
+    "deb": "https://releases.talken.in/linux/23.0/notes-plus_23.0_amd64.deb",
+    "debSha256": "d76fac0eeabe3bf48ea9bca5b491994883612703dd790cd6918737f7b7a32ba2",
+    "appImage": "https://releases.talken.in/linux/23.0/Notes-Plus-23.0-x86_64.AppImage",
+    "appImageSha256": "32bdd00c6a374519f0c78973bfc323eb5af612af2428cadc3f6ea68cdcea857e",
+    "tarGz": "https://releases.talken.in/linux/23.0/Notes-Plus-Linux-23.0.tar.gz",
+    "tarGzSha256": "31ca7f0c976a18af177191300a395c74828fc17790cb5f1c1453f828e30460ca",
     "size": "68 MB",
-    "changelog": "Notes+ 22.9 for Linux: the photo vault's Google Drive sync is much faster, and says what is backed up, what is waiting and why it stopped, with a sync log. Photos not backed up yet have a small cloud. Restore points are a short list."
+    "changelog": "Notes+ 23.0 for Linux: when one lock opens two photo vaults, it asks which one instead of hiding the other. The vault's sync notices your phone's changes at once, and dates you change on the phone show here too."
   },
   "web": {
-    "versionName": "22.9",
-    "changelog": "Notes+ on the web 22.9: in step with the apps. No changes to how it works."
+    "versionName": "23.0",
+    "changelog": "Notes+ on the web 23.0: when one lock opens two photo vaults, it asks which one. Dates you change on the phone show here too."
   }
 }

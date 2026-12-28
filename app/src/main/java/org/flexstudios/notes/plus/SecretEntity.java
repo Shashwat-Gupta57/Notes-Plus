@@ -31,6 +31,8 @@ public class SecretEntity {
     private String contentHash;
     /** Video length; 0 for photos and for videos not yet measured. */
     private long durationMs;
+    /** When {@code dateTaken} was changed by hand; 0: it's the photo's own. Then it goes into the file when it leaves the vault. */
+    private long dateEditedAt;
 
     public SecretEntity(String fileName, String originalPath, long dateTaken, long dateAdded, boolean isVideo, int vaultId) {
         this.fileName = fileName;
@@ -69,4 +71,6 @@ public class SecretEntity {
     public void setContentHash(String contentHash) { this.contentHash = contentHash; }
     public long getDurationMs() { return durationMs; }
     public void setDurationMs(long durationMs) { this.durationMs = durationMs; }
+    public long getDateEditedAt() { return dateEditedAt; }
+    public void setDateEditedAt(long dateEditedAt) { this.dateEditedAt = dateEditedAt; }
 }

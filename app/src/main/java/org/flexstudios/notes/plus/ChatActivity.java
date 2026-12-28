@@ -91,8 +91,6 @@ public class ChatActivity extends VaultActivity {
             new ActivityResultContracts.OpenDocument(), this::sendPicked);
     private final ActivityResultLauncher<String[]> pickBackground = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::setBackgroundPhoto);
-    private final ActivityResultLauncher<String[]> mediaPermission = registerForActivityResult(
-            new ActivityResultContracts.RequestMultiplePermissions(), granted -> loadRecent());
 
     private static final String PREF_KEYBOARD = "chat_keyboard_height";
     /** The next photo or video goes as view-once. Reset after each send. */
@@ -897,29 +895,13 @@ public class ChatActivity extends VaultActivity {
         if (hasMediaAccess()) {
             loadRecent();
         } else {
-            expectExternalActivity();
-            mediaPermission.launch(android.os.Build.VERSION.SDK_INT >= 33
-                    ? new String[]{android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO}
-                    : new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE});
+            askMediaAccess(this::loadRecent);
         }
     }
 
     private void hidePicker() {
         findViewById(R.id.pickerPanel).setVisibility(View.GONE);
         closePicker.setEnabled(false);
-    }
-
-    private boolean hasMediaAccess() {
-        String[] permissions = android.os.Build.VERSION.SDK_INT >= 34
-                ? new String[]{android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO,
-                "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}
-                : android.os.Build.VERSION.SDK_INT >= 33
-                ? new String[]{android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO}
-                : new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE};
-        for (String p : permissions) {
-            if (ContextCompat.checkSelfPermission(this, p) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
-        }
-        return false;
     }
 
     /** The newest 120 photos and videos on the phone. */

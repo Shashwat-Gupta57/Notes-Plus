@@ -131,6 +131,7 @@ class StandInDrive extends HttpTransport {
         if ("GET".equals(method)) {
             Item item = items.get(id);
             if (item == null) return error(404, "notFound");
+            if (!query.contains("alt=media")) return json(item);
             downloads.incrementAndGet();
             Response r = new Response(200, item.bytes);
             r.headers.put("Content-Range", "bytes 0-" + (item.bytes.length - 1) + "/" + item.bytes.length);
@@ -182,9 +183,22 @@ class StandInDrive extends HttpTransport {
         for (Matcher m = Pattern.compile("'([^']*)' in parents").matcher(q); m.find(); ) parents.add(m.group(1));
         JSONArray files = new JSONArray();
         for (Item i : items.values()) {
+            if (searchLags && i.name.endsWith("index.json") && searched.containsKey(i.id)) {
+                files.put(searched.get(i.id)); // As the search last had it.
+                continue;
+            }
             if ((names.isEmpty() || names.contains(i.name)) && (parents.isEmpty() || parents.contains(i.parent))) files.put(describe(i));
         }
         return new Response(200, new JSONObject().put("files", files).toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Drive's search goes on answering with what it had when this was set. */
+    private boolean searchLags;
+    private final Map<String, JSONObject> searched = new HashMap<>();
+
+    synchronized void searchLags() throws Exception {
+        for (Item i : items.values()) searched.put(i.id, describe(i));
+        searchLags = true;
     }
 
     private static JSONObject describe(Item i) throws Exception {

@@ -40,6 +40,9 @@ public interface SecretDao {
     @Query("UPDATE secrets SET durationMs = :durationMs WHERE fileName = :fileName")
     void setDuration(String fileName, long durationMs);
 
+    @Query("UPDATE secrets SET dateTaken = :dateTaken, dateEditedAt = :editedAt WHERE fileName = :fileName")
+    void setDateTaken(String fileName, long dateTaken, long editedAt);
+
     @Query("UPDATE secrets SET isFavourite = :favourite WHERE fileName IN (:fileNames)")
     void setFavourite(List<String> fileNames, boolean favourite);
 

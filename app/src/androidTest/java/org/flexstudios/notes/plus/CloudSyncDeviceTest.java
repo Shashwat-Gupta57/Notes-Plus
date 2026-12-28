@@ -98,14 +98,14 @@ public class CloudSyncDeviceTest {
         assertEquals(0, CloudSync.known(context).plan.toUpload.size());
         assertEquals(1, CloudSync.known(context).points.size());
 
-        assertEquals("nothing changed: one request", 1, requestsOf(() -> sync().pullThenPush(null)));
-        assertEquals(1, requestsOf(() -> sync().backup(sync().plan(), CloudSync.Resolution.MERGE, null)) - 1);
+        assertEquals("nothing changed: each list asked, no more", 3, requestsOf(() -> sync().pullThenPush(null)));
+        assertEquals(6, requestsOf(() -> sync().backup(sync().plan(), CloudSync.Resolution.MERGE, null)));
 
         String added = add(60, 30_000);
         assertEquals(1, CloudSync.known(context).plan.toUpload.size());
         int one = requestsOf(() -> sync().pullThenPush(null));
         Log.i("SYNCTEST", "one new photo: " + one + " requests");
-        assertTrue("one photo took " + one, one <= 7);
+        assertTrue("one photo took " + one, one <= 10);
         assertEquals(3, drive.in("snapshots").size());
 
         loseLocally(added);
@@ -114,6 +114,22 @@ public class CloudSyncDeviceTest {
         assertArrayEquals(bytes(50, 11 * 1024 * 1024), VaultCrypto.readAll(context, new File(VaultMedia.vaultDir(context), big)));
         assertNotNull(db.secretDao().getSecretByFileName(added));
         assertEquals("bringing items back makes no restore point", 3, drive.in("snapshots").size());
+    }
+
+    @Test
+    public void aChangedDateReachesOtherDevicesAndStays() throws Exception {
+        String name = add(1, 1000);
+        sync().pullThenPush(null);
+        db.secretDao().setDateTaken(name, 999, 5);
+        sync().pullThenPush(null);
+        db.secretDao().setDateTaken(name, 1, 0); // As a device that hasn't heard of it.
+        sync().pullThenPush(null);
+        assertEquals(999, db.secretDao().getSecretByFileName(name).getDateTaken());
+        loseLocally(name);
+        sync().pullThenPush(null);
+        assertEquals(999, db.secretDao().getSecretByFileName(name).getDateTaken());
+        assertEquals(5, db.secretDao().getSecretByFileName(name).getDateEditedAt());
+        assertEquals("and then nothing more to do", 3, requestsOf(() -> sync().pullThenPush(null)));
     }
 
     @Test
@@ -127,7 +143,7 @@ public class CloudSyncDeviceTest {
         assertFalse(new File(VaultMedia.vaultDir(context), gone).exists());
         for (int i = 0; i < 4; i++) sync().pullThenPush(null);
         assertTrue(VaultMarks.removedMarks(context).isEmpty());
-        assertEquals(1, requestsOf(() -> sync().pullThenPush(null)));
+        assertEquals(3, requestsOf(() -> sync().pullThenPush(null)));
         assertNull(db.secretDao().getSecretByFileName(gone));
         assertEquals("an older restore point still names it", 2, drive.in("objects").size());
     }
@@ -234,7 +250,7 @@ public class CloudSyncDeviceTest {
         CloudSync first = sync();
         int asked = requestsOf(() -> first.pullThenPush(null));
         Log.i("SYNCTEST", "first after an update: " + asked + " requests (" + first.laps() + ")");
-        assertTrue("took " + asked, asked <= 10);
+        assertTrue("took " + asked, asked <= 14);
         assertTrue(CloudSync.tidyIsDue(context));
 
         sync().tidy();
@@ -242,9 +258,9 @@ public class CloudSyncDeviceTest {
         assertNotNull("an object a kept restore point names stays", drive.named(gone));
         assertFalse(CloudSync.tidyIsDue(context));
         for (int i = 0; i < 3; i++) sync().pullThenPush(null);
-        assertEquals(1, requestsOf(() -> sync().pullThenPush(null)));
+        assertEquals(3, requestsOf(() -> sync().pullThenPush(null)));
         sync().tidy();
-        assertEquals("tidying isn't a change", 1, requestsOf(() -> sync().pullThenPush(null)));
+        assertEquals("tidying isn't a change", 3, requestsOf(() -> sync().pullThenPush(null)));
     }
 
     /** Two folders of one name on the path: found once the long way, then as quick as ever, and never blind to a change. */
@@ -259,17 +275,55 @@ public class CloudSyncDeviceTest {
         twin.parent = "somewhere";
         drive.items.put(twin.id, twin);
         sync().pullThenPush(null);
-        assertEquals(1, requestsOf(() -> sync().pullThenPush(null)));
+        assertEquals(3, requestsOf(() -> sync().pullThenPush(null)));
         add(2, 1000);
         int one = requestsOf(() -> sync().pullThenPush(null));
-        assertTrue("one photo took " + one, one <= 7);
+        assertTrue("one photo took " + one, one <= 10);
         // Another device writes the list: seen, though nothing changed here.
         StandInDrive.Item list = drive.named("index.json");
         list.bytes = java.util.Arrays.copyOf(list.bytes, list.bytes.length);
         DriveStore other = new DriveStore(context, drive, request -> {}, true);
         other.look(Arrays.asList("objects_index.json"), Arrays.asList("index.json"));
         other.writeEncrypted("index.json", list.parent, new org.json.JSONObject().put("snapshots", new org.json.JSONArray()));
-        assertTrue(requestsOf(() -> sync().pullThenPush(null)) > 1);
+        assertTrue(requestsOf(() -> sync().pullThenPush(null)) > 3);
+    }
+
+    /** Drive's search can lag behind what another device wrote; and two devices can back up at once. */
+    @Test
+    public void anotherDevicesBackupIsSeenAtOnceAndNeverWrittenOver() throws Exception {
+        add(1, 1000);
+        sync().pullThenPush(null);
+        drive.searchLags();
+        SecurityHelper.getAppPrefs(context).edit().remove("drive_folders").commit(); // The day's search is due.
+        StandInDrive.Item list = drive.named("index.json");
+        DriveStore other = new DriveStore(context, drive, request -> {}, true);
+        org.json.JSONObject theirs = new org.json.JSONObject().put("id", "20260101T000000Z-1").put("createdAt", 5L).put("itemCount", 7).put("pinned", true);
+        org.json.JSONArray both = other.readEncrypted("index.json", list.parent, VaultCrypto.localResolver(context, null)).getJSONArray("snapshots").put(theirs);
+        other.writeEncrypted("index.json", list.parent, new org.json.JSONObject().put("snapshots", both));
+        assertEquals("the list itself is asked, not the search", 2, sync().listRestorePoints().size());
+
+        // This phone is mid-backup when the other publishes.
+        add(2, 1000);
+        boolean[] done = {false};
+        sync().backup(sync().plan(), CloudSync.Resolution.MERGE, new CloudSync.Progress() {
+            @Override public void onStage(String message) {
+                if (!"Finishing".equals(message) || done[0]) return;
+                done[0] = true;
+                try {
+                    both.put(new org.json.JSONObject().put("id", "20260102T000000Z-2").put("createdAt", 6L).put("itemCount", 8).put("pinned", true));
+                    other.writeEncrypted("index.json", list.parent, new org.json.JSONObject().put("snapshots", both));
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            }
+
+            @Override public void onItem(int now, int total, long bytesDone, long bytesTotal) {}
+        });
+        assertTrue(done[0]);
+        assertFalse("so the next sync doesn't stop at \"nothing changed\"", SecurityHelper.getAppPrefs(context).contains("drive_matched"));
+        java.util.Set<String> ids = new HashSet<>();
+        for (Snapshot.Summary p : sync().listRestorePoints()) ids.add(p.id);
+        assertTrue("theirs is still on the list", ids.contains("20260102T000000Z-2") && ids.size() == 4);
     }
 
     /** With the delay a phone's connection has: figures for the log, no assertion on the clock. */

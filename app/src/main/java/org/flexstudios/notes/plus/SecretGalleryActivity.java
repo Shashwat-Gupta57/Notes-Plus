@@ -451,12 +451,21 @@ public class SecretGalleryActivity extends VaultActivity {
 
     private void restore(List<String> names) {
         if (names.isEmpty()) return;
+        executor.execute(() -> {
+            List<SecretEntity> items = database.secretDao().getByFileNames(names);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) askWhereTo(items, dir -> restore(names, dir));
+            });
+        });
+    }
+
+    private void restore(List<String> names, String dir) {
         adapter.setSelectionMode(false);
         executor.execute(() -> {
             int count = 0;
             for (SecretEntity entity : database.secretDao().getByFileNames(names)) {
                 try {
-                    VaultMedia.restoreToDevice(this, entity);
+                    VaultMedia.restoreToDevice(this, entity, dir);
                     count++;
                 } catch (Exception e) {
                     Log.e(TAG, "Restore failed for " + entity.getFileName(), e);
@@ -738,10 +747,14 @@ public class SecretGalleryActivity extends VaultActivity {
     private void pickFile() {
         // Up to Android 10 originals are removed through the file system (legacy storage),
         // which needs the write permission. From 11 on, MediaStore needs none.
+        List<String> wanted = new ArrayList<>();
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, WRITE_PERMISSION);
+                != PackageManager.PERMISSION_GRANTED) wanted.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        if (VaultMedia.askForLocation(this)) wanted.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
+        if (!wanted.isEmpty()) {
+            expectExternalActivity();
+            requestPermissions(wanted.toArray(new String[0]), WRITE_PERMISSION);
             return;
         }
         expectExternalActivity();
@@ -756,10 +769,10 @@ public class SecretGalleryActivity extends VaultActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
                                            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == WRITE_PERMISSION && grantResults.length > 0
-                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            pickFile();
-        }
+        if (requestCode != WRITE_PERMISSION || grantResults.length == 0) return;
+        // The place photos were taken can be refused; removing originals (first, when asked) can't.
+        if (Manifest.permission.ACCESS_MEDIA_LOCATION.equals(permissions[0])
+                || grantResults[0] == PackageManager.PERMISSION_GRANTED) pickFile();
     }
 
     @Override

@@ -26,7 +26,7 @@ No MVVM, no repository layer. Activities talk to Room DAOs directly and hop thre
 executor per click. Media operations go through `VaultMedia`, never re-implemented in a
 screen.
 
-**Persistence** — `AppDatabase` (Room, singleton, version 24, `notes_database`)
+**Persistence** — `AppDatabase` (Room, singleton, version 25, `notes_database`)
 
 | Entity | Table | Notes |
 |---|---|---|
@@ -42,7 +42,7 @@ must match the `@Index`es on `SecretEntity` exactly), 10→11 adds `durationMs`,
 chat tables, 14→15 chat vault sync (`updatedAt`/`dirty`/`deleted`) and conversation `moved`,
 15→16 chat media, nicknames and shared backgrounds, 16→17 chat photos, ID aliases and list
 backgrounds, 17→18 group notes, group chats and message senders, 18→19 sent notes (`sentTo`,
-`sentMedia`, `sharedFrom`), 19→20 `archived` and `folder` (how a note is filed), 20→21 `template`, 21→22 `hidden`, 22→23 vault `lockChangedAt`, 23→24 `trashed`. Only `fallbackToDestructiveMigrationFrom(1)`
+`sentMedia`, `sharedFrom`), 19→20 `archived` and `folder` (how a note is filed), 20→21 `template`, 21→22 `hidden`, 22→23 vault `lockChangedAt`, 23→24 `trashed`, 24→25 `secrets.dateEditedAt`. Only `fallbackToDestructiveMigrationFrom(1)`
 is on, so a missing migration now crashes instead of wiping the vault — **always add it**.
 `onOpen` seeds vault 1 asynchronously; setup calls `AppDatabase.ensureMainVault` itself so it
 never races the unlock screen.
@@ -311,11 +311,13 @@ changes one here. The same rules, and `SnapshotSettleTest`'s cases, are in the d
 and the web's `vault-rules.js` (`app/tests/vault-rules.test.mjs`).
 
 **Sync speed and state** (Android 22.7, desktop 22.9: `CloudBackup` works the same way, with `CloudBackupTest` against `StandInDrive`): `DriveStore.look` finds
-the folders and the three lists with their checksums in one request. Of two folders with one name the newest wins, on both; when one listing can't tell (two "Notes-plus"), they're
-found step by step and pinned for a day (`drive_folders`), never left unknown: without checksums a change made elsewhere can't be seen, so `unchanged` is false then. Now a document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
+the folders and the three lists by searching once a day and pins their ids (`drive_folders`); every other sync asks for the three lists by id (`lookAtPinned`), because Drive's search can
+answer with old checksums for a while and once hid another device's backup. Of two folders with one name the newest wins. Without checksums a change made elsewhere can't be seen, so `unchanged` is false then. The lists are
+checked again just before they're written (`changedMeanwhile`): if another device wrote meanwhile, theirs is read and joined, or the next sync does it (`drive_matched` cleared). A document whose checksum matches the copy in `filesDir/cloud_docs` isn't downloaded. `CloudSync.unchanged` (a hash of this
 phone's vault and those checksums, `drive_matched`) ends a sync there when nothing changed; anything new that a restore point carries must be
 in `state()`. Files move `LANES` at a time (shared state under `synchronized (index)`). No restore point is written when it would equal the newest
-(`Snapshot.sameContentAs`; one made by another device is compared without that device's wallpapers, lock screen and vault names, or two devices would each save after the other). Writes that don't need each other go together, the snapshot list last (nothing exists until it names it); a new store's keyring goes first.
+(`Snapshot.sameContentAs`; one made by another device is compared without that device's wallpapers, lock screen and vault names, or two devices would each save after the other). Writes that don't need each other go together, the snapshot list last (nothing exists until it names it); a new store's keyring goes first, and it's rewritten only when this device's locks changed.
+"Backed up" in Settings is the newest point's items; the rest of `objects_index.json` is "Also kept for older restore points".
 Tidying (aged-out points, unused objects) is `CloudSync.tidy`, its own daily work 15 minutes after a sync, never while someone waits. A refused sign-in is
 `DriveStore.AuthException` at once (it extends IOException in Google's library and used to be retried in silence). `SyncWorker` keeps the reason
 in `drive_problem`, shown in Settings and the gallery; `drive_backup_wanted` outlives a failed run; the keyring has its own queue. Screens draw
@@ -325,6 +327,12 @@ sync misbehaves. `CloudSyncDeviceTest` runs the whole engine against `StandInDri
 **Sharing into the vault** (22.8, Android): `ShareToVaultActivity` ("Notes+ vault" in the share menu, exported; its switch is in the vault's Security page) takes only
 media `content://` addresses that aren't our own, passes them with their read right through `UnlockActivity` to `SecretGalleryActivity`, which asks for the album and imports
 like a picked file. `VaultMedia.mediaStoreUri` finds the original behind another app's provider, to offer removing it.
+
+**Dates and leaving the vault** (23.0, Android's screens only): Android takes a photo's date from its EXIF only with a time zone (or a GPS time) in it, and otherwise needs the file's own time
+to be near; left at "now", the photo moved to today. So `VaultMedia.keepDate` sets the file's time on every copy that leaves (moved back or shared). A photo or video whose date was changed by hand (viewer → Details →
+"Change date…", `SecretEntity.dateEditedAt` > 0) also gets it written inside the copy (`MediaDate`: EXIF saved for JPEG/PNG/WebP, overwritten in place for HEIC, `mvhd` for MP4/MOV); any other leaves byte for byte as it came, and
+the vault's file is never touched. It syncs as the media record's `dateAt`, the newest change winning (`Snapshot.settle`/`apply` on the phone and the desktop, `settle` in `vault-rules.js` and `apply` in `vault-sync.js` on the web). `VaultActivity.askWhereTo` asks
+where items go: `VaultMedia.originalDir`, or an album of the phone's. Importing needs `ACCESS_MEDIA_LOCATION` (asked once), or Android strips the place from what we read. `MediaDateDeviceTest` checks all of it against Android's own gallery.
 
 **Vaults kept on one device** (`LocalVaults` on both apps, `localOnly` in `vault-store.js`): a per-device set of vault uuids
 (never the main one). `Snapshot.keepOut` (web `keepOut`, the same `SnapshotSettleTest` cases) leaves them out of what is captured and
@@ -438,6 +446,9 @@ vault is created on the first right swipe with the gallery main vault's lock *at
 a lock of its own once. Keep it that way: never add a link, count, hint or shared setting
 between the two.
 
+Two vaults can share a lock: `lockInUse` guards one device, but a vault made on another arrives with its own. So the lock screen (all three apps) collects every match and asks
+which to open; settings say "Same lock as …". Never go back to opening the first match: it hid a whole vault, a different one on each device.
+
 `UnlockActivity.EXTRA_VAULT_ID` is the extra that carries the unlocked vault through
 every downstream screen. **Every vault screen extends `VaultActivity`**, which sets
 `FLAG_SECURE` (unless that space's "Allow screenshots" switch is on: `SecurityHelper.applyScreenProtection`, per realm), reads `vaultId`, and enforces auto-lock on resume (relocking via
@@ -523,7 +534,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 55 / "22.9" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v22.9.0` Android, `v22.9` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 56 / "23.0" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.0.0` Android, `v23.0` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

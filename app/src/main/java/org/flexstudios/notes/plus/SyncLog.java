@@ -79,7 +79,7 @@ final class SyncLog {
     static String clean(String text) {
         return text.replaceAll("(?:IMG|VID)_[0-9A-Za-z_]+", "(item)")
                 .replaceAll("[\\w.+-]+@[\\w-]+\\.[\\w.]+", "(account)")
-                .replaceAll("https?://\\S+", "(address)").replace('\n', ' ');
+                .replaceAll("https?://\\S+", "(address)").replace("\n", "; ");
     }
 
     /** Newest last; empty when nothing has been logged. */

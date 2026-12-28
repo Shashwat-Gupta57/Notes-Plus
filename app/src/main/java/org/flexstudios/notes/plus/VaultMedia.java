@@ -102,7 +102,7 @@ public final class VaultMedia {
         String originalPath = path != null ? path
                 : displayName != null ? defaultRestoreDir(isVideo) + "/" + displayName : null;
 
-        long dateTaken = recoverDateTaken(context, uri, path, isVideo);
+        long dateTaken = recoverDateTaken(context, uri, original, path, isVideo);
         long dateAdded = System.currentTimeMillis();
         String fileName = (isVideo ? "VID_" : "IMG_") + dateAdded + "_"
                 + UUID.randomUUID().toString().substring(0, 8);
@@ -175,7 +175,7 @@ public final class VaultMedia {
         }
     }
 
-    private static long recoverDateTaken(Context context, Uri uri, String path, boolean isVideo) {
+    private static long recoverDateTaken(Context context, Uri uri, Uri original, String path, boolean isVideo) {
         if (!isVideo) {
             try (InputStream in = context.getContentResolver().openInputStream(uri)) {
                 if (in != null) {
@@ -184,7 +184,7 @@ public final class VaultMedia {
                     if (date == null) date = exif.getAttribute(ExifInterface.TAG_DATETIME);
                     if (date != null) {
                         Date d = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(date);
-                        if (d != null) return d.getTime();
+                        if (d != null && d.getTime() > 0) return d.getTime(); // A camera with no clock writes zeros.
                     }
                 }
             } catch (Exception ignored) {
@@ -204,7 +204,12 @@ public final class VaultMedia {
                 }
             }
             File f = new File(path);
-            if (f.exists()) return f.lastModified();
+            if (f.lastModified() > 0) return f.lastModified();
+        }
+        // The file itself is often out of our sight; its row still knows how old it is.
+        for (Uri row : new Uri[]{uri, original}) {
+            Long modified = row == null ? null : queryLong(context.getContentResolver(), row, MediaStore.MediaColumns.DATE_MODIFIED);
+            if (modified != null && modified > 0) return modified * 1000;
         }
         return System.currentTimeMillis();
     }
@@ -217,16 +222,20 @@ public final class VaultMedia {
      * From Android 10 the file is written through MediaStore, which needs no permission and
      * makes it appear in gallery apps immediately. Below that it goes back to its original
      * path, never overwriting a file that has since taken that name.
+     *
+     * @param dir an album of the phone's, as a folder in shared storage ("Pictures/Trip"); null: where it came from.
      */
-    public static void restoreToDevice(Context context, SecretEntity entity) throws Exception {
+    public static void restoreToDevice(Context context, SecretEntity entity, String dir) throws Exception {
         File source = fileOf(context, entity);
         if (!source.exists()) throw new IOException("Vault file is missing");
         String name = displayNameOf(entity);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            restoreViaMediaStore(context, entity, source, name);
+            restoreViaMediaStore(context, entity, source, name,
+                    dir != null ? dir : originalDir(entity.getOriginalPath(), entity.isVideo()));
         } else {
-            File target = entity.getOriginalPath() != null
+            File target = dir != null ? new File(new File(Environment.getExternalStorageDirectory(), dir), name)
+                    : entity.getOriginalPath() != null
                     ? new File(entity.getOriginalPath())
                     : new File(Environment.getExternalStoragePublicDirectory(
                             entity.isVideo() ? Environment.DIRECTORY_MOVIES
@@ -239,8 +248,11 @@ public final class VaultMedia {
             try (OutputStream out = new FileOutputStream(target)) {
                 VaultCrypto.decryptTo(context, source, out);
             }
-            if (entity.getDateTaken() != 0 && !target.setLastModified(entity.getDateTaken())) {
-                Log.w(TAG, "Could not restore the original date of " + target.getName());
+            if (!keepDate(target, entity)) {
+                try (OutputStream out = new FileOutputStream(target)) {
+                    VaultCrypto.decryptTo(context, source, out);
+                }
+                keepFileTime(target, entity);
             }
             MediaScannerConnection.scanFile(context, new String[]{target.getAbsolutePath()}, null, null);
         }
@@ -249,7 +261,7 @@ public final class VaultMedia {
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
     private static void restoreViaMediaStore(Context context, SecretEntity entity, File source,
-                                             String name) throws Exception {
+                                             String name, String dir) throws Exception {
         ContentResolver resolver = context.getContentResolver();
         boolean video = entity.isVideo();
         Uri collection = video
@@ -259,7 +271,7 @@ public final class VaultMedia {
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(name, video));
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDirOf(entity));
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
         if (entity.getDateTaken() != 0) values.put(MediaStore.MediaColumns.DATE_TAKEN, entity.getDateTaken());
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
 
@@ -269,6 +281,15 @@ public final class VaultMedia {
             try (OutputStream out = resolver.openOutputStream(item)) {
                 if (out == null) throw new IOException("Could not write to the gallery");
                 VaultCrypto.decryptTo(context, source, out);
+            }
+            // Before it's published: that is when Android reads its date.
+            String path = queryString(resolver, item, MediaStore.MediaColumns.DATA);
+            if (path != null && !keepDate(new File(path), entity)) {
+                try (OutputStream out = resolver.openOutputStream(item, "wt")) {
+                    if (out == null) throw new IOException("Could not write to the gallery");
+                    VaultCrypto.decryptTo(context, source, out);
+                }
+                keepFileTime(new File(path), entity);
             }
             ContentValues done = new ContentValues();
             done.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -280,24 +301,84 @@ public final class VaultMedia {
     }
 
     /**
-     * The directory, relative to shared storage, an item came from — if MediaStore allows
-     * that kind of media there. Otherwise a sensible default.
+     * Gives a decrypted copy the item's own date. The file's time always: galleries go by it when a photo
+     * doesn't say when it was taken, or not in which time zone (left at now, such a photo moved to today).
+     * A date changed in the vault is also written inside the file. False when that went wrong and the
+     * copy has to be written again.
      */
-    private static String relativeDirOf(SecretEntity entity) {
-        String fallback = defaultRestoreDir(entity.isVideo());
-        String original = entity.getOriginalPath();
+    private static boolean keepDate(File copy, SecretEntity entity) {
+        boolean whole = true;
+        if (entity.getDateEditedAt() > 0) {
+            try {
+                MediaDate.write(copy, entity.isVideo(), entity.getDateTaken());
+            } catch (Exception e) {
+                Log.w(TAG, "Could not write the changed date inside the file", e);
+                whole = false;
+            }
+        }
+        keepFileTime(copy, entity);
+        return whole;
+    }
+
+    private static void keepFileTime(File copy, SecretEntity entity) {
+        if (entity.getDateTaken() > 0 && !copy.setLastModified(entity.getDateTaken())) Log.w(TAG, "Could not set a file's date");
+    }
+
+    /**
+     * The folder, relative to shared storage, an item goes back to: its own where other apps may put media
+     * (DCIM, Pictures, and Movies for videos), otherwise one of the same name in Pictures or Movies
+     * (WhatsApp Images), or "Restored" when it isn't known or was on a computer.
+     */
+    static String originalDir(String original, boolean video) {
+        String fallback = defaultRestoreDir(video);
         if (original == null) return fallback;
-        String root = Environment.getExternalStorageDirectory().getAbsolutePath() + "/";
-        String parent = new File(original).getParent();
-        if (parent == null) return fallback;
-        String relative = parent.startsWith(root) ? parent.substring(root.length())
-                : parent.startsWith("/") ? null : parent;
-        if (relative == null || relative.isEmpty()) return fallback;
-        String top = relative.split("/")[0];
-        boolean allowed = Environment.DIRECTORY_DCIM.equals(top)
-                || Environment.DIRECTORY_PICTURES.equals(top)
-                || (entity.isVideo() && Environment.DIRECTORY_MOVIES.equals(top));
-        return allowed ? relative : fallback;
+        String path = original.replaceFirst("^(/storage/emulated/\\d+|/sdcard|/storage/[^/]+)/", "");
+        int cut = path.lastIndexOf('/');
+        if (cut <= 0 || path.startsWith("/") || path.contains("\\")) return fallback;
+        String dir = path.substring(0, cut);
+        String top = dir.split("/")[0];
+        if (Environment.DIRECTORY_DCIM.equals(top) || Environment.DIRECTORY_PICTURES.equals(top)
+                || (video && Environment.DIRECTORY_MOVIES.equals(top))) return dir;
+        String name = dir.substring(dir.lastIndexOf('/') + 1);
+        return name.startsWith(".") ? fallback : (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/" + name;
+    }
+
+    /** The gallery's albums an item can be put in, as folders in shared storage, the last used first. */
+    static java.util.List<String> albumsOnDevice(Context context, boolean videosOnly) {
+        java.util.Set<String> dirs = new java.util.LinkedHashSet<>();
+        boolean relative = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        String column = relative ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.MediaColumns.DATA;
+        String root = Environment.getExternalStorageDirectory().getPath() + "/";
+        try (Cursor c = context.getContentResolver().query(MediaStore.Files.getContentUri("external"), new String[]{column},
+                MediaStore.Files.FileColumns.MEDIA_TYPE + " IN (1, 3)", null, MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+            while (c != null && c.moveToNext()) {
+                String path = c.getString(0);
+                if (path == null) continue;
+                if (!relative) path = path.startsWith(root) ? path.substring(root.length()) : "";
+                int cut = path.lastIndexOf('/');
+                if (cut <= 0) continue;
+                String dir = path.substring(0, cut), top = dir.split("/")[0];
+                if (Environment.DIRECTORY_DCIM.equals(top) || Environment.DIRECTORY_PICTURES.equals(top)
+                        || (videosOnly && Environment.DIRECTORY_MOVIES.equals(top))) dirs.add(dir);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not list the phone's albums", e);
+        }
+        return new java.util.ArrayList<>(dirs);
+    }
+
+    /**
+     * Android takes the place a photo was taken out of what other apps read, unless they may see it: asked for
+     * once, or a photo would lose it for good on its way through the vault. Refused, it's imported all the same.
+     */
+    static boolean askForLocation(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        android.content.SharedPreferences prefs = SecurityHelper.getAppPrefs(context);
+        if (prefs.getBoolean("asked_media_location", false)) return false;
+        prefs.edit().putBoolean("asked_media_location", true).apply();
+        return true;
     }
 
     private static String defaultRestoreDir(boolean video) {
@@ -338,6 +419,8 @@ public final class VaultMedia {
 
     /** Decrypted copy in the share directory, named so the receiving app knows its type. */
     public static File exportForShare(Context context, SecretEntity entity) throws IOException {
+        File out = VaultCrypto.exportForShare(context, fileOf(context, entity), extensionOf(entity));
+        if (keepDate(out, entity)) return out;
         return VaultCrypto.exportForShare(context, fileOf(context, entity), extensionOf(entity));
     }
 
@@ -346,7 +429,7 @@ public final class VaultMedia {
     private static String displayNameOf(SecretEntity entity) {
         String original = entity.getOriginalPath();
         if (original != null) {
-            String name = new File(original).getName();
+            String name = new File(original.replace('\\', '/')).getName(); // A Windows path, from the desktop.
             if (!name.isEmpty()) return name;
         }
         return entity.getFileName() + extensionOf(entity);

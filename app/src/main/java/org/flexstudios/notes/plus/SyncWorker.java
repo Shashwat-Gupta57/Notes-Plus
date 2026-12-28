@@ -329,7 +329,7 @@ public class SyncWorker extends Worker {
             if (ACTION_TIDY.equals(action)) {
                 try {
                     sync.tidy();
-                    SyncLog.line(context, "Tidied in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests");
+                    SyncLog.line(context, "Tidied in " + CloudSync.seconds(started) + "; " + sync.asked());
                 } catch (Exception e) {
                     SyncLog.failed(context, "Not tidied this time", e); // Nothing the person has to know or do.
                 }
@@ -346,8 +346,7 @@ public class SyncWorker extends Worker {
                 }
                 sync.backup(plan, CloudSync.Resolution.MERGE, cloudProgress("Syncing"));
             }
-            SyncLog.line(context, "Done in " + CloudSync.seconds(started) + ", " + sync.requests() + " requests ("
-                    + sync.laps() + ")");
+            SyncLog.line(context, "Done in " + CloudSync.seconds(started) + " (" + sync.laps() + ")\n" + sync.asked());
             if (CloudSync.tidyIsDue(context)) {
                 WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_TIDY, ExistingWorkPolicy.KEEP,
                         syncRequest(context, ACTION_TIDY, false, TIDY_AFTER_SECONDS));

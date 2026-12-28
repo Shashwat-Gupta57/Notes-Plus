@@ -667,14 +667,16 @@ public class GallerySettingsActivity extends VaultActivity {
         AppDatabase.IO.execute(() -> {
             CloudSync.Known known = CloudSync.known(this);
             runOnUiThread(() -> {
-                if (known != null) showDriveStatus(known.plan, known.points);
+                if (known != null) showDriveStatus(known);
                 else textDriveStored.setText("Backed up: checking\u2026");
             });
             try {
                 CloudSync sync = new CloudSync(this, account);
                 CloudSync.Plan plan = sync.plan();
-                List<Snapshot.Summary> points = sync.listRestorePoints();
-                runOnUiThread(() -> showDriveStatus(plan, points));
+                sync.listRestorePoints();
+                CloudSync.Known fresh = CloudSync.known(this);
+                if (fresh != null) runOnUiThread(() -> showDriveStatus(fresh));
+                else runOnUiThread(() -> textDriveStored.setText(plan.storedCount == 0 ? "Nothing backed up yet" : "Sync once to see what's backed up"));
             } catch (Exception e) {
                 SyncLog.failed(this, "Couldn't check the backup", e);
                 // The saved figures stay; the problem row says it when it's one that needs a person.
@@ -687,10 +689,16 @@ public class GallerySettingsActivity extends VaultActivity {
         });
     }
 
-    private void showDriveStatus(CloudSync.Plan plan, List<Snapshot.Summary> points) {
+    private void showDriveStatus(CloudSync.Known known) {
         if (!driveConnected) return;
-        textDriveStored.setText("Backed up: " + plan.storedCount + (plan.storedCount == 1 ? " item" : " items")
-                + " \u00b7 " + formatBytes(plan.storedBytes));
+        CloudSync.Plan plan = known.plan;
+        List<Snapshot.Summary> points = known.points;
+        int older = plan.storedCount - known.items;
+        textDriveStored.setText("Backed up: " + known.items + (known.items == 1 ? " item" : " items")
+                + (known.bytes < 0 ? "" : " \u00b7 " + formatBytes(known.bytes))
+                // Deleted or taken out since, and still on Drive: said, or the numbers never add up.
+                + (older <= 0 ? "" : "\nAlso kept for older restore points: " + older + (older == 1 ? " item" : " items")
+                + (known.bytes < 0 ? "" : " \u00b7 " + formatBytes(plan.storedBytes - known.bytes))));
         textDriveToUpload.setText(plan.toUpload.isEmpty() ? "Everything on this phone is backed up."
                 : "Waiting to go up: " + plan.toUpload.size() + (plan.toUpload.size() == 1 ? " item" : " items")
                 + " \u00b7 " + formatBytes(plan.uploadBytes)
@@ -768,7 +776,7 @@ public class GallerySettingsActivity extends VaultActivity {
     private void showKnownStatus() {
         AppDatabase.IO.execute(() -> {
             CloudSync.Known known = CloudSync.known(this);
-            if (known != null) runOnUiThread(() -> showDriveStatus(known.plan, known.points));
+            if (known != null) runOnUiThread(() -> showDriveStatus(known));
         });
     }
 
@@ -1199,9 +1207,35 @@ public class GallerySettingsActivity extends VaultActivity {
                 vaults.clear();
                 vaults.addAll(entities);
                 adapter.notifyDataSetChanged();
+                countItems(entities);
                 showSyncChoices();
             }
         });
+    }
+
+    private final java.util.Map<Integer, Integer> itemCounts = new java.util.HashMap<>();
+
+    private void countItems(List<VaultEntity> of) {
+        List<VaultEntity> all = new ArrayList<>(of);
+        AppDatabase.IO.execute(() -> {
+            java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+            for (VaultEntity v : all) counts.put(v.getId(), database.vaultDao().getSecretCountForVault(v.getId()));
+            runOnUiThread(() -> {
+                itemCounts.putAll(counts);
+                adapter.notifyDataSetChanged();
+            });
+        });
+    }
+
+    /** Two vaults made on two devices can end up with one lock: it opens both, so it's said here. */
+    private String sameLockAs(VaultEntity v) {
+        StringBuilder out = new StringBuilder();
+        for (VaultEntity other : vaults) {
+            if (other.getId() == v.getId() || v.getLockValue() == null || !v.getLockValue().equals(other.getLockValue())
+                    || !java.util.Objects.equals(v.getLockType(), other.getLockType())) continue;
+            out.append(out.length() == 0 ? "\nSame lock as \u201c" : ", \u201c").append(other.getName()).append('\u201d');
+        }
+        return out.toString();
     }
 
     /** Which vaults sync, a switch each. Turning one asks first, so it moves only once that's answered. */
@@ -1490,7 +1524,7 @@ public class GallerySettingsActivity extends VaultActivity {
                                     int failed = 0;
                                     for (SecretEntity s : database.secretDao().getSecretsForVaultDirect(vault.getId())) {
                                         try {
-                                            VaultMedia.restoreToDevice(this, s);
+                                            VaultMedia.restoreToDevice(this, s, null);
                                         } catch (Exception e) {
                                             failed++;
                                         }
@@ -1575,6 +1609,8 @@ public class GallerySettingsActivity extends VaultActivity {
             holder.name.setText(v.isMain() ? v.getName() + " (Main)" : v.getName());
             holder.type.setText(("PIN".equals(v.getLockType()) ? "Opens with a PIN"
                     : "PATTERN".equals(v.getLockType()) ? "Opens with a pattern" : "Opens with a password")
+                    + (itemCounts.containsKey(v.getId()) ? "  ·  " + itemCounts.get(v.getId()) + (itemCounts.get(v.getId()) == 1 ? " item" : " items") : "")
+                    + sameLockAs(v)
                     + (LocalVaults.contains(GallerySettingsActivity.this, v.getUuid()) ? "  ·  Only on this phone" : ""));
             holder.itemView.setOnClickListener(view -> showEditVaultDialog(v));
             holder.btnDelete.setVisibility(v.isMain() ? View.GONE : View.VISIBLE);

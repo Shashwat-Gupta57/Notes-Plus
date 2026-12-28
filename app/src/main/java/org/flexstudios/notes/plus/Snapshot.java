@@ -77,6 +77,8 @@ public class Snapshot {
         public String fileName, vaultUuid, albumUuid, originalPath, sha256;
         public boolean isVideo, isFavourite;
         public long dateTaken, dateAdded;
+        /** When {@code dateTaken} was changed by hand (0: never); the newest change wins. */
+        public long dateAt;
     }
 
     /** Lightweight row for the restore-point list, so the UI never parses a full manifest. */
@@ -190,6 +192,14 @@ public class Snapshot {
                     v.lockAt = p.lockAt;
                 }
             }
+            Map<String, MediaRecord> dated = new HashMap<>();
+            for (MediaRecord m : previous.media) if (m.dateAt > 0) dated.put(m.fileName, m);
+            for (MediaRecord m : media) {
+                MediaRecord p = dated.get(m.fileName);
+                if (p == null || p.dateAt <= m.dateAt) continue;
+                m.dateTaken = p.dateTaken;
+                m.dateAt = p.dateAt;
+            }
             mergeFrom(previous, stored);
         }
         for (java.util.Iterator<MediaRecord> it = media.iterator(); it.hasNext(); ) {
@@ -276,6 +286,7 @@ public class Snapshot {
             record.isVideo = secret.isVideo();
             record.isFavourite = secret.isFavourite();
             record.dateTaken = secret.getDateTaken();
+            record.dateAt = secret.getDateEditedAt();
             record.dateAdded = secret.getDateAdded();
             record.originalPath = secret.getOriginalPath();
             record.sha256 = secret.getContentHash();
@@ -383,13 +394,18 @@ public class Snapshot {
             int fallbackVault = main == null ? 1 : main.getId();
             for (MediaRecord record : media) {
                 if (!new File(vaultDir, record.fileName).exists()) continue;
-                if (db.secretDao().getSecretByFileName(record.fileName) != null) continue;
+                SecretEntity here = db.secretDao().getSecretByFileName(record.fileName);
+                if (here != null) {
+                    if (record.dateAt > here.getDateEditedAt()) db.secretDao().setDateTaken(record.fileName, record.dateTaken, record.dateAt);
+                    continue;
+                }
                 Integer vaultId = vaultIdByUuid.get(record.vaultUuid);
                 SecretEntity secret = new SecretEntity(record.fileName, record.originalPath,
                         record.dateTaken, record.dateAdded, record.isVideo,
                         vaultId == null ? fallbackVault : vaultId);
                 secret.setFavourite(record.isFavourite);
                 secret.setContentHash(record.sha256);
+                secret.setDateEditedAt(record.dateAt);
                 secret.setAlbumId(record.albumUuid == null ? null : albumIdByUuid.get(record.albumUuid));
                 db.secretDao().insert(secret);
             }
@@ -496,6 +512,7 @@ public class Snapshot {
             item.put("isVideo", record.isVideo);
             item.put("isFavourite", record.isFavourite);
             item.put("dateTaken", record.dateTaken);
+            if (record.dateAt > 0) item.put("dateAt", record.dateAt);
             item.put("dateAdded", record.dateAdded);
             item.put("originalPath", orNull(record.originalPath));
             item.put("sha256", orNull(record.sha256));
@@ -613,6 +630,7 @@ public class Snapshot {
                 record.isVideo = item.optBoolean("isVideo", false);
                 record.isFavourite = item.optBoolean("isFavourite", false);
                 record.dateTaken = item.optLong("dateTaken", 0);
+                record.dateAt = item.optLong("dateAt", 0);
                 record.dateAdded = item.optLong("dateAdded", 0);
                 record.originalPath = str(item, "originalPath");
                 record.sha256 = str(item, "sha256");

@@ -18,6 +18,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -256,30 +257,48 @@ final class UnlockView extends Screen {
         }
         // Locks are hashed (PBKDF2): checking takes a moment, off the FX thread.
         VaultStore.load(s -> {
-            List<VaultStore.Vault> vaults = s.vaults();
-            for (VaultStore.Vault v : vaults) {
+            List<VaultStore.Vault> matched = new ArrayList<>();
+            for (VaultStore.Vault v : s.vaults()) {
                 if (type.equals(v.lockType) && VaultCrypto.matches(v.lockHash, type, value)
                         && VaultCrypto.unlock(v.uuid, type, value)) {
                     if (v.main) {
                         ChatVaults.rememberInitialLock(type, value);
                         HiddenLock.rememberInitial(type, value);
                     }
-                    return v;
+                    matched.add(v);
                 }
             }
-            return null;
-        }, match -> {
+            return matched;
+        }, matched -> {
             checking = false;
-            if (match == null) {
+            if (matched.isEmpty()) {
                 failed();
                 inputs[page].clear();
                 return;
             }
             Prefs.put(KEY_FAILURES, null);
             Prefs.put(KEY_LOCKED_UNTIL, null);
-            Vault.opened(match.id);
-            NotesApp.replace(new GalleryView(match.id));
+            if (matched.size() == 1) {
+                openVault(matched.get(0));
+                return;
+            }
+            // Made on two devices with one lock, and brought together by a sync. Taking the first would hide the others.
+            List<String> names = new ArrayList<>();
+            List<Runnable> opens = new ArrayList<>();
+            for (VaultStore.Vault v : matched) {
+                names.add(v.name);
+                opens.add(() -> openVault(v));
+            }
+            Ui.dialog().title("This lock opens " + matched.size() + " vaults").items(names, opens).negative("Cancel", () -> {
+                VaultCrypto.lock(); // None was opened.
+                inputs[page].clear();
+            }).show();
         });
+    }
+
+    private static void openVault(VaultStore.Vault v) {
+        Vault.opened(v.id);
+        NotesApp.replace(new GalleryView(v.id));
     }
 
     private void failed() {

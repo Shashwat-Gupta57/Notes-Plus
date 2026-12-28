@@ -34,6 +34,19 @@ class SnapshotSettleTest {
             + "\"media\":[{\"fileName\":\"IMG_A\",\"vaultUuid\":\"m\"},{\"fileName\":\"IMG_B\",\"vaultUuid\":\"m\"}],"
             + "\"removed\":{\"IMG_OLD\":" + (NOW - 61 * DAY) + ",\"IMG_C\":" + (NOW - DAY) + "}}";
 
+    /** A date changed on one device: the newest change stays, whoever saves next. */
+    @Test
+    void theNewestDateChangeWins() {
+        String was = "{\"media\":[{\"fileName\":\"IMG_A\",\"dateTaken\":100,\"dateAt\":7}]}";
+        Snapshot mine = snap("{\"media\":[{\"fileName\":\"IMG_A\",\"dateTaken\":50}]}");
+        mine.settle(snap(was), Set.of("IMG_A"), Map.of(), Set.of(), false, NOW);
+        assertEquals(100, mine.media.get(0).dateTaken);
+        assertEquals(7, mine.media.get(0).dateAt);
+        Snapshot newer = snap("{\"media\":[{\"fileName\":\"IMG_A\",\"dateTaken\":200,\"dateAt\":9}]}");
+        newer.settle(snap(was), Set.of("IMG_A"), Map.of(), Set.of(), false, NOW);
+        assertEquals(200, newer.media.get(0).dateTaken);
+    }
+
     @Test
     void anItemDeletedHereStaysDeleted() {
         Snapshot mine = snap("{\"vaults\":[{\"uuid\":\"m\",\"isMain\":true,\"lockType\":\"PIN\",\"lockValue\":\"1111\",\"lockAt\":5}],"

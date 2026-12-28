@@ -55,6 +55,8 @@ final class Snapshot {
         String fileName, vaultUuid, albumUuid, originalPath, sha256;
         boolean isVideo, isFavourite;
         long dateTaken, dateAdded;
+        /** When {@code dateTaken} was changed by hand (0: never); the newest change wins. */
+        long dateAt;
     }
 
     static String newId() {
@@ -135,6 +137,14 @@ final class Snapshot {
                     v.lockAt = p.lockAt;
                 }
             }
+            Map<String, MediaRecord> dated = new HashMap<>();
+            for (MediaRecord m : previous.media) if (m.dateAt > 0) dated.put(m.fileName, m);
+            for (MediaRecord m : media) {
+                MediaRecord p = dated.get(m.fileName);
+                if (p == null || p.dateAt <= m.dateAt) continue;
+                m.dateTaken = p.dateTaken;
+                m.dateAt = p.dateAt;
+            }
             mergeFrom(previous, stored);
         }
         media.removeIf(m -> removed.containsKey(m.fileName));
@@ -194,6 +204,7 @@ final class Snapshot {
             r.isVideo = x.video;
             r.isFavourite = x.favourite;
             r.dateTaken = x.dateTaken;
+            r.dateAt = x.dateEditedAt;
             r.dateAdded = x.dateAdded;
             r.originalPath = x.originalPath;
             snap.media.add(r);
@@ -285,11 +296,17 @@ final class Snapshot {
         VaultStore.Vault main = s.mainVault();
         int fallback = main == null ? 1 : main.id;
         for (MediaRecord r : media) {
-            if (!Files.exists(VaultCrypto.mediaDir().resolve(r.fileName)) || s.secret(r.fileName) != null) continue;
+            if (!Files.exists(VaultCrypto.mediaDir().resolve(r.fileName))) continue;
+            VaultStore.Secret here = s.secret(r.fileName);
+            if (here != null) {
+                if (r.dateAt > here.dateEditedAt) s.setDateTaken(r.fileName, r.dateTaken, r.dateAt);
+                continue;
+            }
             VaultStore.Secret x = new VaultStore.Secret();
             x.fileName = r.fileName;
             x.originalPath = r.originalPath;
             x.dateTaken = r.dateTaken;
+            x.dateEditedAt = r.dateAt;
             x.dateAdded = r.dateAdded;
             x.video = r.isVideo;
             x.favourite = r.isFavourite;
@@ -371,7 +388,8 @@ final class Snapshot {
             ma.put(new JSONObject().put("fileName", orNull(r.fileName)).put("vaultUuid", orNull(r.vaultUuid))
                     .put("albumUuid", orNull(r.albumUuid)).put("isVideo", r.isVideo).put("isFavourite", r.isFavourite)
                     .put("dateTaken", r.dateTaken).put("dateAdded", r.dateAdded)
-                    .put("originalPath", orNull(r.originalPath)).put("sha256", orNull(r.sha256)));
+                    .put("originalPath", orNull(r.originalPath)).put("sha256", orNull(r.sha256))
+                    .put("dateAt", r.dateAt > 0 ? r.dateAt : null)); // null: left out.
         }
         d.put("media", ma);
         JSONObject rm = new JSONObject();
@@ -463,6 +481,7 @@ final class Snapshot {
             r.isVideo = o.optBoolean("isVideo");
             r.isFavourite = o.optBoolean("isFavourite");
             r.dateTaken = o.optLong("dateTaken");
+            r.dateAt = o.optLong("dateAt");
             r.dateAdded = o.optLong("dateAdded");
             r.originalPath = str(o, "originalPath");
             r.sha256 = str(o, "sha256");

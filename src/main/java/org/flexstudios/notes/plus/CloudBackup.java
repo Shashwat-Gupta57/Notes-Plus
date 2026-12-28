@@ -83,7 +83,10 @@ final class CloudBackup {
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** What this computer and the backup held when they last matched ({@link #state(Store)}). */
     private static final String PREF_MATCHED = "vault_drive_matched";
-    /** The keyring last written here: its locks and Drive's checksum of it, as a hash. */
+    /**
+     * The locks this computer last wrote a keyring for, as a hash. Another device's keyring opens the same
+     * backup: writing ours over it at every sync made each device's sync news to the other.
+     */
     private static final String PREF_KEYRING = "vault_drive_keyring";
     private static final String PREF_FOLDERS = "vault_drive_folders";
     private static final String PREF_WALLPAPERS = "vault_drive_wallpapers";
@@ -196,17 +199,29 @@ final class CloudBackup {
 
         Store(Drive drive) throws IOException {
             this.drive = drive;
-            if (lookAtPinned() || look()) return;
-            // A folder is missing (a first run), or there are two of the first: one by one, making what isn't there.
-            String parent = "root";
-            for (String part : ROOT_PATH) parent = drive.folder(part, parent);
-            root = parent;
-            objects = drive.folder(OBJECTS, root);
-            snapshots = drive.folder(SNAPSHOTS, root);
-            SyncLog.line("Found the backup's folders step by step");
+            if (lookAtPinned()) return;
+            if (!look()) {
+                // A folder is missing (a first run), or there are two of the first: one by one, making what isn't there.
+                String parent = "root";
+                for (String part : ROOT_PATH) parent = drive.folder(part, parent);
+                root = parent;
+                objects = drive.folder(OBJECTS, root);
+                snapshots = drive.folder(SNAPSHOTS, root);
+                for (String name : List.of(INDEX, KEYRING, SNAPSHOT_INDEX)) {
+                    String id = drive.newest(name, SNAPSHOT_INDEX.equals(name) ? snapshots : root);
+                    if (id != null) lists.put(name, new JSONObject().put("id", id));
+                }
+                SyncLog.line("Found the backup's folders step by step");
+            }
+            pin();
+            lookAtPinned(); // Drive's search can still give a list's old checksum a minute after another device wrote it.
+        }
+
+        void pin() {
+            JSONObject ids = new JSONObject();
+            lists.forEach((name, f) -> ids.put(name, f.getString("id")));
             Prefs.put(PREF_FOLDERS, new JSONObject().put("root", root).put("objects", objects).put("snapshots", snapshots)
-                    .put("at", System.currentTimeMillis()).toString());
-            lookAtPinned(); // Without the lists' checksums nothing could be compared.
+                    .put("backgrounds", backgrounds).put("lists", ids).put("at", System.currentTimeMillis()).toString());
         }
 
         /** Everything in one request, when the folders can be told apart from one listing. */
@@ -227,25 +242,38 @@ final class CloudBackup {
             return true;
         }
 
-        /** The folders last found one by one, today, if they are all still there. */
+        /** Each list, asked by its id. False when they aren't all known, or one is gone: then they're searched for. */
         private boolean lookAtPinned() throws IOException {
-            JSONObject pinned = Prefs.get(PREF_FOLDERS) == null ? new JSONObject() : new JSONObject(Prefs.get(PREF_FOLDERS));
-            long age = System.currentTimeMillis() - pinned.optLong("at");
-            if (age < 0 || age > DAY_MS) return false; // Another device may use a newer one by now.
-            String r = pinned.getString("root"), o = pinned.getString("objects"), s = pinned.getString("snapshots");
-            Set<String> ids = new HashSet<>();
-            List<JSONObject> found = drive.list("trashed = false and (('" + Drive.escape(r) + "' in parents and ("
-                    + named(List.of(OBJECTS, SNAPSHOTS, BACKGROUNDS, INDEX, KEYRING)) + ")) or ('" + Drive.escape(s)
-                    + "' in parents and (" + named(List.of(SNAPSHOT_INDEX)) + ")))", "id,name,mimeType,createdTime,md5Checksum");
-            for (JSONObject f : found) ids.add(f.getString("id"));
-            if (!ids.contains(o) || !ids.contains(s)) return false;
-            root = r;
-            objects = o;
-            snapshots = s;
-            for (JSONObject f : found) {
-                if (!isFolder(f)) lists.putIfAbsent(f.getString("name"), f);
-                else if (backgrounds == null && BACKGROUNDS.equals(f.getString("name"))) backgrounds = f.getString("id");
+            JSONObject pin = Prefs.get(PREF_FOLDERS) == null ? new JSONObject() : new JSONObject(Prefs.get(PREF_FOLDERS));
+            long age = System.currentTimeMillis() - pin.optLong("at");
+            JSONObject ids = pin.optJSONObject("lists");
+            if (age < 0 || age > DAY_MS || ids == null || ids.length() < 3) return false; // Another device may use newer folders by now.
+            Map<String, JSONObject> now = new ConcurrentHashMap<>();
+            try {
+                lanes(ids.keySet(), 3, name -> {
+                    JSONObject f = drive.get(ids.getString(name));
+                    if (f != null) now.put(name, f);
+                });
+            } catch (IOException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IOException(e);
             }
+            if (now.size() < 3) return false;
+            root = pin.getString("root");
+            objects = pin.getString("objects");
+            snapshots = pin.getString("snapshots");
+            backgrounds = pin.optString("backgrounds", null);
+            lists.clear();
+            lists.putAll(now);
+            return true;
+        }
+
+        /** Another device wrote this list since it was last looked at. What is known of it is then what it is now. */
+        boolean changedMeanwhile(String list) throws IOException {
+            JSONObject before = lists.get(list), now = before == null ? null : drive.get(before.getString("id"));
+            if (now == null || now.optString("md5Checksum").equals(before.optString("md5Checksum"))) return false;
+            lists.put(list, now);
             return true;
         }
 
@@ -368,8 +396,8 @@ final class CloudBackup {
             SyncLog.line("Start: " + what);
             try {
                 T result = job.apply(told).run();
-                SyncLog.line("Done in " + seconds(started) + (store == null ? "" : ", " + store.drive.requests + " requests")
-                        + (laps.isEmpty() ? "" : " (" + laps + ")"));
+                SyncLog.line("Done in " + seconds(started) + (laps.isEmpty() ? "" : " (" + laps + ")")
+                        + (store == null ? "" : "; " + store.drive.asked()));
                 if (failedItems > 0) problem(failedItems + (failedItems == 1 ? " item" : " items") + " couldn't be synced. The rest is safe.", false);
                 else problem(null, false);
                 tidySoon();
@@ -406,8 +434,12 @@ final class CloudBackup {
 
     // ---------------------------------------------------- without asking Drive
 
-    /** The backup as this computer last knew it. {@code waiting}: here, and not in it. */
-    record Known(int items, long bytes, int waiting, long waitingBytes, List<Summary> points) {}
+    /**
+     * The backup as this computer last knew it. {@code items}: in the newest restore point, so what the
+     * vaults hold; {@code older}: deleted or taken out since, kept for older points. {@code waiting}: here, and
+     * not in it. {@code bytes} and {@code olderBytes} are -1 when the newest point isn't at hand.
+     */
+    record Known(int items, long bytes, int older, long olderBytes, int waiting, long waitingBytes, List<Summary> points) {}
 
     /** For showing at once; null when nothing is known yet. The vault must be open; off the FX thread. */
     static Known known(VaultStore vault) {
@@ -418,7 +450,19 @@ final class CloudBackup {
             long waitingBytes = 0;
             List<Path> waiting = toUpload(vault, index);
             for (Path f : waiting) waitingBytes += Files.size(f);
-            return new Known(index.entries.size(), index.bytes(), waiting.size(), waitingBytes, list == null ? List.of() : summaries(open(list)));
+            List<Summary> points = list == null ? List.of() : summaries(open(list));
+            int items = points.isEmpty() ? 0 : points.get(0).itemCount;
+            byte[] newest = points.isEmpty() ? null : kept(points.get(0).id + ".json");
+            long bytes = points.isEmpty() ? 0 : -1;
+            if (newest != null) {
+                bytes = 0;
+                for (Snapshot.MediaRecord m : Snapshot.fromJson(open(newest)).media) {
+                    JSONObject e = index.entries.get(m.fileName);
+                    if (e != null) bytes += e.optLong("size");
+                }
+            }
+            return new Known(items, bytes, Math.max(0, index.entries.size() - items), bytes < 0 ? -1 : index.bytes() - bytes,
+                    waiting.size(), waitingBytes, points);
         } catch (Exception e) {
             return null; // Under another key, or damaged: the next sync reads it from Drive.
         }
@@ -635,12 +679,12 @@ final class CloudBackup {
         return out.toString();
     }
 
-    /** Unless {@code always}, only when a lock changed or another device wrote it: wrapping the key is slow on purpose. */
+    /** Unless {@code always}, only when a lock changed here: wrapping the key is slow on purpose. */
     private static void publishKeyring(Store s, boolean always) throws Exception {
         String locks = keyringState();
-        if (!always && hash(locks + s.checksum(KEYRING)).equals(Prefs.get(PREF_KEYRING))) return;
+        if (!always && hash(locks).equals(Prefs.get(PREF_KEYRING))) return;
         write(s, KEYRING, s.root, "application/json", Backup.keyring(VaultStore.get(), LocalVaults.uuids()).toString().getBytes(StandardCharsets.UTF_8));
-        Prefs.put(PREF_KEYRING, hash(locks + s.checksum(KEYRING)));
+        Prefs.put(PREF_KEYRING, hash(locks));
     }
 
     /** The main vault's lock: tried first, so the usual case needs no question at all. */
@@ -749,7 +793,10 @@ final class CloudBackup {
             publishKeyring(s, false);
             return null;
         }, () -> {
-            if (index.changed || s.checksum(INDEX).isEmpty()) saveIndex(s, index);
+            if (index.changed || s.checksum(INDEX).isEmpty()) {
+                if (s.changedMeanwhile(INDEX)) index.addMissing(loadIndex(s));
+                saveIndex(s, index);
+            }
             Prefs.put(PREF_UPLOADING, null);
             return null;
         }, () -> {
@@ -761,6 +808,7 @@ final class CloudBackup {
         });
         lanes(writes, writes.size(), Work::run);
         lap("write");
+        boolean crossed = false;
         if (same) {
             SyncLog.line("The newest restore point already holds all of this");
         } else {
@@ -771,6 +819,13 @@ final class CloudBackup {
             mine.installId = snapshot.installId;
             mine.itemCount = snapshot.media.size();
             mine.totalBytes = index.bytes();
+            if (s.changedMeanwhile(SNAPSHOT_INDEX)) {
+                // Another device published while this one worked: its point stays on the list, and the
+                // next sync brings the two together.
+                crossed = true;
+                SyncLog.line("Another device backed up at the same time; the next sync joins the two");
+                all = readSnapshotIndex(s);
+            }
             all.add(mine);
             writeSnapshotIndex(s, retain(all, System.currentTimeMillis()));
             lap("publish");
@@ -779,7 +834,7 @@ final class CloudBackup {
         VaultMarks.confirmed();
         failedItems = notDown + unsent;
         if (unsent == 0) Prefs.put(PREF_STATE, state);
-        Backup.Result result = matched(s, failedItems == 0);
+        Backup.Result result = matched(s, failedItems == 0 && !crossed);
         if (unsent > 0) throw new Unsent(unsent + (unsent == 1 ? " item" : " items") + " couldn't be uploaded this time; the rest are backed up.");
         return result;
     }
@@ -980,7 +1035,10 @@ final class CloudBackup {
                 });
                 return null;
             }, () -> {
-                downloadBackgrounds(s);
+                // A sync only needs them for a vault that isn't here yet: it never changes the others' looks.
+                boolean arriving = false;
+                for (Snapshot.VaultRecord v : snapshot.vaults) arriving |= v.uuid != null && !v.isMain && VaultStore.get().vaultByUuid(v.uuid) == null;
+                if (!pull || arriving) downloadBackgrounds(s);
                 return null;
             });
             lanes(both, both.size(), Work::run);
@@ -1273,7 +1331,11 @@ final class CloudBackup {
             // A restore point's name is new and random: nothing to look for.
             JSONObject there = isRestorePoint(name) ? null : s.lists.get(name);
             String existing = there != null ? there.getString("id") : isRestorePoint(name) ? null : s.drive.newest(name, parent);
-            s.lists.put(name, s.drive.put(staged, name, mime, parent, existing, null));
+            JSONObject at = s.drive.put(staged, name, mime, parent, existing, null);
+            if (!isRestorePoint(name)) {
+                s.lists.put(name, at);
+                if (existing == null) s.pin(); // Its first time.
+            }
         } finally {
             Files.deleteIfExists(staged);
         }

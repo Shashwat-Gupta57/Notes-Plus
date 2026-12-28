@@ -6,7 +6,7 @@
 
     <groupId>org.flexstudios.notes.plus</groupId>
     <artifactId>Notes-Plus-Desktop</artifactId>
-    <version>22.9</version>
+    <version>23.0</version>
     <name>Notes+</name>
 
     <properties>

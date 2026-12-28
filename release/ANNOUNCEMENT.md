@@ -1,8 +1,14 @@
-## Notes+ for Windows and Linux 22.9
+## Notes+ for Windows and Linux 23.0
 
-Works with Notes+ 22.9 for Android and Notes+ on the web (notes.talken.in/app).
+Works with Notes+ 23.0 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 22.9: the photo vault's sync
+### New in 23.0
+- **Two vaults, one lock:** if two photo vaults have the same lock (made on two devices, then synced), the lock screen now asks which one to open. It used to open the first and hide the other. The vault's settings show "Same lock as …".
+- **Your phone's changes show at once:** a sync could say "nothing changed" just after another device backed up. Two devices backing up at the same time now join their changes.
+- **A clearer count:** what your vaults hold, and separately what is only kept for older restore points.
+- **Dates changed on your phone** (new in Android 23.0) show here after a sync.
+
+### From 22.9: the photo vault's sync
 - **Much faster:** on a test connection, a sync with nothing new went from 16 seconds to under one, one new photo from 17 seconds to about one, and a first backup of 40 photos from 46 seconds to 10.
 - **Its status, in the vault's Settings → Sync:** the last backup, how much is backed up, what is still waiting, and live progress. If it stopped, why, with Reconnect or Try again.
 - **Sync log:** what each sync did, how long it took and why it stopped. It never names your photos, locks or account.
@@ -78,5 +84,5 @@ Works with Notes+ 22.9 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-22.9.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_22.9_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-23.0.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_23.0_amd64.deb`, or make the AppImage executable and run it.

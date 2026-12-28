@@ -61,6 +61,8 @@ final class VaultStore {
         int id, vaultId;
         String fileName, originalPath;
         long dateTaken, dateAdded, durationMs;
+        /** When the phone changed {@code dateTaken} by hand (0: never); the newest change wins. */
+        long dateEditedAt;
         boolean video, favourite;
         Integer albumId;
     }
@@ -90,6 +92,11 @@ final class VaultStore {
                     + "vaultId INTEGER NOT NULL, coverFileName TEXT, uuid TEXT)");
             try {
                 s.execute("ALTER TABLE vaults ADD COLUMN lockChangedAt INTEGER NOT NULL DEFAULT 0");
+            } catch (SQLException alreadyThere) {
+                // Added by an earlier start.
+            }
+            try {
+                s.execute("ALTER TABLE secrets ADD COLUMN dateEditedAt INTEGER NOT NULL DEFAULT 0");
             } catch (SQLException alreadyThere) {
                 // Added by an earlier start.
             }
@@ -223,9 +230,9 @@ final class VaultStore {
     }
 
     synchronized int insertSecret(Secret s) {
-        s.id = insert("INSERT INTO secrets (fileName, originalPath, dateTaken, dateAdded, isVideo, vaultId, isFavourite, albumId, durationMs) "
-                        + "VALUES (?,?,?,?,?,?,?,?,?)", s.fileName, s.originalPath, s.dateTaken, s.dateAdded, s.video, s.vaultId,
-                s.favourite, s.albumId, s.durationMs);
+        s.id = insert("INSERT INTO secrets (fileName, originalPath, dateTaken, dateAdded, isVideo, vaultId, isFavourite, albumId, durationMs, dateEditedAt) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?)", s.fileName, s.originalPath, s.dateTaken, s.dateAdded, s.video, s.vaultId,
+                s.favourite, s.albumId, s.durationMs, s.dateEditedAt);
         return s.id;
     }
 
@@ -248,6 +255,10 @@ final class VaultStore {
 
     synchronized void setAlbum(List<String> names, Integer albumId) {
         for (String n : names) update("UPDATE secrets SET albumId = ? WHERE fileName = ?", albumId, n);
+    }
+
+    synchronized void setDateTaken(String name, long dateTaken, long editedAt) {
+        update("UPDATE secrets SET dateTaken = ?, dateEditedAt = ? WHERE fileName = ?", dateTaken, editedAt, name);
     }
 
     synchronized void setDuration(String name, long ms) {
@@ -350,6 +361,7 @@ final class VaultStore {
                     int album = r.getInt("albumId");
                     s.albumId = r.wasNull() ? null : album;
                     s.durationMs = r.getLong("durationMs");
+                    s.dateEditedAt = r.getLong("dateEditedAt");
                     out.add(s);
                 }
             }

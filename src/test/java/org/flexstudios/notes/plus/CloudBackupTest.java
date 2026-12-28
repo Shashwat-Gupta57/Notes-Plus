@@ -116,6 +116,20 @@ class CloudBackupTest {
     }
 
     @Test
+    void aChangedDateReachesOtherDevicesAndStays() throws Exception {
+        String name = add(1, 1000);
+        VaultStore.get().setDateTaken(name, 999, 5); // As the phone's backup says.
+        sync();
+        VaultStore.get().setDateTaken(name, 1, 0);
+        sync();
+        assertEquals(999, row(name).dateTaken);
+        VaultMedia.erase(row(name));
+        sync();
+        assertEquals(List.of(999L, 5L), List.of(row(name).dateTaken, row(name).dateEditedAt));
+        assertEquals(3, fresh(), "and then nothing more to do");
+    }
+
+    @Test
     void backsUpThenDoesNothingThenBringsBack() throws Exception {
         for (int i = 0; i < 12; i++) add(i, 20_000);
         String big = add(50, 9 * 1024 * 1024);
@@ -126,12 +140,19 @@ class CloudBackupTest {
         assertEquals(List.of(13, 0, 1), List.of(k.items(), k.waiting(), k.points().size()));
         assertEquals(13, CloudBackup.storedNames().size());
         assertNull(CloudBackup.problem());
-        assertEquals(1, fresh(), "nothing changed");
+        assertEquals(3, fresh(), "nothing changed");
+
+        VaultMedia.remove(row("IMG_1700000000003_00000003"));
+        sync();
+        k = CloudBackup.known(VaultStore.get());
+        assertEquals(List.of(12, 1), List.of(k.items(), k.older()), "what the vaults hold, and what is only kept");
+        assertTrue(k.bytes() > 9_000_000 && k.olderBytes() < 30_000);
+        for (int i = 0; i < 3; i++) sync();
 
         String added = add(60, 20_000);
         assertEquals(1, CloudBackup.known(VaultStore.get()).waiting());
         int one = fresh();
-        assertTrue(one <= 7, "one photo took " + one);
+        assertTrue(one <= 9, "one photo took " + one);
 
         for (String name : List.of(added, big)) VaultMedia.erase(row(name));
         sync();
@@ -139,9 +160,9 @@ class CloudBackupTest {
             assertArrayEquals(bytes(50, 9 * 1024 * 1024), in.readAllBytes());
         }
         assertNotNull(row(added));
-        assertEquals(3, drive.in("snapshots").size(), "bringing items back makes no restore point");
+        assertEquals(4, drive.in("snapshots").size(), "bringing items back makes no restore point");
         String log = SyncLog.read();
-        assertTrue(log.contains("Uploaded 13 items") && log.contains("requests (") && !log.contains("IMG_"), log);
+        assertTrue(log.contains("Uploaded 13 items") && log.contains(" requests: ") && !log.contains("IMG_"), log);
     }
 
     @Test
@@ -163,14 +184,14 @@ class CloudBackupTest {
         }
         VaultMedia.remove(row(gone));
         int asked = fresh();
-        assertTrue(asked <= 7, "took " + asked);
+        assertTrue(asked <= 11, "took " + asked);
         for (int i = 0; i < 4; i++) sync();
         assertNull(row(gone));
-        assertEquals(1, fresh());
+        assertEquals(3, fresh());
         CloudBackup.tidy();
         assertNull(drive.named(aged.name), "aged out and on no list");
         assertNotNull(drive.named(gone), "an object a kept restore point names stays");
-        assertEquals(1, fresh(), "tidying isn't a change");
+        assertEquals(3, fresh(), "tidying isn't a change");
     }
 
     @Test
@@ -236,11 +257,11 @@ class CloudBackupTest {
         twin.parent = "somewhere";
         drive.items.put(twin.id, twin);
         sync();
-        assertEquals(1, fresh());
+        assertEquals(3, fresh());
         // Another device writes the list: seen, though nothing changed here.
         StandInDrive.Item list = drive.named("index.json");
         list.bytes = "{\"snapshots\":[]}".getBytes(StandardCharsets.UTF_8);
-        assertTrue(fresh() > 1);
+        assertTrue(fresh() > 3);
     }
 
     @Test
@@ -255,6 +276,34 @@ class CloudBackupTest {
         CloudBackup.restore(points.get(0).id, false, QUIET);
         assertNotNull(row(mine));
         assertNotNull(row(theirs));
+    }
+
+    @Test
+    void anotherDevicesBackupIsSeenAtOnceAndNeverWrittenOver() throws Exception {
+        add(1, 1000);
+        sync();
+        drive.searchLags("index.json");
+        Prefs.put("vault_drive_folders", null); // The day's search is due.
+        StandInDrive.Item list = drive.named("index.json");
+        byte[] mine = list.bytes;
+        list.bytes = "{\"snapshots\":[{\"id\":\"20260101T000000Z-1\",\"createdAt\":5,\"itemCount\":7,\"pinned\":true}]}".getBytes(StandardCharsets.UTF_8);
+        List<CloudBackup.Summary> points = CloudBackup.restorePoints(null, QUIET);
+        assertEquals("20260101T000000Z-1", points.get(0).id, "the list itself is asked, not the search");
+        list.bytes = mine;
+        sync();
+
+        // This computer is mid-backup when another device publishes.
+        add(2, 1000);
+        boolean[] done = {false};
+        CloudBackup.backup(null, (d, t, message) -> {
+            if (!"Finishing".equals(message) || done[0]) return;
+            done[0] = true;
+            list.bytes = "{\"snapshots\":[{\"id\":\"20260102T000000Z-2\",\"createdAt\":6,\"itemCount\":8,\"pinned\":true}]}".getBytes(StandardCharsets.UTF_8);
+        });
+        assertTrue(done[0]);
+        assertNull(Prefs.get("vault_drive_matched"), "so the next sync doesn't stop at \"nothing changed\"");
+        points = CloudBackup.restorePoints(null, QUIET);
+        assertTrue(points.size() == 2 && points.get(1).id.equals("20260102T000000Z-2"), "theirs is still on the list");
     }
 
     private static JSONObject folder(String id, String name, String parent) {

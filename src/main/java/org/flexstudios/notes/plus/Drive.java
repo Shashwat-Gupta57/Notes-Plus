@@ -160,6 +160,38 @@ final class Drive {
         return list("'" + escape(parent) + "' in parents and trashed = false", "id,name,size,createdTime");
     }
 
+    /** A file as it is this moment, {id, name, md5Checksum}, or null when it's gone (or in the bin, with its folder). */
+    JSONObject get(String id) throws IOException {
+        try {
+            JSONObject f = json(send(request(api() + "/" + enc(id) + "?fields=id,name,md5Checksum,trashed").GET()));
+            return f.optBoolean("trashed") ? null : f;
+        } catch (RefusedException e) {
+            if (e.getMessage().startsWith("Drive: HTTP 404")) return null;
+            throw e;
+        }
+    }
+
+    /** "9 requests: 3 checking, 2 uploading", for the vault's sync log. */
+    String asked() {
+        StringBuilder out = new StringBuilder(requests.get() + (requests.get() == 1 ? " request" : " requests"));
+        String gap = ": ";
+        for (Map.Entry<String, Integer> kind : new java.util.TreeMap<>(kinds).entrySet()) {
+            out.append(gap).append(kind.getValue()).append(' ').append(kind.getKey());
+            gap = ", ";
+        }
+        return out.toString();
+    }
+
+    private final Map<String, Integer> kinds = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void count(HttpRequest r) {
+        requests.incrementAndGet();
+        String url = r.uri().toString();
+        kinds.merge(url.contains("/upload/") || url.contains("upload_id=") || r.method().equals("PUT") ? r.method().equals("PATCH") ? "updating" : "uploading"
+                : r.method().equals("DELETE") ? "deleting" : r.method().equals("POST") ? "making a folder"
+                : url.contains("alt=media") ? "downloading" : url.contains("&q=") ? "listing" : "checking", 1, Integer::sum);
+    }
+
     /** Every file {@code query} finds, newest first. */
     java.util.List<JSONObject> list(String query, String fields) throws IOException {
         java.util.List<JSONObject> all = new java.util.ArrayList<>();
@@ -218,9 +250,10 @@ final class Drive {
                         throw new java.io.UncheckedIOException(e);
                     }
                 }), Files.size(file));
-        requests.incrementAndGet();
-        HttpResponse<String> done = raw(HttpRequest.newBuilder(URI.create(session)).timeout(Duration.ofMinutes(30))
-                .header("Content-Type", mime).PUT(body)); // Not tried again here: the session has had some of it.
+        HttpRequest.Builder sending = HttpRequest.newBuilder(URI.create(session)).timeout(Duration.ofMinutes(30))
+                .header("Content-Type", mime).PUT(body);
+        count(sending.build());
+        HttpResponse<String> done = raw(sending); // Not tried again here: the session has had some of it.
         check(done);
         return json(done);
     }
@@ -244,7 +277,7 @@ final class Drive {
     }
 
     void download(String id, Path target, Moved moved) throws IOException {
-        requests.incrementAndGet();
+        count(request(api() + "/" + enc(id) + "?alt=media").GET().build());
         Path part = target.resolveSibling(target.getFileName() + ".part");
         try {
             HttpResponse<InputStream> r = Firebase.HTTP.send(request(api() + "/" + enc(id) + "?alt=media").GET().build(),
@@ -287,7 +320,7 @@ final class Drive {
 
     private HttpResponse<String> send(HttpRequest.Builder b) throws IOException {
         for (int attempt = 0; ; attempt++) {
-            requests.incrementAndGet();
+            count(b.build());
             HttpResponse<String> r = raw(b);
             // "Too many at once" and Google's own trouble pass; anything else is an answer.
             boolean passes = r.statusCode() == 429 || r.statusCode() >= 500 || r.statusCode() == 403 && r.body().contains("ateLimitExceeded");

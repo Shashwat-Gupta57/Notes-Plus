@@ -147,7 +147,10 @@ final class VaultSettingsView extends Screen {
             box.getChildren().add(fix);
         }
         Runnable count = () -> VaultStore.load(CloudBackup::known, k -> figures.setText(k == null ? "Sync once to see what's backed up."
-                : "Backed up: " + items(k.items()) + " · " + ViewerView.bytes(k.bytes()) + "\n"
+                : "Backed up: " + items(k.items()) + (k.bytes() < 0 ? "" : " · " + ViewerView.bytes(k.bytes())) + "\n"
+                // Deleted or taken out since, and still on Drive: said, or the numbers never add up.
+                + (k.older() == 0 ? "" : "Also kept for older restore points: " + items(k.older())
+                + (k.olderBytes() < 0 ? "" : " · " + ViewerView.bytes(k.olderBytes())) + "\n")
                 + (k.waiting() == 0 ? "Everything on this computer is backed up."
                 : "Waiting to go up: " + items(k.waiting()) + " · " + ViewerView.bytes(k.waitingBytes()))));
         count.run();
@@ -273,17 +276,20 @@ final class VaultSettingsView extends Screen {
         VaultStore.load(s -> {
             List<VaultStore.Vault> all = s.vaults();
             int[] counts = new int[all.size()];
+            String[] same = new String[all.size()];
             for (int i = 0; i < all.size(); i++) counts[i] = s.countFor(all.get(i).id);
-            return new Object[]{all, counts};
+            for (int i = 0; i < all.size(); i++) same[i] = sameLockAs(all.get(i), all);
+            return new Object[]{all, counts, same};
         }, r -> {
             @SuppressWarnings("unchecked") List<VaultStore.Vault> all = (List<VaultStore.Vault>) r[0];
             int[] counts = (int[]) r[1];
+            String[] same = (String[]) r[2];
             vaultRows.getChildren().clear();
             syncRows.getChildren().clear();
             for (int i = 0; i < all.size(); i++) {
                 VaultStore.Vault v = all.get(i);
                 String sub = LockInput.label(v.lockType) + "  ·  " + counts[i] + (counts[i] == 1 ? " item" : " items")
-                        + (v.main ? "  ·  Main" : "") + (LocalVaults.contains(v.uuid) ? "  ·  Only on this computer" : "");
+                        + (v.main ? "  ·  Main" : "") + (LocalVaults.contains(v.uuid) ? "  ·  Only on this computer" : "") + same[i];
                 Node end = v.main ? chevron() : Ui.iconButton(Icons.DELETE, 40, 20, "text_secondary", "Delete vault", () -> deleteVault(v));
                 if (!vaultRows.getChildren().isEmpty()) vaultRows.getChildren().add(divider());
                 vaultRows.getChildren().add(row(Icons.LOCK, v.main ? "tile_blue" : "tile_gray", v.name, sub, end, () -> editVault(v)));
@@ -296,6 +302,22 @@ final class VaultSettingsView extends Screen {
                         sw, v.main ? null : () -> localOnly(v)));
             }
         });
+    }
+
+    /** Two vaults made on two devices can end up with one lock: it opens both, so it's said here. Off the FX thread. */
+    private static String sameLockAs(VaultStore.Vault v, List<VaultStore.Vault> all) {
+        List<String> names = new ArrayList<>();
+        try {
+            String mine = VaultCrypto.lockValue(v.uuid);
+            for (VaultStore.Vault o : all) {
+                if (o.id != v.id && mine != null && java.util.Objects.equals(o.lockType, v.lockType) && mine.equals(VaultCrypto.lockValue(o.uuid))) {
+                    names.add("“" + o.name + "”");
+                }
+            }
+        } catch (java.io.IOException locked) {
+            return "";
+        }
+        return names.isEmpty() ? "" : "\nSame lock as " + String.join(", ", names);
     }
 
     /** Creates a vault ({@code v} null) or edits one: its name and lock. */

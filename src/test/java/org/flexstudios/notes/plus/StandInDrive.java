@@ -103,6 +103,7 @@ final class StandInDrive {
         if (method.equals("GET")) {
             Item item = items.get(id);
             if (item == null) send(x, 404, "{}");
+            else if (!query.contains("alt=media")) send(x, 200, describe(item).toString());
             else {
                 x.sendResponseHeaders(200, item.bytes.length == 0 ? -1 : item.bytes.length);
                 if (item.bytes.length > 0) x.getResponseBody().write(item.bytes);
@@ -168,6 +169,10 @@ final class StandInDrive {
         boolean folders = q.contains("mimeType = ");
         all.sort((a, b) -> Long.compare(b.created, a.created));
         for (Item i : all) {
+            if (searched.containsKey(i.id) && (names.isEmpty() || names.contains(i.name))) {
+                files.put(searched.get(i.id)); // As the search last had it.
+                continue;
+            }
             if ((names.isEmpty() || names.contains(i.name)) && (parents.isEmpty() || parents.contains(i.parent))
                     && (!folders || i.mime.endsWith(".folder"))) files.put(describe(i));
         }
@@ -178,6 +183,13 @@ final class StandInDrive {
         List<String> out = new ArrayList<>();
         for (Matcher m = Pattern.compile(pattern).matcher(text); m.find(); ) out.add(m.group(1));
         return out;
+    }
+
+    private final Map<String, JSONObject> searched = new ConcurrentHashMap<>();
+
+    /** Drive's search goes on answering with what {@code name} was when this was set. */
+    void searchLags(String name) throws Exception {
+        searched.put(named(name).id, describe(named(name)));
     }
 
     private static JSONObject describe(Item i) throws Exception {

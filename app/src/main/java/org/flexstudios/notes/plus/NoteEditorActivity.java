@@ -831,7 +831,7 @@ public class NoteEditorActivity extends NoteActivity {
                     words.setLinks(t -> NoteLinks.resolve(t, linkNotes) != null, NoteEditorActivity.this::showLink);
                     words.setPictures(name -> folder() == null ? null : new File(folder(), name), file -> openMedia(file, false));
                     if (!readOnly) LinkSuggest.attach(field, () -> linkNotes, this::noteId);
-                    field.setLineSpacing(0f, SecurityHelper.getAppPrefs(NoteEditorActivity.this).getFloat(PREF_SPACING, 1.25f));
+                    field.setLineSpacing(0f, SecurityHelper.getAppPrefs(NoteEditorActivity.this).getFloat(PREF_SPACING, 1.1f));
                     if (rich == null) rich = words;
                 }
 
@@ -1181,13 +1181,13 @@ public class NoteEditorActivity extends NoteActivity {
         };
     }
     /** Line spacing for text notes, this phone only (it is how the words are shown, not part of them). */
-    private static final String PREF_SPACING = "note_line_spacing";
+    private static final String PREF_SPACING = "note_leading";
 
     private void setUpFormatBar() {
         View bar = findViewById(R.id.formatBar);
         if (bar == null) return;
         bar.setVisibility(View.VISIBLE);
-        body.setLineSpacing(0f, SecurityHelper.getAppPrefs(this).getFloat(PREF_SPACING, 1.25f));
+        body.setLineSpacing(0f, SecurityHelper.getAppPrefs(this).getFloat(PREF_SPACING, 1.1f));
         TextView u = findViewById(R.id.btnFmtUnderline), s = findViewById(R.id.btnFmtStrike);
         u.setPaintFlags(u.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         s.setPaintFlags(s.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
@@ -1234,8 +1234,8 @@ public class NoteEditorActivity extends NoteActivity {
 
     private void showSpacingMenu() {
         String[] names = {"Compact", "Normal", "Relaxed", "Wide"};
-        float[] values = {1.0f, 1.25f, 1.5f, 1.8f};
-        float now = SecurityHelper.getAppPrefs(this).getFloat(PREF_SPACING, 1.25f);
+        float[] values = {1.0f, 1.1f, 1.3f, 1.55f};
+        float now = SecurityHelper.getAppPrefs(this).getFloat(PREF_SPACING, 1.1f);
         int checked = 1;
         for (int i = 0; i < values.length; i++) if (Math.abs(values[i] - now) < 0.01f) checked = i;
         new MaterialAlertDialogBuilder(this)

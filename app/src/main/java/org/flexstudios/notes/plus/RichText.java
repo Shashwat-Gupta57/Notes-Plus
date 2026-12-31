@@ -858,6 +858,11 @@ final class RichText implements TextWatcher {
         styleLinks(e);
         normalise(e);
         tidySpans(e);
+        GapSpan[] gaps = e.getSpans(0, e.length(), GapSpan.class);
+        if (gaps.length != 1 || e.getSpanStart(gaps[0]) != 0 || e.getSpanEnd(gaps[0]) != e.length()) {
+            for (GapSpan g : gaps) e.removeSpan(g);
+            e.setSpan(new GapSpan(Math.round(edit.getTextSize() * 0.4f)), 0, e.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+        }
         for (Object o : e.getSpans(0, e.length(), BlockSpan.class)) e.removeSpan(o);
         for (Object o : e.getSpans(0, e.length(), HeadingSpan.class)) e.removeSpan(o);
         for (Object o : e.getSpans(0, e.length(), DoneSpan.class)) e.removeSpan(o);
@@ -992,6 +997,22 @@ final class RichText implements TextWatcher {
         @Override
         public void updateDrawState(TextPaint p) {
             p.setAlpha(120);
+        }
+    }
+
+    /** Room under every line that ends with Enter, over the whole text: it tells a new line from a wrapped one. */
+    static final class GapSpan implements android.text.style.LineHeightSpan {
+        private final int gap;
+
+        GapSpan(int gap) {
+            this.gap = gap;
+        }
+
+        @Override
+        public void chooseHeight(CharSequence text, int start, int end, int spanStart, int lineHeight, Paint.FontMetricsInt fm) {
+            if (end <= start || text.charAt(end - 1) != '\n') return;
+            fm.descent += gap;
+            fm.bottom += gap;
         }
     }
 

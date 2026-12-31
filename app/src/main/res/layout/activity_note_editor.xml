@@ -229,7 +229,7 @@
                 android:hint="Start writing"
                 android:importantForAutofill="no"
                 android:inputType="textMultiLine|textCapSentences"
-                android:lineSpacingMultiplier="1.25"
+                android:lineSpacingMultiplier="1.1"
                 android:minHeight="240dp"
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"

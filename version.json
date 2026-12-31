@@ -1,33 +1,33 @@
 {
-  "versionCode": 56,
-  "versionName": "23.0",
+  "versionCode": 57,
+  "versionName": "23.1",
   "forced": false,
-  "changelog": "Notes+ 23.0: change the date of a photo or video in the vault. Photos you move back to your gallery keep the date they were taken, and you choose the album. When one lock opens two vaults, it asks which one. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.0.apk",
-  "sha256": "cc65a21e89b6ccc571a6553f89300db4f5cab22361a99b58bd412f600b501619",
+  "changelog": "Notes+ 23.1: notes are easier to read. Wrapped lines sit close together, and a new line has clear room above it. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.1.apk",
+  "sha256": "d57b68d1f43b65e074e3327233a4091a7c82621ca4966bff00ed773e580bdff6",
   "desktop": {
-    "versionName": "23.0",
-    "url": "https://releases.talken.in/desktop/23.0/Notes-Plus-Setup-23.0.exe",
-    "sha256": "ae979814971431d4fa55b3a3ba1258cf844fb9e26d545e5176f3e3670426a77b",
+    "versionName": "23.1",
+    "url": "https://releases.talken.in/desktop/23.1/Notes-Plus-Setup-23.1.exe",
+    "sha256": "c1a0557a1cabd93c8fc76e5cdf05f445238eae234000c1e67631af873f0256a8",
     "size": "72 MB",
-    "zip": "https://releases.talken.in/desktop/23.0/Notes-Plus-Windows-23.0.zip",
-    "zipSha256": "45a2a626b4b334ba37e1dbfa181d6c22798c26a24fd29a309c3c87e3942c4eb6",
-    "changelog": "Notes+ 23.0 for Windows: when one lock opens two photo vaults, it asks which one instead of hiding the other. The vault's sync notices your phone's changes at once, and dates you change on the phone show here too."
+    "zip": "https://releases.talken.in/desktop/23.1/Notes-Plus-Windows-23.1.zip",
+    "zipSha256": "30461af48740a5a0b50bacba7932bf3e8e21251daa4bafabb51e8f487a853a2c",
+    "changelog": "Notes+ 23.1 for Windows: notes and the Editor are easier to read. Wrapped lines sit close together, and a new line has clear room above it. The Editor's text matches Notepad's size and spacing."
   },
   "linux": {
-    "versionName": "23.0",
+    "versionName": "23.1",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/23.0/notes-plus_23.0_amd64.deb",
-    "debSha256": "d76fac0eeabe3bf48ea9bca5b491994883612703dd790cd6918737f7b7a32ba2",
-    "appImage": "https://releases.talken.in/linux/23.0/Notes-Plus-23.0-x86_64.AppImage",
-    "appImageSha256": "32bdd00c6a374519f0c78973bfc323eb5af612af2428cadc3f6ea68cdcea857e",
-    "tarGz": "https://releases.talken.in/linux/23.0/Notes-Plus-Linux-23.0.tar.gz",
-    "tarGzSha256": "31ca7f0c976a18af177191300a395c74828fc17790cb5f1c1453f828e30460ca",
+    "deb": "https://releases.talken.in/linux/23.1/notes-plus_23.1_amd64.deb",
+    "debSha256": "a8b312712bc2a9ea8299c0faeda78c86bc4f2df39ef1abd9c1c78d3bf0ab7cfe",
+    "appImage": "https://releases.talken.in/linux/23.1/Notes-Plus-23.1-x86_64.AppImage",
+    "appImageSha256": "fff196ef2a4131b8e040b133e5f5ca34fcaf7bb86aab7abdfb63277af28a334e",
+    "tarGz": "https://releases.talken.in/linux/23.1/Notes-Plus-Linux-23.1.tar.gz",
+    "tarGzSha256": "151ebe80b1b4037a942f5776551c7990868aa3107cab79735e50b3ee33de39cd",
     "size": "68 MB",
-    "changelog": "Notes+ 23.0 for Linux: when one lock opens two photo vaults, it asks which one instead of hiding the other. The vault's sync notices your phone's changes at once, and dates you change on the phone show here too."
+    "changelog": "Notes+ 23.1 for Linux: notes and the Editor are easier to read. Wrapped lines sit close together, and a new line has clear room above it. The Editor's text matches Notepad's size and spacing."
   },
   "web": {
-    "versionName": "23.0",
-    "changelog": "Notes+ on the web 23.0: when one lock opens two photo vaults, it asks which one. Dates you change on the phone show here too."
+    "versionName": "23.1",
+    "changelog": "Notes+ on the web 23.1: notes are easier to read. Wrapped lines sit close together, and a new line has clear room above it."
   }
 }

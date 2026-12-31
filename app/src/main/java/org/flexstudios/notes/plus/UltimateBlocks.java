@@ -621,7 +621,7 @@ final class UltimateBlocks extends LinearLayout {
             field.setBackground(null);
             field.setGravity(Gravity.TOP);
             field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-            field.setLineSpacing(0f, 1.25f);
+            field.setLineSpacing(0f, 1.1f);
             field.setPadding(0, dp(6), 0, dp(6));
             field.setTextColor(color(R.color.text_body));
             field.setHintTextColor(color(R.color.text_secondary));

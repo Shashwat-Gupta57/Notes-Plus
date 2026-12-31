@@ -280,6 +280,9 @@ carried), and counts as a job in `Vault.working`, which holds the key. An update
 `NotesApp.openInEditor` finds or makes the tab, and such a tab doesn't read the notes until they're shown (`MainView.asleep`). What's open, unsaved text
 included, is in `editor/<id>.json` (`EditorDrafts`, this computer only) and back at the next start: closing the last window never asks, closing a tab
 (or one of several windows) does. Saving asks when the file's hash isn't the one it was opened with (`base`).
+**Line spacing** (23.1, all three): wrapped lines sit close and every Enter leaves room under its line, whatever the spacing chosen, so the two never look alike. Android: `RichText.GapSpan` over the
+whole text plus the multiplier (`note_leading`, 1.1); desktop notes: `RichArea.paragraphStyle`'s bottom padding plus `note_leading` px (1); desktop Editor: `styles.css`, at Notepad's 11 pt (`-fx-bounds-type: logical`,
+or RichTextFX rounds each line up by a fifth); web: `.rich-text` in `app.css`. JavaFX 23 has no letter spacing.
 **Desktop line numbers**: the Editor's are RichTextFX's; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
 and counted by `RichBody` (a picture is one line). Ctrl+L in both is `LineNumbers.ask`. No other note shows them.
 **Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
@@ -534,7 +537,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 56 / "23.0" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.0.0` Android, `v23.0` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 57 / "23.1" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.1.0` Android, `v23.1` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

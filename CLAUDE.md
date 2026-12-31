@@ -386,8 +386,10 @@ never becomes another's idea (`roots()`, `rootOf()`, `canRemove()`); tidy stacks
 **Theme** (`AppTheme`, `app_theme`): system / light / dark via `AppCompatDelegate`.
 
 **Share links** (`ShareLinks`): `links/{token}` (read by anyone with the token, never listable) holds
-a note's words and structure, no files; `users/{uid}/links/{uuid}` = token, and every push of that
-note republishes it (deleting or locking it takes the link down). The web opens it at
+a note's words and structure; `users/{uid}/links/{uuid}` = token, and every push of that
+note republishes it (deleting or locking it takes the link down). Its pictures (23.2, not videos) are at `linkFiles/{token}/{key}`, JPEG data URIs of at most 1280 px made by
+`ShareLinks.small`, listed in `links/{token}/files`, readable only while the link exists; `publishPictures` runs once per sync for every link (skipping open notes). Not on Drive: it refuses
+downloads asked for by another site's page (403 on `Sec-Fetch-Site: cross-site`), and the web's key has no Drive. Deleting the account takes every link down first (`stopAll`). The web opens it at
 `/app/#/s/<token>` without an account. Group notes have invite links instead:
 `groupInvites/{token}` + `groupNotes/{gid}/invite`; the rules let a signed-in person add themself as a
 member (with `joins/{uid}` = token, size + 1) only with a valid token. Joining happens on the web
@@ -537,7 +539,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 57 / "23.1" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.1.0` Android, `v23.1` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 58 / "23.2" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.2.0` Android, `v23.2` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a

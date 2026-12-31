@@ -13,6 +13,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.ServerValue;
 
+import java.io.File;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.HashMap;
@@ -26,7 +27,9 @@ import java.util.concurrent.TimeUnit;
  *
  * A note's link is {@code links/{token}} (readable by anyone who has the token, never listable):
  * {@code from}, {@code fromName}, {@code uuid}, {@code at}, and {@code note} (its words and
- * structure, like a synced note but without files). {@code users/{uid}/links/{uuid}} = token
+ * structure, like a synced note but without files). Its pictures are beside it, as small JPEGs any browser
+ * can show without an account or Drive: {@code linkFiles/{token}/{key}} = a data URI, listed in
+ * {@code links/{token}/files} = {key: file name}; readable only while the link is there. {@code users/{uid}/links/{uuid}} = token
  * tells my devices which notes have one: after each push of such a note it is published there
  * again, so the link always shows the latest version. Deleting the note, or locking it, takes
  * its link down.
@@ -109,7 +112,10 @@ final class ShareLinks {
         if (token == null) token = await(Account.root().child("users").child(uid).child("links").child(uuid).get()).getValue(String.class);
         Map<String, Object> update = new HashMap<>();
         update.put("users/" + uid + "/links/" + uuid, null);
-        if (token != null) update.put("links/" + token, null);
+        if (token != null) {
+            update.put("links/" + token, null);
+            update.put("linkFiles/" + token, null);
+        }
         await(Account.root().updateChildren(update));
         TOKENS.remove(uuid);
     }
@@ -130,6 +136,80 @@ final class ShareLinks {
         } catch (Exception e) {
             Log.w(TAG, "The link catches up on the next sync", e);
         }
+    }
+
+    /** Every link's pictures, once per sync: links made before 23.2 get theirs this way too. Never throws. */
+    static void publishPictures(Context context, String uid) {
+        if (!uid.equals(loadedFor)) return;
+        for (Map.Entry<String, String> link : TOKENS.entrySet()) {
+            NoteEntity n = AppDatabase.getInstance(context).noteDao().getByUuid(link.getKey());
+            if (n == null || n.isDeleted() || n.getTrashed() > 0 || !shareable(n)) continue;
+            if (NoteSync.OPEN.contains(n.getId())) continue; // It may be about to change, or be behind another device.
+            try {
+                publishPictures(context, n, link.getValue());
+            } catch (Exception e) {
+                Log.w(TAG, "A link's pictures wait for the next sync", e);
+            }
+        }
+    }
+
+    /** Puts up the pictures {@code n} uses and this phone has, and takes down the ones it no longer uses. Blocking. */
+    private static void publishPictures(Context context, NoteEntity n, String token) throws Exception {
+        java.util.TreeSet<String> here = new java.util.TreeSet<>();
+        File dir = NoteData.dir(context, n.getId());
+        String[] files = dir.list();
+        if (files != null) {
+            for (String f : files) if (NoteSync.mimeOf(f).startsWith("image/") && NoteSync.uses(n, f)) here.add(f);
+        }
+        // Known to be up already: nothing to ask.
+        android.content.SharedPreferences prefs = SecurityHelper.getAppPrefs(context);
+        String done = token + here, pref = "link_pictures_" + n.getUuid();
+        if (done.equals(prefs.getString(pref, null))) return;
+        DataSnapshot listed = await(Account.root().child("links").child(token).child("files").get());
+        for (String name : here) {
+            String key = NoteSync.key(name);
+            if (listed.hasChild(key)) continue;
+            String picture = small(context, new File(dir, name));
+            if (picture == null) continue; // Not a picture this phone can read.
+            await(Account.root().child("linkFiles").child(token).child(key).setValue(picture));
+            await(Account.root().child("links").child(token).child("files").child(key).setValue(name));
+        }
+        for (DataSnapshot f : listed.getChildren()) {
+            String name = f.getValue(String.class);
+            if (name != null && NoteSync.uses(n, name)) continue;
+            Map<String, Object> gone = new HashMap<>();
+            gone.put("links/" + token + "/files/" + f.getKey(), null);
+            gone.put("linkFiles/" + token + "/" + f.getKey(), null);
+            await(Account.root().updateChildren(gone));
+        }
+        prefs.edit().putString(pref, done).apply();
+    }
+
+    /** The picture upright, at most 1280 px, as a JPEG data URI (nothing else in it, the place it was taken neither); null if it can't be read. */
+    static String small(Context context, File file) {
+        try {
+            android.graphics.Bitmap picture = com.bumptech.glide.Glide.with(context).asBitmap().load(file).disallowHardwareConfig()
+                    .skipMemoryCache(true).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                    .override(1280).centerInside().submit().get();
+            android.graphics.Bitmap page = android.graphics.Bitmap.createBitmap(picture.getWidth(), picture.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(page);
+            canvas.drawColor(0xFFFFFFFF); // JPEG has no transparency.
+            canvas.drawBitmap(picture, 0, 0, null);
+            for (int quality = 80; quality >= 40; quality -= 20) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                page.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
+                if (out.size() <= 500_000) return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "A picture can't go with its link", e);
+        }
+        return null;
+    }
+
+    /** Every link of this account comes down (it's being deleted). Blocking. */
+    static void stopAll(String uid) throws Exception {
+        refresh(uid);
+        for (String uuid : new java.util.ArrayList<>(TOKENS.keySet())) stop(uid, uuid);
     }
 
     // ================================================================== sheets
@@ -168,9 +248,17 @@ final class ShareLinks {
                     new MaterialAlertDialogBuilder(activity)
                             .setTitle("Share by link")
                             .setMessage("Anyone with the link can read this note in their browser, without an account, "
-                                    + "and always sees your latest version. To keep a copy they sign in. Pictures and "
-                                    + "files stay in the apps for now.")
-                            .setPositiveButton("Create link", (d, w) -> work(activity, () -> create(app, uid, n), url -> {
+                                    + "and always sees your latest version, its pictures too. To keep a copy they sign in. "
+                                    + "Videos stay in the apps for now.")
+                            .setPositiveButton("Create link", (d, w) -> work(activity, () -> {
+                                String made = create(app, uid, n);
+                                try {
+                                    publishPictures(app, n, TOKENS.get(n.getUuid()));
+                                } catch (Exception e) {
+                                    Log.w(TAG, "The pictures follow on the next sync", e);
+                                }
+                                return made;
+                            }, url -> {
                                 copy(activity, url);
                                 toast(activity, "Link copied");
                             }))

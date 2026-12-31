@@ -302,6 +302,7 @@ final class NoteSync {
             } catch (IOException e) {
                 driveFailed(context, e);
             }
+            ShareLinks.publishPictures(context, uid);
             sweepTombstones(context, uid, notes);
             prefs(context).edit().putLong(PREF_LAST_SYNC + uid, System.currentTimeMillis()).apply();
         } finally {

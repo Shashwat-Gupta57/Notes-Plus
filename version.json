@@ -1,33 +1,33 @@
 {
-  "versionCode": 57,
-  "versionName": "23.1",
+  "versionCode": 58,
+  "versionName": "23.2",
   "forced": false,
-  "changelog": "Notes+ 23.1: notes are easier to read. Wrapped lines sit close together, and a new line has clear room above it. Install over this version; don't uninstall first.",
-  "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.1.apk",
-  "sha256": "d57b68d1f43b65e074e3327233a4091a7c82621ca4966bff00ed773e580bdff6",
+  "changelog": "Notes+ 23.2: notes you share by link now show their pictures. Links you already made get theirs after the next sync. Install over this version; don't uninstall first.",
+  "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.2.apk",
+  "sha256": "6e98c26a66aa8fe7c8eec511e87b6acc79a001fb6da69b1df8964470c7538088",
   "desktop": {
-    "versionName": "23.1",
-    "url": "https://releases.talken.in/desktop/23.1/Notes-Plus-Setup-23.1.exe",
-    "sha256": "c1a0557a1cabd93c8fc76e5cdf05f445238eae234000c1e67631af873f0256a8",
+    "versionName": "23.2",
+    "url": "https://releases.talken.in/desktop/23.2/Notes-Plus-Setup-23.2.exe",
+    "sha256": "cfb35dd401972c4a38533b496cbd77845e515aaf0fe7c04e75e5a8807fc5b92e",
     "size": "72 MB",
-    "zip": "https://releases.talken.in/desktop/23.1/Notes-Plus-Windows-23.1.zip",
-    "zipSha256": "30461af48740a5a0b50bacba7932bf3e8e21251daa4bafabb51e8f487a853a2c",
-    "changelog": "Notes+ 23.1 for Windows: notes and the Editor are easier to read. Wrapped lines sit close together, and a new line has clear room above it. The Editor's text matches Notepad's size and spacing."
+    "zip": "https://releases.talken.in/desktop/23.2/Notes-Plus-Windows-23.2.zip",
+    "zipSha256": "cb4981cbe866a5fe4e399a5bce55e70eff29f61a6679238a1bd23d8dc5fd30af",
+    "changelog": "Notes+ 23.2 for Windows: notes you share by link now show their pictures to anyone with the link. Links you already made get theirs after the next sync."
   },
   "linux": {
-    "versionName": "23.1",
+    "versionName": "23.2",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/23.1/notes-plus_23.1_amd64.deb",
-    "debSha256": "a8b312712bc2a9ea8299c0faeda78c86bc4f2df39ef1abd9c1c78d3bf0ab7cfe",
-    "appImage": "https://releases.talken.in/linux/23.1/Notes-Plus-23.1-x86_64.AppImage",
-    "appImageSha256": "fff196ef2a4131b8e040b133e5f5ca34fcaf7bb86aab7abdfb63277af28a334e",
-    "tarGz": "https://releases.talken.in/linux/23.1/Notes-Plus-Linux-23.1.tar.gz",
-    "tarGzSha256": "151ebe80b1b4037a942f5776551c7990868aa3107cab79735e50b3ee33de39cd",
+    "deb": "https://releases.talken.in/linux/23.2/notes-plus_23.2_amd64.deb",
+    "debSha256": "4768accc4266237765778925d54b044a3293be0be78ace8db9dfc02d16b417a3",
+    "appImage": "https://releases.talken.in/linux/23.2/Notes-Plus-23.2-x86_64.AppImage",
+    "appImageSha256": "77ab3b595739134f50dac675a77f5d420018bffbf58b823f32f8c5ff6847c540",
+    "tarGz": "https://releases.talken.in/linux/23.2/Notes-Plus-Linux-23.2.tar.gz",
+    "tarGzSha256": "86cf949c8986b16fd919c5e19327f58a51ccc2375fc6d4cfb3b5d6b760f0976c",
     "size": "68 MB",
-    "changelog": "Notes+ 23.1 for Linux: notes and the Editor are easier to read. Wrapped lines sit close together, and a new line has clear room above it. The Editor's text matches Notepad's size and spacing."
+    "changelog": "Notes+ 23.2 for Linux: notes you share by link now show their pictures to anyone with the link. Links you already made get theirs after the next sync."
   },
   "web": {
-    "versionName": "23.1",
-    "changelog": "Notes+ on the web 23.1: notes are easier to read. Wrapped lines sit close together, and a new line has clear room above it."
+    "versionName": "23.2",
+    "changelog": "Notes+ on the web 23.2: notes shared by link now show their pictures."
   }
 }

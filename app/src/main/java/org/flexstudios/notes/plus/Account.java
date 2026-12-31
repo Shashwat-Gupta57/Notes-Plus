@@ -502,6 +502,11 @@ final class Account {
                 Log.w(TAG, "A sent note wasn't taken down", e);
             }
         }
+        try {
+            ShareLinks.stopAll(uid); // Before the list of them goes, or they'd stay up for good.
+        } catch (Exception e) {
+            Log.w(TAG, "The share links weren't taken down", e);
+        }
         Map<String, Object> wipe = new HashMap<>();
         wipe.put("users/" + uid, null);
         wipe.put("chatHome/" + uid, null);

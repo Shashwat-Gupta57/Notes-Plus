@@ -353,6 +353,11 @@ final class Account {
                 System.getLogger("Account").log(System.Logger.Level.WARNING, "A sent note wasn't taken down", e);
             }
         }
+        try {
+            ShareLinks.stopAll(uid); // Before the list of them goes, or they'd stay up for good.
+        } catch (IOException e) {
+            System.getLogger("Account").log(System.Logger.Level.WARNING, "The share links weren't taken down", e);
+        }
         JSONObject wipe = new JSONObject();
         for (String node : new String[]{"users", "chatHome", "chatIndex", "chatVaults", "chatPlace", "chatSessions",
                 "chatNick", "profiles", "vaultPhotos", "groupIndex", "inbox"}) {

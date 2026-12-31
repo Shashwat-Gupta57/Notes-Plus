@@ -1,8 +1,12 @@
-## Notes+ for Windows and Linux 23.1
+## Notes+ for Windows and Linux 23.2
 
-Works with Notes+ 23.1 for Android and Notes+ on the web (notes.talken.in/app).
+Works with Notes+ 23.2 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 23.1: easier to read
+### New in 23.2: pictures in share links
+- **Notes shared by link show their pictures** to anyone with the link, without an account. They're smaller copies, without the place they were taken. Links you already made get theirs after the next sync.
+- **Stop sharing** takes the pictures down too, and so does deleting your account, which used to leave its links up.
+
+### From 23.1: easier to read
 - **Notes:** wrapped lines sit close together, and a new line has clear room above it, so you can tell them apart at a glance. Bullets, numbers and tick boxes are level with their words.
 - **The Editor:** the same, at Notepad's text size and line height.
 - **Line spacing** starts afresh at the new, tighter setting; change it from the formatting bar. The Kerning slider is gone: it never did anything.
@@ -89,5 +93,5 @@ Works with Notes+ 23.1 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-23.1.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_23.1_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-23.2.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_23.2_amd64.deb`, or make the AppImage executable and run it.

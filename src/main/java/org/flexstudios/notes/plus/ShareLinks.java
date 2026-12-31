@@ -2,11 +2,19 @@ package org.flexstudios.notes.plus;
 
 import org.json.JSONObject;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Links that open a note in any browser, with Notes+ on the web: no account needed to read it,
@@ -14,7 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * A note's link is {@code links/{token}} (readable by anyone who has the token, never listable):
  * {@code from}, {@code fromName}, {@code uuid}, {@code at}, and {@code note} (its words and
- * structure, like a synced note but without files). {@code users/{uid}/links/{uuid}} = token
+ * structure, like a synced note but without files). Its pictures are beside it, as small JPEGs any browser
+ * can show without an account or Drive: {@code linkFiles/{token}/{key}} = a data URI, listed in
+ * {@code links/{token}/files} = {key: file name}; readable only while the link is there. {@code users/{uid}/links/{uuid}} = token
  * tells my devices which notes have one: after each push of such a note, it is published there
  * again, so the link always shows the latest version. Deleting the note, or locking it, takes
  * its link down.
@@ -84,7 +94,7 @@ final class ShareLinks {
         String token = TOKENS.get(uuid);
         if (token == null && Firebase.get("users/" + uid + "/links/" + uuid, null) instanceof String t) token = t;
         JSONObject update = new JSONObject().put("users/" + uid + "/links/" + uuid, JSONObject.NULL);
-        if (token != null) update.put("links/" + token, JSONObject.NULL);
+        if (token != null) update.put("links/" + token, JSONObject.NULL).put("linkFiles/" + token, JSONObject.NULL);
         Firebase.patch("", update);
         TOKENS.remove(uuid);
     }
@@ -99,6 +109,74 @@ final class ShareLinks {
         } catch (Exception e) {
             LOG.log(System.Logger.Level.WARNING, "The link catches up on the next sync", e);
         }
+    }
+
+    /** Every link's pictures, once per sync: links made before 23.2 get theirs this way too. Never throws. */
+    static void publishPictures(String uid) {
+        if (!uid.equals(loadedFor)) return;
+        TOKENS.forEach((uuid, token) -> {
+            NoteEntity n = NoteStore.get().byUuid(uuid);
+            if (n == null || n.isDeleted() || n.getTrashed() > 0 || !shareable(n)) return;
+            if (NoteSync.OPEN.contains(n.getId())) return; // It may be about to change, or be behind another device.
+            try {
+                publishPictures(n, token);
+            } catch (Exception e) {
+                LOG.log(System.Logger.Level.WARNING, "A link's pictures wait for the next sync", e);
+            }
+        });
+    }
+
+    /** Puts up the pictures {@code n} uses and this computer has, and takes down the ones it no longer uses. Blocking. */
+    private static void publishPictures(NoteEntity n, String token) throws IOException {
+        TreeSet<String> here = new TreeSet<>();
+        Path dir = NoteData.dir(n.getId());
+        if (Files.isDirectory(dir)) {
+            try (Stream<Path> files = Files.list(dir)) {
+                files.map(f -> f.getFileName().toString())
+                        .filter(f -> NoteSync.mimeOf(f).startsWith("image/") && NoteSync.uses(n, f)).forEach(here::add);
+            }
+        }
+        // Known to be up already: nothing to ask.
+        String done = token + here, pref = "link_pictures_" + n.getUuid();
+        if (done.equals(Prefs.get(pref))) return;
+        JSONObject listed = Firebase.getObject("links/" + token + "/files");
+        if (listed == null) listed = new JSONObject();
+        for (String name : here) {
+            String key = NoteSync.key(name);
+            if (listed.has(key)) continue;
+            String picture = small(dir.resolve(name));
+            if (picture == null) continue; // Not a picture this computer can read.
+            Firebase.put("linkFiles/" + token + "/" + key, picture);
+            Firebase.put("links/" + token + "/files/" + key, name);
+        }
+        for (String key : listed.keySet()) {
+            if (NoteSync.uses(n, listed.optString(key))) continue;
+            Firebase.patch("", new JSONObject().put("links/" + token + "/files/" + key, JSONObject.NULL)
+                    .put("linkFiles/" + token + "/" + key, JSONObject.NULL));
+        }
+        Prefs.put(pref, done);
+    }
+
+    /** The picture upright, at most 1280 px, as a JPEG data URI (nothing else in it, the place it was taken neither); null if it can't be read. */
+    static String small(Path file) {
+        try {
+            BufferedImage src = ImageIO.read(file.toFile());
+            if (src == null) return null;
+            for (int size = 1280; size >= 480; size = size * 3 / 4) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ImageIO.write(ChatMedia.fitted(src, Images.orientation(file), size), "jpg", out);
+                if (out.size() <= 500_000) return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(out.toByteArray());
+            }
+        } catch (Exception e) {
+            LOG.log(System.Logger.Level.WARNING, "A picture can't go with its link", e);
+        }
+        return null;
+    }
+
+    /** Every link of this account comes down (it's being deleted). Blocking. */
+    static void stopAll(String uid) throws IOException {
+        refresh(uid);
+        for (String uuid : List.copyOf(TOKENS.keySet())) stop(uid, uuid);
     }
 
     // ================================================================== sheets
@@ -139,9 +217,17 @@ final class ShareLinks {
             if (token == null) {
                 Ui.dialog().title("Share by link")
                         .message("Anyone with the link can read this note in their browser, without an account, and "
-                                + "always sees your latest version. To keep a copy they sign in. Pictures and files stay "
-                                + "in the apps for now.")
-                        .positive("Create link", () -> work(() -> create(uid, n), url -> {
+                                + "always sees your latest version, its pictures too. To keep a copy they sign in. Videos "
+                                + "stay in the apps for now.")
+                        .positive("Create link", () -> work(() -> {
+                            String made = create(uid, n);
+                            try {
+                                publishPictures(n, TOKENS.get(n.getUuid()));
+                            } catch (IOException e) {
+                                LOG.log(System.Logger.Level.WARNING, "The pictures follow on the next sync", e);
+                            }
+                            return made;
+                        }, url -> {
                             copy(url);
                             Ui.toast("Link copied");
                         }))

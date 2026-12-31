@@ -237,6 +237,7 @@ final class NoteSync {
         } catch (IOException e) {
             driveFailed(e);
         }
+        ShareLinks.publishPictures(uid);
         sweepTombstones(uid);
         Prefs.put(PREF_LAST_SYNC + uid, System.currentTimeMillis());
         // Notes changed on the phone reach their linked files on this computer.

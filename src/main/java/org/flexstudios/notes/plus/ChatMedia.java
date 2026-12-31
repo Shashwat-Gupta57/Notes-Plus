@@ -243,21 +243,34 @@ final class ChatMedia {
         int w = src.getWidth(), h = src.getHeight();
         int side = Math.min(w, h);
         int out = Math.min(size, side);
-        BufferedImage dst = new BufferedImage(out, out, BufferedImage.TYPE_INT_RGB);
+        return drawn(src, orientation, out, out, (double) out / side);
+    }
+
+    /** Upright and whole, at most {@code size} px either way, as RGB for JPEG. */
+    static BufferedImage fitted(BufferedImage src, int orientation, int size) {
+        double scale = Math.min(1, (double) size / Math.max(src.getWidth(), src.getHeight()));
+        int w = Math.max(1, (int) Math.round(src.getWidth() * scale)), h = Math.max(1, (int) Math.round(src.getHeight() * scale));
+        return orientation == 6 || orientation == 8 ? drawn(src, orientation, h, w, scale) : drawn(src, orientation, w, h, scale);
+    }
+
+    /** {@code src} turned upright and scaled, centred on a white page of this size. */
+    private static BufferedImage drawn(BufferedImage src, int orientation, int width, int height, double scale) {
+        BufferedImage dst = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = dst.createGraphics();
+        g.setColor(java.awt.Color.WHITE);
+        g.fillRect(0, 0, width, height);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         AffineTransform t = new AffineTransform();
-        t.translate(out / 2.0, out / 2.0);
+        t.translate(width / 2.0, height / 2.0);
         switch (orientation) {
             case 3 -> t.rotate(Math.PI);
             case 6 -> t.rotate(Math.PI / 2);
             case 8 -> t.rotate(-Math.PI / 2);
             default -> { }
         }
-        double scale = (double) out / side;
         t.scale(scale, scale);
-        t.translate(-w / 2.0, -h / 2.0);
+        t.translate(-src.getWidth() / 2.0, -src.getHeight() / 2.0);
         g.drawImage(src, t, null);
         g.dispose();
         return dst;

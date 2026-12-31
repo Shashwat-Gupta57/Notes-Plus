@@ -349,7 +349,7 @@
 
           <h3>Windows</h3>
           <ol>
-            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">23.1</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
+            <li>Download <strong>Notes-Plus-Setup-<span data-text="desktop.versionName">23.2</span>.exe</strong> from the <a href="download.html">download page</a> and run it. It needs no Java: one is built in.</li>
             <li>If Windows SmartScreen says it doesn't recognise the app, choose <strong>More info → Run anyway</strong>. (The installer isn't code-signed yet; check its SHA-256 on the download page if you like.)</li>
             <li>Setup asks about a <strong>Desktop shortcut</strong>, the <strong>Start menu</strong>, and whether Notes+ should be your <strong>Default text editor</strong> for <code>.txt</code> and similar files.</li>
           </ol>
@@ -409,7 +409,7 @@
               <tr><td>Archive</td><td>Hides it from the grid; find it under the <strong>Archived</strong> chip and choose <strong>Unarchive</strong>.</td></tr>
               <tr><td>Duplicate</td><td>A copy of the note.</td></tr>
               <tr><td>Send to people…</td><td>Sends a read-only copy to people by @username; they see your edits.</td></tr>
-              <tr><td>Share link…</td><td>A read-only web link anyone can open, words only (no files). Deleting or locking the note takes the link down.</td></tr>
+              <tr><td>Share link…</td><td>A read-only web link anyone can open, with the note's words and pictures (23.2; smaller copies, without where they were taken). Videos and recordings stay in the apps. Deleting or locking the note, or <em>Stop sharing</em>, takes the link and its pictures down.</td></tr>
               <tr><td>Delete</td><td>Removes it from all your devices.</td></tr>
             </tbody>
           </table>
@@ -715,7 +715,7 @@
           <h2>8. FAQ</h2>
           <details class="docs-faq"><summary>Is Notes+ really free?</summary><p>Yes, with no ads, no subscription and no paid tier. Notes+ runs without servers of its own (see <a href="#developers">Backend Zero</a>), so it costs almost nothing to keep alive. It's open source under the GPL-3.0.</p></details>
           <details class="docs-faq"><summary>Do I need an account?</summary><p>No. Everything works on one device without one. An account adds sync between devices and sharing.</p></details>
-          <details class="docs-faq"><summary>Where are my notes stored?</summary><p>On your device, always. Signed in, their text also goes to the Notes+ database (Firebase), readable only by your account; photos and recordings go to your own Google Drive.</p></details>
+          <details class="docs-faq"><summary>Where are my notes stored?</summary><p>On your device, always. Signed in, their text also goes to the Notes+ database (Firebase), readable only by your account; photos and recordings go to your own Google Drive. If you share a note by link, smaller copies of its pictures are kept in the Notes+ database too, until you stop sharing it.</p></details>
           <details class="docs-faq"><summary>Can you read my notes?</summary><p>Notes are protected by the database's access rules, not end-to-end encrypted, so the database owner could technically access them. For anything sensitive, use <strong>Lock</strong> on the note: a locked note is encrypted on your device with its PIN, password or pattern before it's saved or synced.</p></details>
           <details class="docs-faq"><summary>I forgot a locked note's PIN or password.</summary><p>It can't be recovered: the note is encrypted with it, and nobody else has it. That's the point of the lock.</p></details>
           <details class="docs-faq"><summary>My folders don't show on my other device.</summary><p>Update every device to 16.7 or later. Before 16.7, folders and the archive synced only where an option was on; 16.7 syncs them always and catches up on its first sync.</p></details>

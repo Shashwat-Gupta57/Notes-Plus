@@ -554,7 +554,12 @@ export function journalEditor(ctx) {
     for (const name of j.media) {
       const video = isVideo(name);
       const el = video ? h('video', { muted: true, playsinline: true, preload: 'metadata' }) : h('img', { alt: '' });
-      ctx.fileUrl(name).then(u => { if (u) el.src = u; else tile.classList.add('missing'); });
+      ctx.fileUrl(name).then(u => {
+        if (u) { el.src = u; return; }
+        el.remove(); // Or an empty box, saying nothing.
+        tile.classList.add('missing');
+        tile.append(h('span', `${video ? 'Video' : 'Picture'} on another device`));
+      });
       const tile = h('div.j-tile', el, video ? h('span.j-play', icon('play', 22, '#fff')) : null,
         ctx.readOnly ? null : h('button.pic-remove', { type: 'button', title: 'Remove', onClick: e => { e.stopPropagation(); j.media = j.media.filter(x => x !== name); showMedia(); ctx.changed(); } }, icon('close', 16, '#fff')));
       tile.addEventListener('click', () => { if (el.src) window.open(el.src, '_blank'); });

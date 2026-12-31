@@ -220,6 +220,7 @@ export async function run() {
       if (drive.hasToken()) {
         try { await downloadFiles(uid); } catch (e) { console.warn('Drive download', e); }
       }
+      await links.publishAll(uid, OPEN);
       localStorage.setItem('np_last_sync_' + uid, String(Date.now()));
       try {
         const today = new Date().toISOString().slice(0, 10);

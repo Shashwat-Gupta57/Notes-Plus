@@ -3,10 +3,13 @@
 //
 //   links/{token}            {from, fromName, uuid, at, note: {type, title, content, data, sketch, color, edited}}
 //                            readable by anyone with the token, never listable
+//                            and files: {key: file name}, its pictures: linkFiles/{token}/{key} = a small JPEG
+//                            as a data URI, readable while the link is there (Drive refuses other sites' pages)
 //   users/{uid}/links/{uuid} = token: which of my notes have a link; each push publishes it again
 //   groupInvites/{token}     {gid, by, byName, name, at}; groupNotes/{gid}/invite = token
 
 import * as account from './account.js';
+import * as db from './db.js';
 import { dialog, toast } from './ui.js';
 import { AUDIO } from './model.js';
 import * as lock from './lock.js';
@@ -65,7 +68,7 @@ export async function stop(uid, uuid) {
   let token = tokens.get(uuid);
   if (!token) token = (await D.get(D.ref(db, `users/${uid}/links/${uuid}`))).val();
   const update = { [`users/${uid}/links/${uuid}`]: null };
-  if (token) update['links/' + token] = null;
+  if (token) update['links/' + token] = update['linkFiles/' + token] = null;
   await D.update(D.ref(db), update);
   tokens.delete(uuid);
 }
@@ -83,6 +86,74 @@ export async function afterPush(uid, n) {
   } catch (e) {
     console.warn('The link catches up on the next sync', e);
   }
+}
+
+const PICTURE = /\.(jpe?g|png|gif|webp|bmp|heic|avif)$/i;
+const key = name => name.replace(/[.#$[\]/]/g, '_');
+const uses = (n, name) => (n.data || '').includes(name) || (n.content || '').includes(name);
+
+/** Upright, at most 1280 px, as a JPEG data URI (nothing else in it, the place it was taken neither); null if it can't be read. */
+async function small(blob) {
+  try {
+    const src = await createImageBitmap(blob);
+    const scale = Math.min(1, 1280 / Math.max(src.width, src.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(src.width * scale));
+    c.height = Math.max(1, Math.round(src.height * scale));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; // JPEG has no transparency.
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, 0, c.width, c.height);
+    for (const quality of [0.8, 0.6, 0.4]) {
+      const uri = c.toDataURL('image/jpeg', quality);
+      if (uri.length <= 690000) return uri;
+    }
+  } catch (e) {
+    console.warn('A picture can\'t go with its link', e);
+  }
+  return null;
+}
+
+/** Puts up the pictures `n` uses and this browser has, and takes down the ones it no longer uses. */
+async function publishPictures(n, token) {
+  const here = (await db.filesOf(n.uuid)).filter(f => PICTURE.test(f) && uses(n, f)).sort();
+  const done = token + here.join(), mark = 'np_link_pictures_' + n.uuid;
+  if (localStorage.getItem(mark) === done) return; // Known to be up already.
+  const { db: fdb, D } = account.firebase();
+  const listed = (await D.get(D.ref(fdb, `links/${token}/files`))).val() || {};
+  for (const name of here) {
+    if (listed[key(name)]) continue;
+    const picture = await small(await db.getFile(n.uuid, name));
+    if (!picture) continue;
+    await D.set(D.ref(fdb, `linkFiles/${token}/${key(name)}`), picture);
+    await D.set(D.ref(fdb, `links/${token}/files/${key(name)}`), name);
+  }
+  for (const [k, name] of Object.entries(listed)) {
+    if (!uses(n, name)) await D.update(D.ref(fdb), { [`links/${token}/files/${k}`]: null, [`linkFiles/${token}/${k}`]: null });
+  }
+  localStorage.setItem(mark, done);
+}
+
+/** Every link's pictures, once per sync: links made before 23.2 get theirs this way too. Never throws. */
+export async function publishAll(uid, open) {
+  if (loadedFor !== uid) return;
+  for (const [uuid, token] of tokens) {
+    if (open.has(uuid)) continue; // It may be about to change, or be behind another device.
+    try {
+      const n = await db.getNote(uuid);
+      if (n && !n.deleted && !n.trashed && shareable(n)) await publishPictures(n, token);
+    } catch (e) {
+      console.warn('A link\'s pictures wait for the next sync', e);
+    }
+  }
+}
+
+/** One picture of a shared note, or null. Needs no account. */
+export async function readPicture(token, name) {
+  const { db: fdb, D } = await account.load();
+  const v = (await D.get(D.ref(fdb, `linkFiles/${token}/${key(name)}`))).val();
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(typeof v === 'string' ? v : '');
+  return m ? new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], { type: 'image/jpeg' }) : null;
 }
 
 /** A shared note, by its link's token: {fromName, note} or null. Needs no account. */
@@ -150,8 +221,11 @@ export async function sheet(n) {
   if (!token) {
     dialog({
       title: 'Share by link',
-      message: 'Anyone with the link can read this note in their browser, without an account, and always sees your latest version. To keep a copy they sign in. Pictures and files stay in the apps for now.',
-      buttons: [{ text: 'Cancel' }, { text: 'Create link', onClick: () => create(uid, n).then(copy, fail) }],
+      message: 'Anyone with the link can read this note in their browser, without an account, and always sees your latest version, its pictures too. To keep a copy they sign in. Videos stay in the apps for now.',
+      buttons: [{ text: 'Cancel' }, { text: 'Create link', onClick: () => create(uid, n).then(async url => {
+        try { await publishPictures(n, tokens.get(n.uuid)); } catch (e) { console.warn('The pictures follow on the next sync', e); }
+        return url;
+      }).then(copy, fail) }],
     });
   } else {
     const url = VIEW + token;

@@ -35,9 +35,22 @@ export async function sharedNoteScreen(token, implFor, go) {
     ...newNote(v.type), title: v.title || '', content: v.content || '', data: typeof v.data === 'string' ? v.data : null,
     sketch: typeof v.sketch === 'string' ? v.sketch : null, color: Number(v.color) || 0, timestamp: Number(v.edited) || Date.now(),
   };
+  const listed = new Set(Object.values(link.files || {}));
+  const pictures = new Map(); // name: its blob, asked for once.
+  const picture = name => {
+    if (!listed.has(name)) return Promise.resolve(null);
+    if (!pictures.has(name)) pictures.set(name, links.readPicture(token, name).catch(e => { console.warn(e); return null; }));
+    return pictures.get(name);
+  };
+  const urls = new Map();
   const ctx = {
     note, readOnly: true,
-    changed() {}, async putFile() {}, fileUrl: async () => null, save: async () => {},
+    changed() {}, async putFile() {}, save: async () => {},
+    fileUrl: async name => {
+      const blob = await picture(name);
+      if (blob && !urls.has(name)) urls.set(name, URL.createObjectURL(blob));
+      return urls.get(name) || null;
+    },
   };
   const impl = implFor(note.type)(ctx);
   const from = link.fromName ? `@${link.fromName}` : 'someone';
@@ -46,6 +59,10 @@ export async function sharedNoteScreen(token, implFor, go) {
     if (!account.uid()) { signInThenBack(go); return; }
     const copy = { ...newNote(note.type), title: note.title, content: note.content, data: note.data, sketch: note.sketch, color: note.color };
     copy.account = account.uid();
+    for (const name of listed) {
+      const blob = await picture(name);
+      if (blob) await db.putFile(copy.uuid, name, blob);
+    }
     await db.putNote(copy);
     sync.schedule();
     toast('Saved to your notes');
@@ -62,7 +79,7 @@ export async function sharedNoteScreen(token, implFor, go) {
   document.title = (note.title || kind(note.type).label) + ' · Notes+';
   return {
     el: root,
-    leave() { if (impl.destroy) impl.destroy(); document.title = 'Notes+'; },
+    leave() { if (impl.destroy) impl.destroy(); urls.forEach(u => URL.revokeObjectURL(u)); document.title = 'Notes+'; },
   };
 }
 

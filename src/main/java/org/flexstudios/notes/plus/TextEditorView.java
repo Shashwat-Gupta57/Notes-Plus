@@ -79,7 +79,8 @@ final class TextEditorView {
 
     /** Every file open in any tab of any window. */
     private static final List<TextEditorView> OPEN = new ArrayList<>();
-    private static final double SIZE = 16;
+    /** 11 points, Notepad's own size. */
+    private static final double SIZE = 44 / 3.0;
     private static final String FONT = List.of("Consolas", "DejaVu Sans Mono", "Liberation Mono").stream()
             .filter(f -> Font.font(f, 12).getFamily().equals(f)).findFirst().orElse("monospace");
     /** Its name among the {@link EditorDrafts}, and when it was opened (their order). */
@@ -731,7 +732,7 @@ final class TextEditorView {
     }
 
     private void applySize() {
-        area.setStyle("-fx-font-family: '" + FONT + "'; -fx-font-size: " + Math.round(SIZE * zoom) + "px;");
+        area.setStyle("-fx-font-family: '" + FONT + "'; -fx-font-size: " + SIZE * zoom + "px;");
     }
 
     /** How far the page still has to glide. */

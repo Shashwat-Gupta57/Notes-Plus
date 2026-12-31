@@ -1,8 +1,13 @@
-## Notes+ for Windows and Linux 23.0
+## Notes+ for Windows and Linux 23.1
 
-Works with Notes+ 23.0 for Android and Notes+ on the web (notes.talken.in/app).
+Works with Notes+ 23.1 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 23.0
+### New in 23.1: easier to read
+- **Notes:** wrapped lines sit close together, and a new line has clear room above it, so you can tell them apart at a glance. Bullets, numbers and tick boxes are level with their words.
+- **The Editor:** the same, at Notepad's text size and line height.
+- **Line spacing** starts afresh at the new, tighter setting; change it from the formatting bar. The Kerning slider is gone: it never did anything.
+
+### From 23.0
 - **Two vaults, one lock:** if two photo vaults have the same lock (made on two devices, then synced), the lock screen now asks which one to open. It used to open the first and hide the other. The vault's settings show "Same lock as …".
 - **Your phone's changes show at once:** a sync could say "nothing changed" just after another device backed up. Two devices backing up at the same time now join their changes.
 - **A clearer count:** what your vaults hold, and separately what is only kept for older restore points.
@@ -84,5 +89,5 @@ Works with Notes+ 23.0 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-23.0.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_23.0_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-23.1.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_23.1_amd64.deb`, or make the AppImage executable and run it.

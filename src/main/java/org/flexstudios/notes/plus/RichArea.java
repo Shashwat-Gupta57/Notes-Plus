@@ -53,7 +53,6 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
     private static final double BASE_SIZE = 17;
     /** Space between a paragraph's lines, from the toolbar's "Line spacing" (a view choice). */
     private static double lineSpacing = readSpacing();
-    private static double kerning = readKerning();
 
     private final ScrollPane page;
     private double zoom = 1;
@@ -484,16 +483,19 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
 
     // ============================================================== looks
 
-    /** How a paragraph looks: its size and weight for headings, a slant for quotes. */
+    /**
+     * How a paragraph looks: its size and weight for headings, a slant for quotes. The room under it is what
+     * tells a new line from a wrapped one, so it stays whatever the line spacing.
+     */
     private static void paragraphStyle(TextFlow flow, Markdown.Block b) {
-        String css = "-fx-line-spacing: " + lineSpacing + "px;" + (kerning != 0 ? " -fx-letter-spacing: " + kerning + "px;" : "") + switch (b) {
+        String css = "-fx-line-spacing: " + lineSpacing + "px;" + switch (b) {
             case H1 -> "-fx-font-size: 1.75em; -fx-font-weight: bold; -fx-padding: 0.45em 0 0.1em 0;";
             case H2 -> "-fx-font-size: 1.4em; -fx-font-weight: bold; -fx-padding: 0.4em 0 0.1em 0;";
             case H3 -> "-fx-font-size: 1.18em; -fx-font-weight: bold; -fx-padding: 0.3em 0 0.05em 0;";
-            case QUOTE -> "-fx-font-style: italic; -fx-padding: 0.15em 0 0.15em 0;";
-            case TASK_DONE -> "-fx-opacity: 0.5; -fx-padding: 0.1em 0 0.1em 0;";
-            case BULLET, NUMBER, TASK -> "-fx-padding: 0.1em 0 0.1em 0;";
-            case NORMAL -> "-fx-padding: 0.12em 0 0.12em 0;";
+            case QUOTE -> "-fx-font-style: italic; -fx-padding: 0.15em 0 0.4em 0;";
+            case TASK_DONE -> "-fx-opacity: 0.5; -fx-padding: 0.1em 0 0.3em 0;";
+            case BULLET, NUMBER, TASK -> "-fx-padding: 0.1em 0 0.3em 0;";
+            case NORMAL -> "-fx-padding: 0.12em 0 0.4em 0;";
         };
         flow.setStyle(css);
     }
@@ -559,7 +561,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
             case QUOTE -> new double[]{1, 0.15};
             default -> new double[]{1, 0.1};
         };
-        double size = BASE_SIZE * zoom, baseline = look[0] * size * (look[1] + 1.08);
+        double size = BASE_SIZE * zoom, baseline = look[0] * size * (look[1] + 0.98);
         return new javafx.scene.layout.HBox(lineNumber(firstLine == 0 ? 0 : firstLine + par, gutter(), baseline), marker);
     }
 
@@ -577,13 +579,13 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
                 slot.setAlignment(Pos.TOP_CENTER);
                 slot.setMinWidth(size * 1.6);
                 slot.setPrefWidth(size * 1.6);
-                slot.setPadding(new Insets(size * 0.97, 0, 0, 0));
+                slot.setPadding(new Insets(size * 0.62, 0, 0, 0));
                 return slot;
             }
             case NUMBER -> {
                 int n = 1;
                 for (int p = par - 1; p >= 0 && getParagraph(p).getParagraphStyle() == Markdown.Block.NUMBER; p--) n++;
-                return mark(n + ".", size, size * 1.9, size * 0.5);
+                return mark(n + ".", size, size * 1.9, size * 0.1);
             }
             case TASK, TASK_DONE -> {
                 boolean done = b == Markdown.Block.TASK_DONE;
@@ -601,7 +603,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
                 slot.setMinWidth(size * 1.7);
                 slot.setPrefWidth(size * 1.7);
                 slot.setAlignment(Pos.TOP_LEFT);
-                slot.setPadding(new Insets(size * 0.5, 0, 0, size * 0.25));
+                slot.setPadding(new Insets(size * 0.2, 0, 0, size * 0.25));
                 slot.setStyle("-fx-cursor: hand;");
                 slot.setOnMouseClicked(e -> {
                     if (!isEditable()) return;
@@ -669,7 +671,7 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
     /** Line spacing for every note (a view choice, never saved in a note). */
     static void setLineSpacing(double px) {
         lineSpacing = px;
-        Prefs.put("note_line_spacing", String.valueOf(px));
+        Prefs.put("note_leading", String.valueOf(px));
     }
 
     static double getLineSpacing() {
@@ -678,28 +680,10 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
 
     private static double readSpacing() {
         try {
-            String v = Prefs.get("note_line_spacing");
-            return v == null ? 4.5 : Double.parseDouble(v);
+            String v = Prefs.get("note_leading");
+            return v == null ? 1 : Double.parseDouble(v);
         } catch (Exception e) {
-            return 4.5;
-        }
-    }
-
-    static void setKerning(double px) {
-        kerning = px;
-        Prefs.put("note_kerning", String.valueOf(px));
-    }
-
-    static double getKerning() {
-        return kerning;
-    }
-
-    private static double readKerning() {
-        try {
-            String v = Prefs.get("note_kerning");
-            return v == null ? 0.0 : Double.parseDouble(v);
-        } catch (Exception e) {
-            return 0.0;
+            return 1;
         }
     }
 

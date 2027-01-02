@@ -337,7 +337,7 @@ final class Palette {
                 "Ctrl+N   New note",
                 "Ctrl+F   Search the grid",
                 "Ctrl+Shift+N   New window",
-                "Ctrl+W   Close the note (or window)",
+                "Ctrl+W   Close the note, the tab, or on the notes the window",
                 "Ctrl+=  /  Ctrl+-  /  Ctrl+0   Zoom a note",
                 "Ctrl+Enter   Tick a list item",
                 "Ctrl+D   A list item's day",

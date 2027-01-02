@@ -64,13 +64,25 @@ final class VaultSettingsView extends Screen {
     }
 
     private List<Node> security() {
-        return List.of(card(
+        List<Node> page = new ArrayList<>(List.of(lockCard()));
+        if (VaultShare.possible()) {
+            page.add(card(row(Icons.SHARE, "tile_green", "Show in the right-click menu",
+                    Updates.LINUX ? "“Notes+ vault” for photos and videos in your file manager"
+                            : "“Notes+ vault” for a photo or video, and in Send to for several",
+                    toggle(VaultShare.offered(), VaultShare::offer), null)));
+            page.add(footer("Anyone using this computer can see that name. The vault still asks for its lock."));
+        }
+        return page;
+    }
+
+    private Node lockCard() {
+        return card(
                 row(Icons.LOCK, "tile_blue", vault.main ? "Change main vault lock" : "Change lock",
                         "PIN, password or pattern for this vault", chevron(), () -> editVault(vault)),
                 row(Icons.INFO, "tile_orange", "Auto-lock", "Lock the vault after you leave it", autoLock(), null),
                 row(Icons.PHOTO, "tile_purple", "Allow screenshots",
                         "Off: these screens can't be captured, recorded or shared", toggle(Vault.screenshotsAllowed(),
-                                Vault::setScreenshotsAllowed), null)));
+                                Vault::setScreenshotsAllowed), null));
     }
 
     private List<Node> vaults() {

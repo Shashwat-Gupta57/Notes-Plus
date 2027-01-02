@@ -12,7 +12,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -39,7 +41,7 @@ final class Instance {
                 s.setSoTimeout(2000);
                 OutputStream out = s.getOutputStream();
                 StringBuilder msg = new StringBuilder(o.getString("token")).append('\n');
-                for (String a : args) msg.append(Path.of(a).toAbsolutePath()).append('\n');
+                for (String a : args) msg.append(a.equals(VaultShare.FLAG) ? a : Path.of(a).toAbsolutePath()).append('\n');
                 out.write(msg.toString().getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 s.shutdownOutput();
@@ -61,8 +63,8 @@ final class Instance {
         }
     }
 
-    /** Listens for later starts; {@code open} (a file) and {@code another} (none) run on the FX thread. */
-    static void listen(Consumer<Path> open, Runnable another) {
+    /** Listens for later starts; {@code open} (a file), {@code vault} (files for the vault) and {@code another} (none) run on the FX thread. */
+    static void listen(Consumer<Path> open, Consumer<List<Path>> vault, Runnable another) {
         try {
             ServerSocket server = Instance.server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
             byte[] raw = new byte[16];
@@ -78,13 +80,21 @@ final class Instance {
                         if (!token.equals(in.readLine())) continue; // Not a Notes+ start.
                         String line;
                         int files = 0;
+                        List<Path> forVault = null;
                         while ((line = in.readLine()) != null) {
                             if (line.isEmpty()) continue;
+                            if (line.equals(VaultShare.FLAG)) {
+                                forVault = new ArrayList<>();
+                                continue;
+                            }
                             files++;
                             Path p = Path.of(line);
-                            if (TextEditorView.openable(p)) javafx.application.Platform.runLater(() -> open.accept(p));
+                            if (forVault != null) forVault.add(p);
+                            else if (TextEditorView.openable(p)) javafx.application.Platform.runLater(() -> open.accept(p));
                         }
-                        if (files == 0) javafx.application.Platform.runLater(another);
+                        List<Path> shared = forVault;
+                        if (shared != null) javafx.application.Platform.runLater(() -> vault.accept(shared));
+                        else if (files == 0) javafx.application.Platform.runLater(another);
                         AppLog.info("[INSTANCE] Handoff received from another process. Files: " + files + (files == 0 ? " (opening new window)" : ""));
                         s.getOutputStream().write('K');
                     } catch (IOException ignored) {

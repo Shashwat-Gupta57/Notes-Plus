@@ -1,8 +1,14 @@
-## Notes+ for Windows and Linux 23.2
+## Notes+ for Windows and Linux 23.3
 
 Works with Notes+ 23.2 for Android and Notes+ on the web (notes.talken.in/app).
 
-### New in 23.2: pictures in share links
+### New in 23.3
+- **Drag selected text:** within a note or a file it moves; to another note or another program it's copied, and the original stays. Text from other programs can be dropped into Notes+ too. It works in notes, lists, titles, the Editor, search and chat.
+- **Send photos and videos to a vault from your file manager.** On Windows, right-click one and choose **Notes+ vault**, or select several and choose **Send to → Notes+ vault** (on Windows 11, under Show more options). On Linux, it's in the right-click menu of Files and Nemo (under Scripts) and Dolphin. Enter the vault's lock and choose an album; Notes+ then offers to move the originals to the Recycle Bin.
+- **To hide that menu entry:** the vault's Settings → Security → Show in the right-click menu.
+- **Ctrl+W on the notes** closes the window. With several tabs it closes the tab, and a file in the Editor closes first.
+
+### From 23.2: pictures in share links
 - **Notes shared by link show their pictures** to anyone with the link, without an account. They're smaller copies, without the place they were taken. Links you already made get theirs after the next sync.
 - **Stop sharing** takes the pictures down too, and so does deleting your account, which used to leave its links up.
 
@@ -93,5 +99,5 @@ Works with Notes+ 23.2 for Android and Notes+ on the web (notes.talken.in/app).
 Undo in text notes, the formatting bar that stays at the top, Sync now in a note's menu, and vault deletions that reach every device.
 
 ### Install
-- **Windows**: download `Notes-Plus-Setup-23.2.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
-- **Linux**: `sudo apt install ./notes-plus_23.2_amd64.deb`, or make the AppImage executable and run it.
+- **Windows**: download `Notes-Plus-Setup-23.3.exe` below and run it. Already have Notes+? The app offers the update automatically. If SmartScreen warns, choose **More info → Run anyway**.
+- **Linux**: `sudo apt install ./notes-plus_23.3_amd64.deb`, or make the AppImage executable and run it.

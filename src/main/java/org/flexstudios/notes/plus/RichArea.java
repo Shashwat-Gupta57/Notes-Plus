@@ -215,6 +215,15 @@ final class RichArea extends StyledTextArea<Markdown.Block, Markdown.Style> impl
         refreshMarkers();
     }
 
+    /** Text dropped at {@code at}, selected after: what comes in is read as Markdown, as when pasted. */
+    void insertMarkdownAt(int at, String text) {
+        int before = getLength();
+        moveTo(at);
+        insertMarkdown(text);
+        selectRange(at, at + getLength() - before);
+        onChange.run();
+    }
+
     // ============================================================== formatting
 
     /** What the caret is on (or what typing would make), for the toolbar. */

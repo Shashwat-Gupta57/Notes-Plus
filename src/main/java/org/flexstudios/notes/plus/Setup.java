@@ -923,7 +923,7 @@ public class Setup extends Application {
         String open = "\"" + app + "\" \"%1\"";
         String uninstall = "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Notes+";
         String appPath = "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Notes+.exe";
-        StringBuilder r = new StringBuilder("Windows Registry Editor Version 5.00\r\n\r\n");
+        StringBuilder r = new StringBuilder(HEADER);
         key(r, uninstall);
         str(r, "DisplayName", "Notes+");
         str(r, "DisplayVersion", version);
@@ -970,10 +970,18 @@ public class Setup extends Application {
         str(r, ".txt", PROG_ID);
         key(r, "HKEY_LOCAL_MACHINE\\Software\\RegisteredApplications");
         str(r, "Notes+", "Software\\NotesPlus\\Capabilities");
+        importRegistry(r.substring(HEADER.length()));
+    }
+
+    private static final String HEADER = "Windows Registry Editor Version 5.00\r\n\r\n";
+
+    /** Writes keys made with {@link #key} and {@link #str} into the registry, exactly. */
+    static void importRegistry(String keys) throws Exception {
+        String r = HEADER + keys;
         Path file = Files.createTempFile("notes-plus-setup", ".reg");
         try {
             // regedit files are UTF-16 with a BOM.
-            byte[] body = r.toString().getBytes(StandardCharsets.UTF_16LE);
+            byte[] body = r.getBytes(StandardCharsets.UTF_16LE);
             byte[] out = new byte[body.length + 2];
             out[0] = (byte) 0xFF;
             out[1] = (byte) 0xFE;
@@ -996,18 +1004,19 @@ public class Setup extends Application {
         run("reg", "delete", "HKLM\\Software\\Classes\\.npnote", "/f");
         run("reg", "delete", "HKLM\\Software\\Classes\\NotesPlus.Note", "/f");
         run("reg", "delete", "HKLM\\Software\\RegisteredApplications", "/v", "Notes+", "/f");
+        VaultShare.removeFromWindows();
     }
 
-    private static void key(StringBuilder r, String key) {
+    static void key(StringBuilder r, String key) {
         r.append("\r\n[").append(key).append("]\r\n");
     }
 
-    private static void str(StringBuilder r, String name, String value) {
+    static void str(StringBuilder r, String name, String value) {
         r.append(quote(name)).append("=").append(quote(value)).append("\r\n");
     }
 
     /** A .reg string: in quotes, with backslashes and quotes escaped. */
-    private static String quote(String v) {
+    static String quote(String v) {
         return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
@@ -1023,12 +1032,16 @@ public class Setup extends Application {
 
     /** Makes (or, when not wanted, removes) a shortcut to the app. */
     private static void shortcut(Path link, Path dir, boolean wanted) throws Exception {
+        shortcut(link, dir, wanted, "");
+    }
+
+    static void shortcut(Path link, Path dir, boolean wanted, String arguments) throws Exception {
         Files.deleteIfExists(link);
         if (!wanted) return;
         Files.createDirectories(link.getParent());
         String target = dir.resolve(APP_EXE).toString();
         String script = "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('" + q(link.toString()) + "'); "
-                + "$s.TargetPath = '" + q(target) + "'; $s.WorkingDirectory = '" + q(dir.toString()) + "'; "
+                + "$s.TargetPath = '" + q(target) + "'; $s.Arguments = '" + q(arguments) + "'; $s.WorkingDirectory = '" + q(dir.toString()) + "'; "
                 + "$s.IconLocation = '" + q(target) + ",0'; $s.Description = 'Notes+'; $s.Save()";
         run("powershell", "-NoProfile", "-NonInteractive", "-Command", script);
     }
@@ -1037,7 +1050,7 @@ public class Setup extends Application {
         return s.replace("'", "''");
     }
 
-    private static void run(String... cmd) throws Exception {
+    static void run(String... cmd) throws Exception {
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         int code = p.waitFor();

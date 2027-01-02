@@ -216,6 +216,10 @@ final class UnlockView extends Screen {
         }
     }
 
+    boolean forGallery() {
+        return REALM_GALLERY.equals(realm);
+    }
+
     // ================================================================ attempts
 
     private void attempt(String type, String value) {

@@ -69,6 +69,7 @@ public class NotesApp extends Application {
             Theme.attach(scene);
             scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
             Links.attach(scene, underlines);
+            TextDrag.attach(scene);
             stage.setTitle("Notes+");
             stage.setMinWidth(420);
             stage.setMinHeight(560);
@@ -310,6 +311,12 @@ public class NotesApp extends Application {
                     closeTab(tab());
                     return;
                 }
+                TextEditorView file = top instanceof MainView m ? m.shownEditor() : null;
+                if (file == null || file.pristine()) { // The notes, or an empty Editor page: the window goes. A file closes first.
+                    e.consume();
+                    closeTab(tab());
+                    return;
+                }
             }
             // A note in a window of its own closes the window when it is left.
             if (Ui.isBack(e) && (stack.size() > 1 || home() == null)) {
@@ -431,7 +438,7 @@ public class NotesApp extends Application {
     }
 
     private void fill(Win main) {
-        Instance.listen(NotesApp::openFile, NotesApp::newWindow);
+        Instance.listen(NotesApp::openFile, NotesApp::shareToVault, NotesApp::newWindow);
         if (WINDOWS.isEmpty()) return; // Closed already.
         for (String face : new String[]{"Regular", "Medium", "Bold", "Light", "Italic", "BoldItalic"}) {
             try (InputStream in = NotesApp.class.getResourceAsStream("fonts/Roboto-" + face + ".ttf")) {
@@ -468,7 +475,13 @@ public class NotesApp extends Application {
             main.bar.refresh();
         }
         // A text file double-clicked in Explorer (or "Open with Notes+").
-        for (String arg : getParameters().getRaw()) {
+        List<String> args = getParameters().getRaw();
+        if (!args.isEmpty() && args.get(0).equals(VaultShare.FLAG)) {
+            shareToVault(args.subList(1, args.size()).stream().map(a -> java.nio.file.Path.of(a).toAbsolutePath()).toList());
+            args = List.of();
+        }
+        VaultShare.updateLater();
+        for (String arg : args) {
             java.nio.file.Path p = java.nio.file.Path.of(arg);
             if (TextEditorView.openable(p)) openFile(p);
         }
@@ -487,19 +500,57 @@ public class NotesApp extends Application {
     static void openFile(java.nio.file.Path file) {
         if (app == null) return;
         if (!Vault.isSetupDone()) return; // The first run's lock comes first.
+        showNotesWindow();
+        if (NoteExport.isExport(file)) NoteExport.importFile(file); // An exported note comes back as a note.
+        else openInEditor(file);
+    }
+
+    /**
+     * Photos and videos sent from a file manager ({@link VaultShare}): into the vault that is open, or the one
+     * whose lock is entered now; {@link GalleryView} asks for the album.
+     */
+    static void shareToVault(List<java.nio.file.Path> files) {
+        if (app == null) return;
+        Win gallery = null;
+        for (Win w : WINDOWS) if (w.top() instanceof GalleryView) gallery = w;
+        if (gallery != null) front(gallery);
+        else showNotesWindow();
+        if (!Vault.isSetupDone()) {
+            Ui.toast("Set a lock first, then send them again");
+            return;
+        }
+        List<java.nio.file.Path> media = VaultShare.media(files);
+        if (media.isEmpty()) {
+            Ui.toast("Only photos and videos can go in the vault");
+            return;
+        }
+        VaultShare.hold(media);
+        Win open = gallery;
+        // Coming to the front may lock a vault left open too long: then its lock screen is already there.
+        javafx.animation.PauseTransition settled = new javafx.animation.PauseTransition(Duration.millis(300));
+        settled.setOnFinished(e -> {
+            if (open != null && open.top() instanceof GalleryView g) g.takeShared();
+            else if (active != null && !(active.top() instanceof UnlockView u && u.forGallery())) open(new UnlockView());
+        });
+        settled.play();
+    }
+
+    private static void front(Win w) {
+        if (w.stage.isIconified()) w.stage.setIconified(false);
+        w.stage.show();
+        w.stage.toFront();
+        w.stage.requestFocus();
+        use(w);
+    }
+
+    /** Brings a window showing the notes to the front, or makes one: nothing open is closed for it. */
+    private static void showNotesWindow() {
         Win target = active != null && active.top() instanceof MainView ? active : null;
         for (int i = WINDOWS.size() - 1; target == null && i >= 0; i--) {
             if (WINDOWS.get(i).top() instanceof MainView) target = WINDOWS.get(i);
         }
         if (target == null) target = window(new MainView());
-        Stage s = target.stage;
-        if (s.isIconified()) s.setIconified(false);
-        s.show();
-        s.toFront();
-        s.requestFocus();
-        use(target);
-        if (NoteExport.isExport(file)) NoteExport.importFile(file); // An exported note comes back as a note.
-        else openInEditor(file);
+        front(target);
     }
 
     /** Shows {@code file} in the Editor: its own tab if it's open, an empty Editor page if that's showing, else a new tab. */

@@ -159,7 +159,7 @@ final class GalleryView extends Screen {
             List<File> files = new ArrayList<>();
             if (e.getDragboard().hasFiles()) for (File f : e.getDragboard().getFiles()) if (VaultMedia.isMedia(f.getName())) files.add(f);
             e.setDropCompleted(!files.isEmpty());
-            importFiles(files);
+            importFiles(files, filterAlbum);
         });
         updateChrome();
     }
@@ -194,6 +194,26 @@ final class GalleryView extends Screen {
         if (grid.isVisible()) loadGallery(false);
         else loadAlbums();
         Platform.runLater(grid::requestFocus);
+        takeShared();
+    }
+
+    /** Files sent from a file manager: asks where they go, as the phone does. */
+    void takeShared() {
+        List<File> files = VaultShare.take();
+        if (files.isEmpty()) return;
+        VaultStore.load(s -> s.albums(vaultId), list -> {
+            List<String> labels = new ArrayList<>(List.of("No album"));
+            List<Runnable> actions = new ArrayList<>(List.of(() -> importFiles(files, null)));
+            for (VaultStore.Album a : list) {
+                labels.add(a.name);
+                actions.add(() -> importFiles(files, a.id));
+            }
+            labels.add("+ New album");
+            actions.add(() -> Ui.prompt("New album", "Album name", null, "Create",
+                    name -> VaultStore.load(s -> s.insertAlbum(name, vaultId), album -> importFiles(files, album.id))));
+            Ui.dialog().title(files.size() == 1 ? "Save 1 item to" : "Save " + files.size() + " items to")
+                    .items(labels, actions).negative("Cancel", null).show();
+        });
     }
 
     @Override
@@ -239,7 +259,7 @@ final class GalleryView extends Screen {
             if (cb.hasFiles()) for (File f : cb.getFiles()) if (VaultMedia.isMedia(f.getName())) files.add(f);
             if (!files.isEmpty()) {
                 e.consume();
-                importFiles(files);
+                importFiles(files, filterAlbum);
             }
         }
     }
@@ -756,7 +776,7 @@ final class GalleryView extends Screen {
                 "*.mkv", "*.webm", "*.avi", "*.wmv"));
         Vault.expectExternal();
         List<File> files = chooser.showOpenMultipleDialog(NotesApp.stage());
-        if (files != null) importFiles(files);
+        if (files != null) importFiles(files, filterAlbum);
     }
 
     /**
@@ -764,9 +784,8 @@ final class GalleryView extends Screen {
      * Each vault file is written whole before its row exists, and an original is only offered
      * for removal once its copy is safe.
      */
-    private void importFiles(List<File> files) {
+    private void importFiles(List<File> files, Integer album) {
         if (files.isEmpty()) return;
-        Integer album = filterAlbum;
         Label progress = Ui.label("0 of " + files.size(), 14, "secondary");
         Ui.Modal dialog = Ui.dialog().title("Securing items").content(progress).show();
         List<File> secured = new ArrayList<>();

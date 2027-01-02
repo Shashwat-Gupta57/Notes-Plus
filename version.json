@@ -6,25 +6,25 @@
   "apkUrl": "https://releases.talken.in/android/Notes-Plus-23.2.apk",
   "sha256": "6e98c26a66aa8fe7c8eec511e87b6acc79a001fb6da69b1df8964470c7538088",
   "desktop": {
-    "versionName": "23.2",
-    "url": "https://releases.talken.in/desktop/23.2/Notes-Plus-Setup-23.2.exe",
-    "sha256": "cfb35dd401972c4a38533b496cbd77845e515aaf0fe7c04e75e5a8807fc5b92e",
+    "versionName": "23.3",
+    "url": "https://releases.talken.in/desktop/23.3/Notes-Plus-Setup-23.3.exe",
+    "sha256": "e49343054362d8190eae13df406b5999ca5b76709e24e0dd2d239457efb14607",
     "size": "72 MB",
-    "zip": "https://releases.talken.in/desktop/23.2/Notes-Plus-Windows-23.2.zip",
-    "zipSha256": "cb4981cbe866a5fe4e399a5bce55e70eff29f61a6679238a1bd23d8dc5fd30af",
-    "changelog": "Notes+ 23.2 for Windows: notes you share by link now show their pictures to anyone with the link. Links you already made get theirs after the next sync."
+    "zip": "https://releases.talken.in/desktop/23.3/Notes-Plus-Windows-23.3.zip",
+    "zipSha256": "45f492612ff9eed38919cb319d24d8147b44b55e597da6a1b788f15a58b5e690",
+    "changelog": "Notes+ 23.3 for Windows: drag selected text within a note or Editor file, and to or from other programs. Send photos and videos to a vault from your file manager. Ctrl+W on the notes closes the window."
   },
   "linux": {
-    "versionName": "23.2",
+    "versionName": "23.3",
     "url": "https://notes.talken.in/download.html#linux",
-    "deb": "https://releases.talken.in/linux/23.2/notes-plus_23.2_amd64.deb",
-    "debSha256": "4768accc4266237765778925d54b044a3293be0be78ace8db9dfc02d16b417a3",
-    "appImage": "https://releases.talken.in/linux/23.2/Notes-Plus-23.2-x86_64.AppImage",
-    "appImageSha256": "77ab3b595739134f50dac675a77f5d420018bffbf58b823f32f8c5ff6847c540",
-    "tarGz": "https://releases.talken.in/linux/23.2/Notes-Plus-Linux-23.2.tar.gz",
-    "tarGzSha256": "86cf949c8986b16fd919c5e19327f58a51ccc2375fc6d4cfb3b5d6b760f0976c",
+    "deb": "https://releases.talken.in/linux/23.3/notes-plus_23.3_amd64.deb",
+    "debSha256": "f769ffef220d6b590b4f2166dd7c53c4b3d5a0c757e36bfc8a35583a6e549c3e",
+    "appImage": "https://releases.talken.in/linux/23.3/Notes-Plus-23.3-x86_64.AppImage",
+    "appImageSha256": "8d2e72db9940288ffda8d2da131f48ef8e8175496891098a488b0776259d58e3",
+    "tarGz": "https://releases.talken.in/linux/23.3/Notes-Plus-Linux-23.3.tar.gz",
+    "tarGzSha256": "dcaa3d70759717e9919a63378e322dc539f417451fae46cbe7cad17d7c62e784",
     "size": "68 MB",
-    "changelog": "Notes+ 23.2 for Linux: notes you share by link now show their pictures to anyone with the link. Links you already made get theirs after the next sync."
+    "changelog": "Notes+ 23.3 for Linux: drag selected text within a note or Editor file, and to or from other programs. Send photos and videos to a vault from your file manager. Ctrl+W on the notes closes the window."
   },
   "web": {
     "versionName": "23.2",

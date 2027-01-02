@@ -283,6 +283,8 @@ included, is in `editor/<id>.json` (`EditorDrafts`, this computer only) and back
 **Line spacing** (23.1, all three): wrapped lines sit close and every Enter leaves room under its line, whatever the spacing chosen, so the two never look alike. Android: `RichText.GapSpan` over the
 whole text plus the multiplier (`note_leading`, 1.1); desktop notes: `RichArea.paragraphStyle`'s bottom padding plus `note_leading` px (1); desktop Editor: `styles.css`, at Notepad's 11 pt (`-fx-bounds-type: logical`,
 or RichTextFX rounds each line up by a fifth); web: `.rich-text` in `app.css`. JavaFX 23 has no letter spacing.
+**Dragging text** (desktop, 23.3): `TextDrag`, filters on each window's scene for every `TextInputControl` and RichTextFX area, neither of which drags selections out by itself: moved within its field, a plain-text copy anywhere else
+(Markdown between notes), never removed from a note because another program took it. A new window scene must call `TextDrag.attach`. Real drags were tested under Xvfb with JavaFX's `Robot` and a second process.
 **Desktop line numbers**: the Editor's are RichTextFX's; a text note linked to a file (`FileLinks`) shows its file's, drawn by `RichArea.beside`
 and counted by `RichBody` (a picture is one line). Ctrl+L in both is `LineNumbers.ask`. No other note shows them.
 **Desktop mind maps**: `MindMapTools` is every key and action, for `MindMapEditor` and an Ultimate note's map alike; `NotesApp.onKey`
@@ -330,6 +332,10 @@ sync misbehaves. `CloudSyncDeviceTest` runs the whole engine against `StandInDri
 **Sharing into the vault** (22.8, Android): `ShareToVaultActivity` ("Notes+ vault" in the share menu, exported; its switch is in the vault's Security page) takes only
 media `content://` addresses that aren't our own, passes them with their read right through `UnlockActivity` to `SecretGalleryActivity`, which asks for the album and imports
 like a picked file. `VaultMedia.mediaStoreUri` finds the original behind another app's provider, to offer removing it.
+
+**On the PC** (23.3, `VaultShare`): "Notes+ vault" on a photo's or video's right-click menu (HKCU `SystemFileAssociations`, one file: Explorer starts a command verb once per file) and in Send to (all of them in one start);
+on Linux a Files/Nemo script and a Dolphin service menu, never a MIME handler (it could become the default viewer). The app puts them there itself for this user (`updateLater` at every start, once the lock is set; `share_menu`), so the ZIP and
+AppImage have them; `Setup.unregister` takes them out. They start `Notes+ --vault <files>`, handed over by `Instance`; `NotesApp.shareToVault` uses the vault that's open or asks for a lock, and `GalleryView.takeShared` asks for the album.
 
 **Dates and leaving the vault** (23.0, Android's screens only): Android takes a photo's date from its EXIF only with a time zone (or a GPS time) in it, and otherwise needs the file's own time
 to be near; left at "now", the photo moved to today. So `VaultMedia.keepDate` sets the file's time on every copy that leaves (moved back or shared). A photo or video whose date was changed by hand (viewer → Details →
@@ -539,7 +545,7 @@ release). Install is offered from the foreground; it is never launched from the 
 `app/build.gradle.kts` (`versionCode`/`versionName`), `version.json`, and the git tag must
 be bumped **together** — the in-app updater compares `version.json`'s `versionCode` against
 the installed one, so a stale build file makes every user appear up to date.
-Released: 58 / "23.2" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.2.0` Android, `v23.2` desktop). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
+Released: 58 / "23.2" everywhere (build file, `version.json`, desktop `pom.xml`, the web's `VERSION`, `?v=` and `sw.js` cache; tags `v23.2.0` Android, `v23.2` desktop), then 23.3 for the desktop alone (tag and GitHub Release `v23.3`; Android and the web stay at 23.2). 22.8 was Android alone. Android 22.5 and 22.6 were never published (its sync and speed work is in 22.7). The next release bumps them all again (`version.json` last; it may carry `web.versionName`, which the web app compares with, so an Android-only release doesn't prompt the web).
 16.1 was never published (its APK was never on R2); 16.4 follows 16.0.
 From 11.0 the APK is served from Cloudflare R2 (`releases` bucket, public at
 `https://releases.talken.in/android/Notes-Plus-<version>.apk`); from 16.6 every release is also a
